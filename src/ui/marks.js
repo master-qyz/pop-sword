@@ -159,6 +159,6 @@ export class Marks {
   prey(cx, inset, t) {
     const G = this.G, q = this.ui.cursor.prey(); if (G.input.mode === 'mouse' || !q || q.w === 'hard' || q.w === 'tear') return;
     const e = G.beads.look.t; if (e.thief || e.elite || !this.seen(e.x, 0.5, e.z, inset)) return; const s = G.view.toScreen(e.x, (e.y ?? 0) + e.h + 0.4, e.z, this.o), x = s.x, y = s.y - 24 * this.z;
-    this.coin(cx, x, y, q.c, KINDS[q.k].icon, q.w === 'merge' ? 0.95 + Math.sin(t * 12) * 0.08 : 0.72); if (q.w === 'merge') this.tag(cx, x, y - 34 * this.z, '合', GOLD, INK, 19); else if (q.w === 'full') this.tag(cx, x, y - 30 * this.z, '满', RED, '#fff', 17);
+    this.coin(cx, x, y, q.c, KINDS[q.k].icon, q.w === 'merge' ? 0.95 + Math.sin(t * 12) * 0.08 : 0.72); if (q.w === 'merge') this.tag(cx, x, y - 34 * this.z, '合', GOLD, INK, 19); else if (q.w === 'full') this.tag(cx, x, y - 30 * this.z, this.ui.cursor.short(q.k) ? '小了' : '满', RED, '#fff', 17);
   }
 }

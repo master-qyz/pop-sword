@@ -82,7 +82,7 @@ export const defs = {
         if (e.st > 0.7) {
           ai.set(e, 'idle'); e.squash = 1.45; e.cd = rand(2.4, 3.6); G.audio.play('spit', { x: e.x });
           if (e.up) { const o = ahead(G, rand(0, 0.7)), s = G.shots.fire({ x: e.x, z: e.z, y: e.h, r: 0.4, color: 0xff7ad1, arch: 'sporeball', scale: 0.42 * e.scale, spin: 4 }); lob(s, o.x, o.z, 1.45 * e.scale, G, (x, z, r) => spill(G, x, z, r)); }
-          else G.shots.fire({ x: e.x, z: e.z, y: 0.8, ang: a, speed: 7.5 + d * 0.2, r: 0.28 * e.scale * G.hero.scale, color: 0xff7ad1 });
+          else G.shots.fire({ x: e.x, z: e.z, y: 0.8, ang: a, speed: 7.5 + d * 0.2, r: 0.28 * e.scale * G.hero.girth, color: 0xff7ad1 });
         }
         return;
       }

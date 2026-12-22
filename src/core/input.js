@@ -112,8 +112,9 @@ export class Input {
   /** 鼠标上的某个键按下或松开。右键当备用键时只认"点一下"，不能按着连串：按着拖正是手势 */
   mouseBtn(e) {
     if (e.button === 2) Object.assign(this.right, { t: performance.now(), x: e.clientX, y: e.clientY });
-    const k = this.map['Mouse' + e.button]; if (!(e.buttons & [1, 4, 2, 8, 16][e.button]) || e.target !== this.el || !k) { this.mheld.delete(e.button); return; }
-    if (e.button !== 2 || this.bound[k] === 'Mouse2') this.mheld.set(e.button, k); this.edges.add(k); if (k === 'attack' || k === 'dash') this.taps++;
+    const k = this.map['Mouse' + e.button], on = !!(e.buttons & [1, 4, 2, 8, 16][e.button]) && e.target === this.el; if (on && (e.button === 0 || k === 'attack' || k === 'dash')) this.taps++; // 左键总算一下：键位对调过的人，终结斩喊的"狂点左键"照样管用
+    if (!on || !k) { this.mheld.delete(e.button); return; }
+    if (e.button !== 2 || this.bound[k] === 'Mouse2') this.mheld.set(e.button, k); this.edges.add(k);
   }
   mouseHas(k) { for (const v of this.mheld.values()) if (v === k) return true; return false; }
 

@@ -33,7 +33,7 @@ export class Guard {
     const G = this.G; this.on = false; this.trapT = performance.now(); // 这时不马上再垫：玩家什么都没碰就又退一次，是真要走
     if (!this.busy) { history.back(); return; }
     G.game.pause(); if (this.fishy) this.blame();
-    if (!this.tell()) G.ui.toast(['pause', 'finisher', 'cross'].includes(G.game.state) ? '再退一次就离开，这局给你留着' : '再退一次就离开');
+    if (!this.tell()) G.ui.toast(G.save.ok && ['pause', 'finisher', 'cross'].includes(G.game.state) ? '再退一次就离开，这局给你留着' : '再退一次就离开');
   }
   /** 认定是右键手势：停用右键。玩家自己选过的不改 */
   blame() { const s = this.G.save.data.settings; if (s.rmb !== null) return; this.G.input.setRmb(false); s.told = false; this.G.save.write(); }

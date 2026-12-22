@@ -49,7 +49,7 @@ export class Director {
       const p = this.prog = clamp01(this.progress * 0.75 + this.heat * 0.09);
       while (this.eliteI < d.elites.length && p >= d.elites[this.eliteI]) { this.eliteI++; this.elite(); if (d.depth > 3 && this.eliteI === 2) this.elite(false); } // 最后一站：第二回来一对
       if (this.foe && !G.beads.thief && ((this.foeT -= dt) <= 0 || this.progress >= 1)) { const o = G.world.randomNear(G.hero.x, G.hero.z, 8, 12); G.beads.nemesis(this.foe, o.x, o.z); this.foe = null; }
-      const owe = this.progress >= 1 && G.beads.thief?.thief?.foe; if (owe && this.owed !== owe) { this.owed = owe; G.ui.toast(`老大先等着，把${owe.name}了结了再说`, 3); }
+      const owe = this.progress >= 1 && (this.foe ?? G.beads.thief?.thief?.foe); if (owe && this.owed !== owe) { this.owed = owe; G.ui.toast(`老大先等着，把${owe.name}了结了再说`, 3); }
       if (this.progress >= 1 && !owe) { this.phase = 'warn'; this.bossT = 2.6; this.queue.length = 0; this.scatterSouls(); G.enemies.popAll(true); G.shots.clear(); G.bus.emit('bossWarn', BOSSES[d.boss]); G.audio.play('warning'); return; }
       if ((this.soulT -= dt) <= 0) this.soulTide();
       this.runWaves(dt, p);

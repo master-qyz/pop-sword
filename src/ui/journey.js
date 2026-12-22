@@ -20,10 +20,10 @@ export const beadTitle = (b) => `${RANK[b.lv]}${ENEMIES[b.id]?.name ?? KINDS[b.k
 const kc = (k) => `--kc:${css(KINDS[k].color)};--kd:${css(KINDS[k].dark)}`;
 /** 摆位置：只在挪了半个像素以上时才写 */
 const put = (n, x, y) => { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; if (n._px !== x || n._py !== y) { n._px = x; n._py = y; n.style.transform = `translate(${x}px,${y}px)`; } };
-/** 刚换到这个画面时玩家多半还在狂点：头 sec 秒里按下的一概不算，哪怕过后才松手 */
+/** 刚换到这个画面时玩家多半还在狂点：头 sec 秒里按下的一概不算，哪怕过后才松手；一直没停手就一直不算，停一下才认 */
 function guard(sec) {
   let t = sec, early = false;
-  return { tick(dt) { t -= dt; }, poke() { early = t > 0; }, get ok() { return t <= 0 && !early; }, nav(d) { if (d !== 'ok' && d !== 'back' && d !== 'alt') return false; early = false; return t > 0; } };
+  return { tick(dt) { t -= dt; }, poke() { early = t > 0; if (early) t = Math.max(t, 0.35); }, get ok() { return t <= 0 && !early; }, nav(d) { if (d !== 'ok' && d !== 'back' && d !== 'alt') return false; early = false; return t > 0; } };
 }
 /** 光标划过就算选中，键盘、手柄、鼠标走的是同一个焦点。牌子自己挪到光标底下不算 */
 const hover = (ui, n) => { n.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) ui.setFocus(n); }); return n; };

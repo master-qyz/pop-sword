@@ -196,7 +196,7 @@ const palm = (s) => (e) => at(s * (0.64 - e.cast * 0.16), 0.84 + e.cast * 0.6 + 
 const WARLOCK = [['warlockbody'], ['warlockhand', palm(-1)], ['warlockhand', palm(1)], ['warorb', orbiter(0)], ['warorb', orbiter(1)], ['warorb', orbiter(2)]];
 /** 追踪鬼火：慢，但会拐弯。斩碎后倒飞回去找主人算账 */
 function homing(e, ang, G) {
-  const k = e.scale * G.hero.scale ** 2, s = G.shots.fire({ x: e.x + Math.sin(ang) * 0.7, z: e.z + Math.cos(ang) * 0.7, y: 1.1, ang, speed: 5.4 + Math.max(0, ai.distHero(e, G) - 9) * 0.17, accel: -0.25, r: 0.36 * k ** 0.5, color: LIME, arch: 'warorb', scale: 0.4 * k ** 0.5, life: 5.2, hom: true });
+  const k = e.scale * G.hero.girth ** 2, s = G.shots.fire({ x: e.x + Math.sin(ang) * 0.7, z: e.z + Math.cos(ang) * 0.7, y: 1.1, ang, speed: 5.4 + Math.max(0, ai.distHero(e, G) - 9) * 0.17, accel: -0.25, r: 0.36 * k ** 0.5, color: LIME, arch: 'warorb', scale: 0.4 * k ** 0.5, life: 5.2, hom: true });
   s.onEnd = () => { s.over = true; };
   every(G, (dt) => {
     if (!G.shots.list.includes(s)) { if (!s.over && e.alive && G.game.state === 'play') rebound(s, e, G); return true; }

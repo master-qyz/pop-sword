@@ -86,7 +86,7 @@ export function title(ui, el, data) {
   const svg = el.querySelector('.logo'), yaw = clearYaw(G, 0.5, 13), H = G.hero;
   // 主角横剑亮相：剑伸向画面右侧，长得画面装不下（开局时 sword.reset 会清掉这些演出姿态）
   H.aimAng = yaw + 0.3; G.sword.forced = { ang: yaw + 1.42, pitch: -0.3 }; G.sword.overrideLen = 11; G.sword.hold = 1e9;
-  const view = { layout: () => heroShot(G, yaw, ui.portrait ? { dist: 20, pitch: 0.4, sx: 0.6, sy: d.foes.length ? -1.6 : -0.6 } : innerHeight < 480 ? { dist: 14, pitch: 0.36, sx: -1.6, sy: 1.5 } : { dist: 13.5, pitch: 0.36, sx: 3.2, sy: 1.1 }) };
+  const view = { layout: () => heroShot(G, yaw, ui.portrait ? { dist: 20, pitch: 0.4, sx: 0.6, sy: d.foes.length ? -1.6 : -0.6 } : innerHeight < 480 ? { dist: 14, pitch: 0.36, ...(Q ? { sx: -4.6, sy: 2 } : { sx: -1.6, sy: 1.5 }) } : { dist: 13.5, pitch: 0.36, sx: 3.2, sy: 1.1 }) };
   view.layout();
   // 剑从"长"字里一路长出屏幕
   let t = again ? 9 : -0.35;

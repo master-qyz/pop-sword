@@ -205,7 +205,7 @@ export const defs = {
           unwarn(e); ai.set(e, 'idle'); e.squash = 0.6; e.sqV = 0; e.cd = rand(2.3, 3.4);
           // 单数轮有一根正对主角（等着被斩碎），双数轮错开半格
           const n = e.elite ? 14 : 8, R = e.r * 0.9, a0 = e.ang + (e.k++ % 2) * Math.PI / n;
-          for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; G.shots.fire({ x: e.x + Math.sin(a) * R, z: e.z + Math.cos(a) * R, y: 0.8, ang: a, speed: 6.4 + d * 0.12, r: 0.26 * G.hero.scale, life: 3, color: 0xff5a96, arch: 'needle', scale: 1.25 * G.hero.scale }); }
+          for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; G.shots.fire({ x: e.x + Math.sin(a) * R, z: e.z + Math.cos(a) * R, y: 0.8, ang: a, speed: 6.4 + d * 0.12, r: 0.26 * G.hero.girth, life: 3, color: 0xff5a96, arch: 'needle', scale: 1.25 * G.hero.girth }); }
           G.fx.ring(e.x, e.z, 2.2, { color: 0xe6ffb0, life: 0.28 }); G.audio.play('spit', { x: e.x });
         }
       } else {

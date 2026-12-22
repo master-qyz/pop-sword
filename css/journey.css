@@ -30,6 +30,7 @@
 .dtip{position:absolute;left:0;top:0;opacity:0;transition:opacity .15s;pointer-events:none}.dtip.in{opacity:1}.dtip b{font-size:1.7rem;white-space:nowrap;color:var(--yel)}
 .gone .isg,.gone .dtip,.gone .fh{opacity:0;transition:opacity .12s}
 .short .isg{width:16.6rem}.short .fh{top:calc(.3rem + var(--st))}.short .fh h1{font-size:1.7rem}.short .fh p{font-size:1.1rem}.short .s2 em{font-size:1.05rem}.short .s2,.short .s3{padding-top:.3rem;padding-bottom:.35rem}.short .ks u{top:-.7rem}
+.short .isg:not(.fin) .ks{gap:.1rem}
 .narrow .isg{width:18rem}
 .port .fh{left:1rem;top:calc(.7rem + var(--st));gap:.8rem}.port .fh h1{font-size:2.1rem}.port .fh p{font-size:1.15rem}
 .fin .isb::before,.fin .isb::after{display:none}

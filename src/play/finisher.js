@@ -42,6 +42,7 @@ export class Finisher {
         this.phase = 'mash'; this.t = 0; this.taps0 = G.input.taps; G.ui.mash(true, L); this.emit('mash');
         // 举剑的气浪清开镜头与主角附近的遮挡
         this.clear((q) => Math.hypot(q.x - h.x, q.z - h.z) < 6 + q.r || Math.hypot(q.x - b.x, q.z - b.z) < 6 + q.r || (q.z > h.z && q.z < h.z + 26 && Math.abs(q.x - h.x - (q.z - h.z) * 0.42) < 8 + q.r));
+        if (!this.camLock) this.clear((q) => { const dx = q.x - h.x, dz = q.z - h.z + this.D * 0.6, f = dx * 0.81 + dz * 0.58; return f > -4 && f < 26 && Math.abs(dx * 0.58 - dz * 0.81) < 9 + q.r; }); // 劈之前那个侧面近景的走廊也现在清：切断的大石头要落地才不挡镜头
         G.fx.ring(h.x, h.z, 12, { color: 0xffffff, life: 0.5 }); G.fx.dust(h.x, 0.2, h.z, 24, 4);
       }
     } else if (this.phase === 'mash') {
@@ -60,7 +61,7 @@ export class Finisher {
       this.lift(this.len, 1);
       G.ui.mash(true, this.len, clamp(this.t / c.time, 0, 1));
       if (Math.random() < real * 30) G.fx.burst(h.x + rand(-4, 4), 0.2, h.z + rand(-4, 4), { n: 1, color: 0xffffff, speed: [0, 0.5], up: [8, 18], size: [0.15, 0.3], shape: 6, g: -6, life: [0.3, 0.6] });
-      if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); if (!this.camLock) this.clear((q) => { const dx = q.x - h.x, dz = q.z - h.z + this.D * 0.6, f = dx * 0.81 + dz * 0.58; return f > -4 && f < 26 && Math.abs(dx * 0.58 - dz * 0.81) < 9 + q.r; }); G.audio.play('finisherHold'); this.emit('hold'); }
+      if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); G.audio.play('finisherHold'); this.emit('hold'); }
     } else if (this.phase === 'hold') {
       // 举定，手腕一翻：剑身从平面转成刃口朝前，劈下来就是剑刃朝下
       const q = clamp(this.t / 0.34, 0, 1), was = sw.forced.roll;

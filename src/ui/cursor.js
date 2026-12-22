@@ -43,7 +43,7 @@ export class Cursor {
   }
   update(dt) {
     const G = this.G, st = G.game.state, mouse = G.input.mode === 'mouse' && G.input.mouse.seen && !G.input.kbAim, fin = st === 'finisher', mash = fin && G.finisher.phase === 'mash', on = mouse && st === 'play';
-    setCls(document.body, 'aiming', mouse && (on || mash)); setCls(document.body, 'nocur', fin && !mash); setCls(this.el, 'on', on); // 狂点时留着十字，免得鼠标飘出窗口都不知道；劈下去时什么都不留 if (!on) return;
+    setCls(document.body, 'aiming', mouse && (on || mash)); setCls(document.body, 'nocur', fin && !mash); setCls(this.el, 'on', on); if (!on) return; // 狂点时留着十字，免得鼠标飘出窗口都不知道；劈下去时什么都不留
     this.v = Math.max(0, this.v - dt * 1.9); this.hit = Math.max(0, this.hit - dt * 7);
     this.k = damp(this.k, 1 + this.v * 1.25 + (this.out ? 0.5 : 0), 18, dt);
     setCls(this.el, 'out', this.out); this.place(); this.tint();

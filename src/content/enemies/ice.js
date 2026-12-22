@@ -214,7 +214,7 @@ function eruption(x, z, r, G) {
 /** 冰面：踩上去刹不住脚，只能慢慢拐弯。闪避一下就挣得开 */
 function slide(p, dt) {
   const G = p.G, h = G.hero; if (h.dash || h.iframe > 0.9) { p.vx = h.vx * 0.3; p.vz = h.vz * 0.3; return; }
-  const m = G.input.move, v = G.stats.speed * h.scale * 1.12; p.vx ??= h.vx; p.vz ??= h.vz;
+  const m = G.input.move, v = G.stats.speed * h.girth * 1.12; p.vx ??= h.vx; p.vz ??= h.vz;
   p.vx = damp(p.vx, m.x * v, 1.7, dt); p.vz = damp(p.vz, m.z * v, 1.7, dt); h.vx = p.vx; h.vz = p.vz;
   if (Math.hypot(p.vx, p.vz) > 2 && Math.random() < dt * 20) G.fx.burst(h.x, 0.1, h.z, { n: 1, color: W, speed: [0.5, 2], up: [1, 3], size: [0.1, 0.2], shape: SH.shard, g: 14 });
 }

@@ -156,7 +156,7 @@ export class Beads {
     G.view.shake(0.15 + lv * 0.16); G.view.zoomPunch(0.03 + lv * 0.03);
     G.fx.ring(h.x, h.z, r, { color: k === 'fire' ? 0xff8a2b : K.color, life: 0.5, width: 0.45 }); /* 火的圈偏橙，别跟红圈预警混 */ G.fx.ring(h.x, h.z, r * 0.62, { color: 0xffffff, life: 0.38 });
     G.fx.burst(m.x || h.x, m.y + 0.5, m.wz || h.z, { n: 14 + lv * 8, colors: [0xffffff, K.color, 0xffe14a], speed: [5, 12 + lv * 2], up: [3, 10], size: [0.2, 0.3 + lv * 0.08], shape: SH.star });
-    G.fx.text(m.x || h.x, m.y + 1.6 + lv * 0.5, m.wz || h.z, name + '！', { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8, key: 'fuse' });
+    if (G.save.data.seen.t_merge) G.fx.text(m.x || h.x, m.y + 1.6 + lv * 0.5, m.wz || h.z, name + '！', { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8, key: 'fuse' }); // 头一次合体有大牌子讲规则，别叠在它上面
     G.audio.play('merge', { lv, chain: this.chain });
     G.powers.burst(k, lv, h.x, h.z, r);
     G.director.score(POINTS[lv] + (this.chain > 1 ? 1 : 0));

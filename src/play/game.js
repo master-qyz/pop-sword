@@ -94,7 +94,7 @@ export class Game {
   /** 上岸 */
   enter(base, o = {}) {
     const G = this.G, r = G.run, def = pressIsland(island(base, r.depth, { omen: o.omen, guests: o.guest ? [guest(o.guest, 2.2)] : [] }), r.press);
-    if (o.lead) def.table = [guest(o.lead, 5), ...def.table.map((q) => ({ ...q, from: 0, w: q.id === 'slime' ? 1.6 : q.w }))];
+    if (o.lead) def.table = [{ ...guest(o.lead, 3.2), n: [2, 3], max: 6 }, ...def.table.map((q) => (q.id === 'slime' ? { ...q, w: 2.5 } : q))]; // 外来的主角一次只来两三只：开头是换口味，不是换难度
     r.lands.push(base.id); this.loadStage(def); this.refreshStats();
     const h = G.hero, keep = { hp: h.hp, maxHp: h.maxHp }; h.reset(0, 0); if (r.depth) Object.assign(h, keep); h.iframe = 1.2;
     Object.assign(G.sword, { swing: null, thrust: null, raise: null, ultState: null, forced: null, overrideLen: null, queue: 0, cool: 0 }); G.sword.visible(true); G.sword.trail.clear(); G.sword.trail2.clear(); G.powers.clearFx();
