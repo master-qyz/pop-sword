@@ -1,8 +1,8 @@
 // 主角：移动、闪避、受伤与模型（圆头小勇者 + 飘带）。
 import * as THREE from 'three';
-import { merge, sph, cyl, rbox, cone, tor, dome, ext } from '../render/geo.js';
-import { toonMesh, toonMat, outlineMat, gradientMap } from '../render/toon.js';
-import { angOf, clamp, damp, dampAng, rand, wrapAng, TAU } from '../core/util.js';
+import { merge, sph, cyl, rbox, cone, tor, dome } from '../render/geo.js';
+import { toonMesh, toonMat, outlineMat, ghostMat, gradientMap } from '../render/toon.js';
+import { angOf, clamp, damp, dampAng, wrapAng } from '../core/util.js';
 
 const SKIN = 0xffd9b0, HAIR = 0x4a2a6a, RED = 0xff3b4e, BLUE = 0x2f6bff, NAVY = 0x24307a, GOLD = 0xffc933, WHITE = 0xfdfdff;
 
@@ -98,6 +98,9 @@ export class Hero {
     this.hl = toonMesh(hand, { mat: this.mat }); this.hr = toonMesh(hand, { mat: this.mat });
     this.group.add(this.body, this.head, this.fl, this.fr);
     G.view.scene.add(this.group, this.hl, this.hr);
+    // 站到 Boss、大怪背后时透出一个影子，不然看不见自己在哪儿。画的次序：别的东西 → 影子的边 → 影子 → 本体
+    this.ghosts = [[ghostMat(0xfff6df, 2.4), 5], [ghostMat(0x6a4be0), 6]].flatMap(([mat, order]) => [this.body, this.head].map((m) => { const q = new THREE.Mesh(m.geometry, mat); q.renderOrder = order; m.add(q); return q; }));
+    for (const o of [this.group, this.hl, this.hr]) o.traverse((q) => { if (q.isMesh && !this.ghosts.includes(q)) q.renderOrder = 7; });
     this.scarf = new Scarf(G.view.scene);
     this.reset(0, 0);
   }
@@ -204,7 +207,7 @@ export class Hero {
     const bob = run > 0.1 ? Math.abs(Math.sin(this.step)) * 0.12 : Math.sin(t * 3) * 0.02;
     g.position.set(this.x, this.y + bob * k, this.z);
     g.rotation.set(0, wrapAng(this.face), 0);
-    g.scale.setScalar(k);
+    g.scale.setScalar(k); for (const q of this.ghosts) q.visible = G.game.state === 'play';
     const lean = this.dash ? 0.6 : run * 0.16;
     this.lean = damp(this.lean, lean, 14, dt);
     this.body.rotation.x = this.lean;
@@ -224,4 +227,3 @@ export class Hero {
     this.scarf.update(dt, this.x + Math.sin(back) * 0.3 * k, this.y + (1.02 + bob) * k, this.z + Math.cos(back) * 0.3 * k, k, t);
   }
 }
-export { rand, TAU, ext };

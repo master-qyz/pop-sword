@@ -19,12 +19,12 @@ export class Marks {
 
   /** 量一遍 HUD 各块的位置（低频），箭头停在它们外面 */
   measure() {
-    const H = this.ui.hudView, r = H.r, q = (s) => H.el.querySelector(s); this.els ??= [r.hearts, r.signs, r.links, q('.tr'), q('.tc'), r.combo, r.lnum, r.track, q('.tin'), ...Object.values(H.sk).map((s) => s.el)];
+    const H = this.ui.hudView, r = H.r, q = (s) => H.el.querySelector(s); this.els ??= [r.hearts, r.signs, r.links, q('.tr'), q('.tc'), r.combo, r.lnum, q('.tname'), r.track, q('.tin'), ...Object.values(H.sk).map((s) => s.el)];
     this.boxN = 0;
     for (const el of this.els) {
       if (el === r.combo && !el.classList.contains('on')) continue;
       const q = el.getBoundingClientRect(); if (!q.width || !q.height) continue;
-      const b = this.box[this.boxN] ??= {}; this.boxN++; const mx = 34 * this.z, my = 30 * this.z; b.l = q.left - mx; b.r = q.right + mx; b.t = q.top - my; b.b = q.bottom + my;
+      const b = this.box[this.boxN] ??= {}; this.boxN++; const mx = 34 * this.z, my = 30 * this.z; b.l = q.left - mx; b.r = q.right + mx; b.t = q.top - my - (el.classList.contains('sk') ? 1.8 * this.ui.u : 0) /* 按钮头上还顶着键帽 */; b.b = q.bottom + my;
     }
   }
   /** 屏幕边缘的停靠点：从主角屏幕位置沿世界方向射到安全框，碰到 HUD 就提前停下，也不和已经画好的挤在一起 */
@@ -110,7 +110,12 @@ export class Marks {
       if (!s) this.push(80, b.x, b.z, b.openT > 0 ? GOLD : RED, 'crown', { k: 1.25 + beat * 0.05 });
       else if (b.openT > 0) { const p = b.parts[0], q = G.view.toScreen(b.x, Math.min(p?.h ?? 3, 7) + 1, b.z, this.o), y = this.clear(q.x, Math.max(inset.t, q.y)) - Math.abs(beat) * 9; this.arrow(cx, { x: q.x, y, a: Math.PI / 2 }, 6, GOLD); this.tag(cx, q.x, y - 26 * z, '戳它', GOLD, INK, 22); }
     }
-    for (const e of G.director.souls) if (e.alive && !e.soul?.flee && !this.seen(e.x, 0.5, e.z, inset)) { const k = B.kindOf(e), w = B.want2?.[k]; this.push(w === 'merge' ? 76 : 70 - Math.hypot(e.x - h.x, e.z - h.z) * 0.05, e.x, e.z, hex(KINDS[k].color), KINDS[k].icon, { k: w === 'merge' ? 1.2 : 1, say: w === 'merge' ? '能合' : null }); }
+    // 魂潮那几只：屏内头顶顶着自己的徽章，屏外指过去
+    for (const e of G.director.souls) if (e.alive && !e.soul?.flee) {
+      const k = B.kindOf(e), hot = B.want2?.[k] === 'merge', col = hex(KINDS[k].color); if (!this.seen(e.x, 0.5, e.z, inset)) { this.push(hot ? 76 : 70 - Math.hypot(e.x - h.x, e.z - h.z) * 0.05, e.x, e.z, col, KINDS[k].icon, { k: hot ? 1.2 : 1, say: hot ? '能合' : null }); continue; }
+      if (B.look?.t === e) continue; const q = G.view.toScreen(e.x, e.y + e.h + 0.6, e.z, this.o), x = q.x, y = q.y - 26 * z - Math.abs(Math.sin(t * 5 + e.t)) * 7;
+      this.arrow(cx, { x, y: y - 2 * z, a: Math.PI / 2 }, 19, '#fff08a'); this.coin(cx, x, y, col, KINDS[k].icon, 0.85); this.done.push({ x, y }); if (hot) this.tag(cx, x, y - 34 * z, '能合', GOLD, INK, 17);
+    }
     if (h.hp < h.maxHp) for (const p of G.pickups.list) if (p.kind === 'heart' && !this.seen(p.x, 0.5, p.z, inset)) this.push((h.hp <= 1 ? 95 : 50) - Math.hypot(p.x - h.x, p.z - h.z) * 0.05, p.x, p.z, '#fff', 'heart', { k: 0.95 + beat * 0.05 });
     for (const e of G.enemies.list) {
       if (e.thief || e.soul) continue; if (!e.elite && !(e.def.armor && e.hp < e.maxHp)) continue;

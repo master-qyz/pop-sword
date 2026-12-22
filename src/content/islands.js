@@ -5,16 +5,16 @@ import { OMENS, omensOf } from './omens.js';
 import { pick, rand } from '../core/util.js';
 
 /**
- * 每一站的强度。hp / bossHp 为生命；goal 为要攒的讨伐分；cap 剑大概长到多少米；alive 同屏数与 rate 刷怪速率 [开头, 末尾]；
- * wind 前摇倍率（越小出手越快）；haste 走得多快；tough 韧性（连着挨砍时少退几分，0～1）；swarm 最多几只同时出手；killK 靠砍怪长剑的快慢；heat 每多少秒凶一档
+ * 每一站的强度。hp / bossHp 为生命；goal 为要攒的讨伐分；cap 剑大概长到多少米；alive 同屏数与 rate 刷怪速率 [开头, 末尾]；size 小怪个头，剑粗了怪也得大，不然看不清；
+ * wind 前摇倍率（越小出手越快）；haste 走得多快；tough 韧性（连着挨砍时少退几分，0～1）；swarm 最多几只同时出手；killK 靠砍怪长剑的快慢；ultK 靠挥砍攒剑意的快慢（怪一多，不压住就能连着开万丈）；heat 每多少秒凶一档
  * coinMul 越往后越小：剑长了一刀砍倒一片，不压住的话一把能挣上万，名剑全成了白送
  */
 export const DEPTH = [
-  { hp: 1,    bossHp: 3600,   goal: 10,  cap: 8,  alive: [13, 28], rate: [3.2, 4.4], wind: 1,    haste: 1,    tough: 0,    swarm: 3, killK: 0.5,  coinMul: 0.6,   heat: 26 },
-  { hp: 2.8,    bossHp: 11000,  goal: 12, cap: 12, alive: [17, 36], rate: [4, 5.4],   wind: 0.9,  haste: 1.08, tough: 0.35, swarm: 4, killK: 0.32, coinMul: 0.12, heat: 25 },
-  { hp: 7,    bossHp: 30000,  goal: 15, cap: 18, alive: [20, 42], rate: [4.4, 6],   wind: 0.8,  haste: 1.16, tough: 0.55, swarm: 5, killK: 0.24, coinMul: 0.08, heat: 24 },
-  { hp: 16,    bossHp: 90000,  goal: 18, cap: 26, alive: [22, 46], rate: [4.8, 6.6], wind: 0.72, haste: 1.24, tough: 0.7,  swarm: 6, killK: 0.18, coinMul: 0.05,   heat: 23 },
-  { hp: 32,   bossHp: 220000, goal: 20, cap: 36, alive: [24, 50], rate: [5, 7],     wind: 0.64, haste: 1.32, tough: 0.8,  swarm: 7, killK: 0.14,  coinMul: 0.03, heat: 22 },
+  { hp: 1.4, bossHp: 3600,   goal: 10, cap: 8,  alive: [13, 28], rate: [3.2, 4.4], size: 1,    wind: 1,    haste: 1,    tough: 0,    swarm: 3, killK: 0.5,  ultK: 1,    coinMul: 0.6,  heat: 26 },
+  { hp: 7,   bossHp: 14000,  goal: 15, cap: 11, alive: [18, 38], rate: [4.4, 5.8], size: 1.08, wind: 0.9,  haste: 1.12, tough: 0.35, swarm: 4, killK: 0.32, ultK: 0.5,  coinMul: 0.12, heat: 25 },
+  { hp: 28,  bossHp: 56000,  goal: 20, cap: 15, alive: [22, 45], rate: [5, 6.8],   size: 1.2,  wind: 0.8,  haste: 1.24, tough: 0.55, swarm: 5, killK: 0.24, ultK: 0.3,  coinMul: 0.08, heat: 24 },
+  { hp: 80,  bossHp: 200000, goal: 25, cap: 20, alive: [26, 50], rate: [5.8, 7.8], size: 1.32, wind: 0.72, haste: 1.38, tough: 0.7,  swarm: 6, killK: 0.18, ultK: 0.2,  coinMul: 0.05, heat: 23 },
+  { hp: 190, bossHp: 520000, goal: 26, cap: 27, alive: [30, 54], rate: [6.6, 9],   size: 1.45, wind: 0.64, haste: 1.52, tough: 0.8,  swarm: 7, killK: 0.14, ultK: 0.14, coinMul: 0.03, heat: 22 },
 ];
 /** 各 Boss 自己写死的基准血量，用来换算成"第几站该有多硬" */
 const BOSS_BASE = { kingslime: 1500, treant: 2600, sandworm: 3600, swordsaint: 4600, demonking: 6500 };
@@ -25,8 +25,8 @@ const HP_K = { s1: 1, s2: 0.95, s3: 0.75, s4: 0.62, s5: 0.55 };
 export function island(base, depth, o = {}) {
   const d = DEPTH[Math.min(depth, DEPTH.length - 1)], q = OMENS[o.omen] ?? {}, nK = q.nK ?? 1;
   return {
-    ...base, base, depth, omen: OMENS[o.omen] ?? null, mutate: q.mutate, hpMul: d.hp * HP_K[base.id] * (q.hpK ?? 1), bossHpMul: d.bossHp / BOSS_BASE[base.boss], goal: Math.round(d.goal * (q.goalK ?? 1)), cap: d.cap, alive: d.alive.map((v) => v * nK), rate: d.rate.map((v) => v * nK), wind: d.wind, haste: d.haste, tough: d.tough, swarm: d.swarm, heat: d.heat * (q.heatK ?? 1),
-    killK: d.killK, coinMul: d.coinMul, elites: q.elites ?? [0.4, 0.8], table: [...base.table, ...(o.guests ?? [])], guests: o.guests ?? [], ultK: 1,
+    ...base, base, depth, omen: OMENS[o.omen] ?? null, mutate: q.mutate, hpMul: d.hp * HP_K[base.id] * (q.hpK ?? 1), bossHpMul: d.bossHp / BOSS_BASE[base.boss], goal: Math.round(d.goal * (q.goalK ?? 1)), cap: d.cap, size: d.size, alive: d.alive.map((v) => v * nK), rate: d.rate.map((v) => v * nK), wind: d.wind, haste: d.haste, tough: d.tough, swarm: d.swarm, heat: d.heat * (q.heatK ?? 1),
+    killK: d.killK, ultK: d.ultK, coinMul: d.coinMul, elites: q.elites ?? [0.4, 0.8], table: [...base.table, ...(o.guests ?? [])], guests: o.guests ?? [],
   };
 }
 
@@ -47,7 +47,7 @@ export const GIFTS = {
   bead:  { id: 'bead', name: '白送一颗大的', icon: 'star', far: 2, apply: (G, o) => G.beads.gift(o.kind, 2) },
 };
 const REACH = [0, 0.82, 1.12]; // 近、中、远：需要的剑长相对"这一站大概该有的剑长"
-const TYPICAL = [0, 7.5, 12, 17.5, 25];
+const TYPICAL = [0, 9.5, 15, 23, 34];
 
 /** 第一座岛永远是青草岛，打过几把以后它也会带上天象，免得每把开头都一样 */
 export const openOmen = (runs) => (runs < 3 ? null : Math.random() < 0.3 ? null : pick(omensOf(Math.random() < 0.7 ? 1 : 2)));

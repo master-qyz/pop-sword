@@ -9,7 +9,7 @@ import { MAX_PRESS, pressIsland } from '../content/press.js';
 import { foeId, foeName } from '../content/foes.js';
 import { computeStats } from './stats.js';
 import { MAX_SLOTS } from './beads.js';
-import { TAU, clamp, clamp01 } from '../core/util.js';
+import { clamp, clamp01 } from '../core/util.js';
 
 const newRun = () => ({
   kills: 0, coins: 0, time: 0, hurts: 0, maxCombo: 0, tips: 0, parries: 0, cuts: 0, landmarks: 0, finisher: 0,
@@ -34,7 +34,7 @@ export class Game {
   refreshStats() {
     const G = this.G, old = G.stats, s = G.stats = computeStats(G), r = G.run;
     if (r) { s.maxHp += r.hpUp - (r.press >= 6 ? 1 : 0); s.maxHp = Math.max(1, s.maxHp); }
-    if (old && G.hero) { const d = s.maxHp - G.hero.maxHp; if (d) { G.hero.maxHp += d; G.hero.hp = Math.max(1, Math.min(G.hero.maxHp, G.hero.hp + Math.max(0, d))); } }
+    if (old && G.hero) { const d = s.maxHp - G.hero.maxHp; if (d) { G.hero.maxHp += d; if (G.hero.alive) G.hero.hp = Math.max(1, Math.min(G.hero.maxHp, G.hero.hp + Math.max(0, d))); } }
   }
 
   // ———————————— 载入 ————————————
@@ -216,4 +216,3 @@ export class Game {
     G.audio.setIntensity(clamp01((G.sword.len - 2) / 24));
   }
 }
-export { TAU };

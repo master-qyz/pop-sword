@@ -1,7 +1,7 @@
 // 属性汇总：基础 + 名剑特性 + 剑上串着的怪。剑上一有变化就重算。
 import { SWORDS } from '../content/swords.js';
 
-export const BASE = {
+const BASE = {
   maxHp: 4, speed: 6.6,
   dmg: 10,            // 基础伤害；最终 = dmg × 招式 × (1 + 剑长 × 0.05) × 甜区倍率
   growth: 1,          // 生长倍率
@@ -30,7 +30,7 @@ export const BASE = {
   crawl: 0,           // 断尖自己往回爬的速度
   // 下列为剑上的怪带来的等级，由 play/powers.js 消费
   bowl: 0, edge: 0, wave: 0, chain: 0, burn: 0, frost: 0, boom: 0, leech: 0, orbit: 0, shadow: 0, quake: 0, guard: 0, revive: 0,
-  storm: 0, blaze: 0, chillwave: 0, heaven: 0,
+  storm: 0, blaze: 0, chillwave: 0, heaven: 0, curl: 0, hop: 0, gun: 0, pole: 0, forge: 0, recall: 0, magnetic: 0, lava: 0,
 };
 
 export function computeStats(G) {
@@ -38,6 +38,5 @@ export function computeStats(G) {
   (SWORDS[G.save.data.sword] ?? SWORDS.iron).apply(s);
   G.beads?.apply(s);
   G.stage?.def.mutate?.(s);
-  G.run?.mutate?.(s); // 剑压
   return s;
 }

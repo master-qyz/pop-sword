@@ -5,7 +5,7 @@ import { KINDS, KIND_OF, RANK } from '../content/kinds.js';
 import { TIERS } from '../content/tiers.js';
 import { fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
-import { h, refs, setText, setCls, setVar, setScaleX, css, esc, anim, calm } from './dom.js';
+import { h, few, refs, setText, setCls, setVar, setScaleX, css, esc, anim, calm } from './dom.js';
 
 const MULTI = { 10: ['一刀十个', '#ff8a2b'], 20: ['一刀二十个', '#ff3f9a'] };
 /** 终结斩剑长的参照物：[米, 说法] */
@@ -30,7 +30,7 @@ export class Show {
       <div class="ban" data-r="ban"><i class="strip"></i><i class="slash"></i><div class="btx"><span class="bpic" data-r="bp"></span><b class="k" data-r="bt"></b><span class="k bsub" data-r="bs"></span></div></div>
       <div class="warnb" data-r="warn"><i class="tape t"></i><i class="tape b"></i><div><b class="k">强敌来袭</b><span class="k" data-r="wn"></span></div></div>
       <div class="card" data-r="card"><i></i><div class="cpic" data-r="cp"></div><div class="ctx"><span class="k" data-r="ct"></span><b class="k" data-r="cn"></b><em class="k" data-r="cs"></em></div></div>
-      <div class="first" data-r="first"><i class="frays"></i><div class="fbox"><div class="fb" data-r="fb"></div><b class="k">合体</b></div><span class="k">三只凑一只，剑猛长一截</span></div>
+      <div class="first" data-r="first"><i class="frays"></i><div class="fbox"><div class="fb" data-r="fb"></div><b class="k">合体</b></div><span class="k" data-r="fs"></span></div>
       <div class="bars" data-r="bars"><i></i><i></i></div>
       <div class="mash" data-r="mash">
         <div class="mrays"></div>
@@ -62,7 +62,7 @@ export class Show {
     // 等它倒下再提示；延后期间可能进了终结斩，所以要再判断一次
     on('landmark', play((p) => ui.after(0.9, () => { if (G.game.state !== 'play') return; const left = G.world.landmarks.filter((q) => q.alive).length; this.note({ title: `${p.def.landmark}拿下`, sub: left > 0 ? `还剩 ${left} 座` : '全拆了，干净', pic: icon('grow'), color: '#8ef06a' }); }, true)));
     on('hurt', () => { const n = this.r.hurt; n.getAnimations?.().forEach((a) => a.cancel()); anim(n, [{ opacity: 1 }, { opacity: 0.75, offset: 0.3 }, { opacity: 0 }], 620, { fade: true, easing: 'ease-out' }); });
-    on('state', ({ state }) => { if (state === 'title' || state === 'over' || state === 'cross') this.clear(); });
+    on('state', ({ state }) => { if (['title', 'over', 'cross', 'win', 'dead', 'result'].includes(state)) this.clear(); });
   }
   clear() { for (const k of ['ban', 'multi', 'warn', 'card', 'mash', 'first']) setCls(this.r[k], 'on', false); this.banT = this.multiT = this.warnT = this.cardT = this.firstT = 0; this.cur = null; this.q.length = 0; for (const n of this.note1) n.el.remove(); this.note1.length = 0; this.mashOn = false; }
   /** 有大动作占着屏幕，小提示该让开 */
@@ -112,7 +112,7 @@ export class Show {
   /** 头一次合体：这个游戏的规则就这一条，值得停下来看一眼 */
   firstMerge(b) {
     const r = this.r, one = pip(b.k, b.lv - 1); this.banT = this.cardT = 0; this.cur = null; setCls(r.ban, 'on', false); setCls(r.card, 'on', false);
-    r.fb.innerHTML = `${one.repeat(3)}${pip(b.k, b.lv)}`; setVar(r.first, '--kc', css(KINDS[b.k].color)); this.fire(r.first); this.firstT = 2.6; this.flash('#fff', 0.35); this.G.time.slow(0.22, 1.3);
+    r.fb.innerHTML = `${one.repeat(this.G.stats.fuse)}${pip(b.k, b.lv)}`; setText(r.fs, `${few(this.G)}只凑一只，剑猛长一截`); setVar(r.first, '--kc', css(KINDS[b.k].color)); this.fire(r.first); this.firstT = 2.6; this.flash('#fff', 0.35); this.G.time.slow(0.22, 1.3);
   }
   cine(on) { setCls(this.r.bars, 'on', on); setCls(this.ui.root, 'cine', on); if (on) this.clear(); }
   flash(color = '#fff', sec = 0.2) { this.r.flash.style.background = css(color, '#fff'); anim(this.r.flash, [{ opacity: calm.matches ? 0.35 : 0.95 }, { opacity: 0 }], Math.max(60, sec * 1000), { fade: true, easing: 'ease-out' }); }

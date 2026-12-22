@@ -3,9 +3,9 @@
 // { low 天底, haze 地平线, mid, top, lay: 剪影类型, layC:[近,中,远,点缀], sun:{az,el,r,c,halo,crescent}, stars, aurora:[c1,c2],
 //   sea:{base,shade,puff,light}, clouds:{n,c,c2}, islet: 类型, islets: 数量, motes:{kind,n,c:[...],vel,size,h}, rift: 是否支持开天裂隙 }
 import * as THREE from 'three';
-import { merge, ico, cyl, cone, lathe, dome, box, sph } from '../render/geo.js';
+import { merge, ico, cyl, cone, lathe, dome, box } from '../render/geo.js';
 import { gradientMap, outlineMat, shared } from '../render/toon.js';
-import { RNG, TAU, clamp, clamp01, damp, ease, lerp } from '../core/util.js';
+import { RNG, TAU, clamp, clamp01, damp, ease } from '../core/util.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 const col = (h) => new THREE.Color(h), U = (v) => ({ value: v });
@@ -254,7 +254,7 @@ const MOON_HEAD = /* glsl */`
   ${SIL.spire}
   void hide(){ vec3 d = normalize(vV); float e = d.y, az = atan(d.x, -d.z); for (float k = 0.0; k < 3.0; k++) if (sil(az, e, k).x > 0.5) discard; }
   vec3 mist(vec3 c){ return mix(c, uHz, smoothstep(0.045, -0.04, normalize(vV).y)); }`;
-export class Moon {
+class Moon {
   /** o: { az 方位, el 仰角, dist, r 半径 } */
   constructor(D, { az = 0, el = 0.16, dist = 430, r = 96 } = {}) {
     this.D = D; this.t = 0; this.r = r;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, rand, randSign } from '../core/util.js';
 import { lod } from './batch.js';
 
-const M = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), N = new THREE.Vector3(), AX = new THREE.Vector3(), DQ = new THREE.Quaternion();
+const M = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), DQ = new THREE.Quaternion();
 
 export class Debris {
   constructor(G) { this.G = G; this.list = []; this.samples = new Map(); }

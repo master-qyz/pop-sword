@@ -14,7 +14,7 @@ const vol = (v) => clamp01(v ?? 1) ** 1.5; // 滑杆 → 增益，低段更细�
 const MOOD = { pause: [0.38, 650], warn: [0.2, 700], finisher: [0.2, 480], hold: [0, 300], dead: [0.75, 850], result: [0.7, 5000] };
 
 /** 混音总线：音乐与音效 → 胶水压缩 → 限幅 → 软削波。返回各输入节点；离线渲染测试也用它 */
-export function mixer(ctx, dest = ctx.destination) {
+function mixer(ctx, dest = ctx.destination) {
   const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
   const clip = ctx.createWaveShaper(), curve = new Float32Array(2049);
   for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.5, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26)); } // 0.7 以下完全线性，最高 0.96

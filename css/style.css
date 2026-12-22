@@ -37,9 +37,9 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .btn:active{transform:translateY(.3rem) scale(.98)}
 .btn:active::before{box-shadow:0 .06rem 0 var(--ink),inset 0 .3rem 0 rgba(29,18,56,.2)}
 .btn.big{font-size:2.3rem;min-height:4.7rem}
-.yel{--c:var(--yel)}.org{--c:var(--org)}.red{--c:var(--red)}.pnk{--c:var(--pnk)}.pur{--c:var(--pur)}.blu{--c:var(--blu)}.grn{--c:var(--grn)}.gry{--c:var(--gry)}
+.yel{--c:var(--yel)}.org{--c:var(--org)}.red{--c:var(--red)}.pnk{--c:var(--pnk)}.blu{--c:var(--blu)}.grn{--c:var(--grn)}.gry{--c:var(--gry)}
 .btn.locked,.btn.poor{--c:#9a93b5}.btn:disabled{opacity:.6;pointer-events:none}
-.btn.red,.btn.pur{color:#fff}.btn.red span,.btn.pur span,.btn.pur small{-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
+.btn.red{color:#fff}.btn.red span{-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
 .btn.armed::before{animation:armed .35s infinite alternate}
 .btn.dot>span::after{content:"";position:absolute;right:.2rem;top:-.5rem;width:1.15rem;height:1.15rem;border-radius:50%;background:var(--red);border:.2rem solid var(--ink);animation:beat .7s infinite alternate}
 @keyframes armed{to{background:#fff}}
@@ -72,6 +72,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .link{position:relative;display:flex;align-items:center;gap:.4rem;font-size:1.5rem;height:2.5rem;padding:0 .8rem 0 .4rem;isolation:isolate;transform-origin:left}
 .link::before{content:"";position:absolute;inset:0;background:linear-gradient(102deg,var(--a) 50%,var(--b) 50.5%);border:.22rem solid var(--ink);box-shadow:0 .25rem 0 var(--ink);transform:skewX(-12deg);z-index:-1}
 .link .ic{font-size:2.2rem}.link i{color:var(--yel)}
+.links.many{display:flex;flex-flow:row wrap;max-width:17rem;gap:.35rem .5rem}.many .link{padding:0 .55rem}.many .link b{display:none}
 
 .tc{position:absolute;left:50%;top:calc(.9rem + var(--st));width:31rem;margin-left:-15.5rem}
 .quest,.boss{display:none}.quest.on,.boss.on{display:block}
@@ -312,10 +313,10 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .fbox{position:absolute;left:0;right:0;top:1.6rem;display:flex;align-items:center;justify-content:center;gap:1.4rem;transform:rotate(-3deg)}
 .fbox>b{font-size:7rem;line-height:1;color:var(--yel);-webkit-text-stroke-width:.16em;animation:fw 2.6s both}@keyframes fw{0%,20%{transform:scale(0)}28%{transform:scale(1.5) rotate(-8deg)}35%,100%{transform:none}}
 .fb{position:relative;width:8rem;height:8rem}.fb .bead{position:absolute;left:50%;top:50%;margin:-.81em;font-size:2.8rem;animation:fa 2.6s both ease-in}
-.fb .bead:nth-child(1){--x:-16rem;--y:-3rem}.fb .bead:nth-child(2){--x:-3rem;--y:-14rem}.fb .bead:nth-child(3){--x:-14rem;--y:11rem}.fb .bead:nth-child(4){font-size:5rem;animation:fz 2.6s both}
+.fb .bead:nth-child(1){--x:-16rem;--y:-3rem}.fb .bead:nth-child(2){--x:-3rem;--y:-14rem}.fb .bead:nth-child(3){--x:-14rem;--y:11rem}.fb .bead:last-child{font-size:5rem;animation:fz 2.6s both}
 @keyframes fa{0%{transform:translate(var(--x),var(--y)) scale(1.1)}18%{transform:none;opacity:1}20%,100%{transform:scale(1.4);opacity:0}}@keyframes fz{0%,18%{transform:scale(0)}26%{transform:scale(1.5) rotate(14deg)}34%,100%{transform:none}}
 .first>span{position:absolute;left:0;right:0;top:11.4rem;text-align:center;font-size:2.2rem;animation:fs 2.6s both}@keyframes fs{0%,36%{transform:translateY(2rem);opacity:0}46%,100%{transform:none;opacity:1}}
-.port .first{top:20%}.port .fbox{gap:.6rem}.port .fbox>b{font-size:5rem}.port .fb{width:6.4rem;height:6.4rem}.port .fb .bead:nth-child(4){font-size:4rem}.port .first>span{top:9.4rem;font-size:1.7rem}.port .frays{width:34rem;height:34rem;margin:-17rem}.short .first{top:1%;scale:.68;transform-origin:50% 0}
+.port .first{top:20%}.port .fbox{gap:.6rem}.port .fbox>b{font-size:5rem}.port .fb{width:6.4rem;height:6.4rem}.port .fb .bead:last-child{font-size:4rem}.port .first>span{top:9.4rem;font-size:1.7rem}.port .frays{width:34rem;height:34rem;margin:-17rem}.short .first{top:1%;scale:.68;transform-origin:50% 0}
 .bars i{position:absolute;left:0;right:0;height:9vh;background:var(--ink);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
 .bars i:first-child{top:0;transform:translateY(-101%)}.bars i:last-child{bottom:0;transform:translateY(101%)}.bars.on i{transform:none}
 .mash{position:absolute;inset:0;display:none}.mash.on{display:block}

@@ -334,7 +334,7 @@ export const SWORDS = {
     apply(s) { s.eat = 1; },
   },
   shark: {
-    id: 'shark', name: '鲨齿', price: 380, desc: '嘴里吐着剑的鲨鱼，还是含着鲨鱼的剑？别问，它咬人。', rule: '斩', trait: '剑尖砍死的，自己咬上剑', cost: '不挑食。右键短一截，还慢',
+    id: 'shark', name: '鲨齿', price: 380, desc: '嘴里吐着剑的鲨鱼，还是含着鲨鱼的剑？别问，它咬人。', rule: '斩', trait: '剑尖砍死的，自己咬上剑', cost: '不挑食。串得近一截，还慢',
     goal: { text: '打过两座岛', need: 2, have: (d) => d.best.depth },
     hilt: sharkHilt, width: 1.14, ticks: false, round: { kind: 4, plan: sharkPlan, flat: 0.26 },
     colors: byTier((t, i) => ({ face: i ? t.face : 0x86c4ea, dark: i ? t.dark : 0x3f74ac, edge: 0xffffff, trail2: mix(0x3fb4ff, t.trail2, i ? 0.6 : 0) })),
@@ -350,12 +350,12 @@ export const SWORDS = {
     apply(s) { s.fuse = 2; s.slot -= 2; s.topLv = 3; },
   },
   saber: {
-    id: 'saber', name: '光剑', price: 680, desc: '嗡嗡响。嘴里配音不要钱。', rule: '奇招', trait: '小的就能凑奇招，每凑一个伤害 +25%', cost: '只能合到巨的，合不出王',
+    id: 'saber', name: '光剑', price: 680, desc: '嗡嗡响。嘴里配音不要钱。', rule: '奇招', trait: '小的就能凑奇招，每凑一个伤害 +10%', cost: '只能合到巨的，合不出王',
     goal: { text: '凑出过五种奇招', need: 5, have: (d) => Object.keys(d.links).length },
     hilt: saberHilt, width: 0.95, ticks: false, round: { kind: 3, plan: saberPlan, halo: true },
     colors: byTier((t, i) => ({ face: BEAM[i][0], dark: BEAM[i][1], edge: 0xffffff, glow: 0xffffff, trail: 0xffffff, trail2: BEAM[i][0] })),
     spray: { colors: [0xffffff], shape: 6 },
-    apply(s) { s.linkLv = 1; s.topLv = 3; s.linkDmg = 0.25; },
+    apply(s) { s.linkLv = 1; s.topLv = 3; s.linkDmg = 0.1; },
   },
   zanma: {
     id: 'zanma', name: '斩马', price: 850, desc: '说是斩马，马没见过，城门倒是劈过几扇。', rule: '甩', trait: '一甩甩一整串，砸成一排，还不碎', cost: '得自己去捡。贼也等着捡',
@@ -365,16 +365,16 @@ export const SWORDS = {
     tipShape: (k) => max(0.01, 1 - k),
     colors: byTier((t, i) => ({ face: mix(0xc6cede, t.face, i ? 0.88 : 0), dark: mix(0x6a7290, t.dark, i ? 0.88 : 0) })),
     spray: { colors: [0xffffff, 0xffd86a], shape: 6 },
-    apply(s) { s.volley = 0.45; },
+    apply(s) { s.volley = 0.9; },
   },
   demon: {
-    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空孔', trait: '每空一个孔，伤害 +60%', cost: '串上的怪只教本事，不加伤害',
+    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空孔', trait: '每空一个孔，伤害多一倍', cost: '串上的怪只教本事，不加伤害',
     goal: { text: '砍倒魔王', need: 1, have: (d) => Math.max(d.totals.wins, +!!d.stages.s5?.cleared) },
     hilt: demonHilt, width: 1.12, tip: 5, thick: 0.3,
     profile: indexed((q, i) => { const k = min(1, i / 5) * (i > BODY ? 1 - (i - BODY) / 8 : 1), a = i * 0.62; q.x = sin(a) * 0.42 * k; q.w = 1 + 0.16 * cos(a * 2) * k; }),
     colors: byTier((t, i) => ({ face: mix(0x4a2080, t.dark, i ? 0.3 : 0), dark: 0x1f0d3a, edge: i ? mix(t.trail2, 0xffffff, 0.12) : 0xc86bff, glow: i ? t.glow : 0xff8af0, trail: mix(t.trail, 0xf0d0ff, 0.5), trail2: mix(0xa03fff, t.trail2, i ? 0.55 : 0) })),
     spray: { colors: [0xc86bff, 0x6a2ad0, 0xff8af0], shape: 7 },
-    apply(s) { s.hungry = 0.6; },
+    apply(s) { s.hungry = 1; },
   },
 };
 export const swordList = () => Object.values(SWORDS);

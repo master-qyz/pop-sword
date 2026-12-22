@@ -19,7 +19,7 @@ export const KEYS = {
 };
 const MOUSE_IC = { 左键: 'mouseL', 右键: 'mouseR' };
 /** 键位改过就重写上面的 KEYS.mouse */
-export const bindKeys = (input) => { for (const id in KEYS.mouse) KEYS.mouse[id] = input.label(id); };
+const bindKeys = (input) => { for (const id in KEYS.mouse) KEYS.mouse[id] = input.label(id); };
 /** 单独一个键的画法：鼠标左右键画鼠标，其余画键帽 */
 export const cap = (name) => (MOUSE_IC[name] ? icon(MOUSE_IC[name]) : `<kbd>${name}</kbd>`);
 /** 句子里提到某个键时的写法：触屏画按钮上的图标，鼠标左右键画鼠标 */
@@ -209,6 +209,7 @@ export class Hud {
   drawLinks() {
     const L = this.G.beads.links, q = L.map((o) => o.link.id + o.lv).join(); if (q === this.linkQ) return; this.linkQ = q;
     this.r.links.innerHTML = L.map(({ link, lv }) => `<span class="link" data-id="${link.id}" style="--a:${css(KINDS[link.a].color)};--b:${css(KINDS[link.b].color)}">${icon(link.icon)}<b class="k">${link.name}${lv > 1 ? `<i>${'＋'.repeat(lv - 1)}</i>` : ''}</b></span>`).join('');
+    setCls(this.r.links, 'many', L.length > 4); // 多了就只留图标，一条条摞下去会压到剑身条
     const n = this.linkNew && this.r.links.querySelector(`[data-id="${this.linkNew}"]`); this.linkNew = null;
     if (n) { anim(n, [{ transform: 'translateX(-12rem) scale(1.4)' }, { transform: 'translateX(1rem) scale(1.4)', offset: 0.3 }, { transform: 'translateX(1rem) scale(1.4)', offset: 0.75 }, { transform: 'none' }], 1100, { easing: 'ease-out' }); this.gleam(); }
   }

@@ -101,7 +101,7 @@ export class Sword {
 
   // ———————————— 动作 ————————————
   get busy() { return !!(this.swing || this.thrust || this.raise || this.ultState || this.forced); }
-  /** 右键能够到多远 */
+  /** 串能够到多远 */
   get stabReach() { return HAND + this.shown * 1.12 + 2.2 * this.G.stats.thrustLen; }
 
   tryAttack() {
@@ -314,8 +314,10 @@ export class Sword {
     this.G.run.maxCombo = Math.max(this.G.run.maxCombo, this.combo);
     this.G.bus.emit('combo', this.combo);
   }
+  /** 砍出来的剑意：越往后一刀砍得越多，按站数打折，万丈才主要靠合体攒 */
+  feedUlt(v) { this.addUlt(v * (this.G.stage?.def.ultK ?? 1)); }
   addUlt(v) {
-    const was = this.ult; this.ult = clamp(this.ult + v * this.G.stats.ultGain * (this.G.stage?.def.ultK ?? 1) * (this.ultState ? 0.25 : 1), 0, 1); // 万丈期间命中只算四分之一，免得自己喂满自己
+    const was = this.ult; this.ult = clamp(this.ult + v * this.G.stats.ultGain * (this.ultState ? 0.25 : 1), 0, 1); // 万丈期间命中只算四分之一，免得自己喂满自己
     if (was < 1 && this.ult >= 1) this.G.bus.emit('ultReady');
   }
 }

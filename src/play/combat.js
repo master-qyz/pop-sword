@@ -1,5 +1,5 @@
 // 命中判定与结算：扇形 / 直线 / 圆形，对敌人、Boss 部件、可破坏物、弹丸、草地统一处理。
-import { TAU, wrapAng, angOf, rand, clamp } from '../core/util.js';
+import { TAU, wrapAng, angOf, rand } from '../core/util.js';
 import { TIERS } from '../content/tiers.js';
 import { BAL } from '../content/balance.js';
 
@@ -79,9 +79,8 @@ export class Combat {
       if (melee) { G.fx.spark(t.x, 1, t.z, hit.ang + Math.PI, 0xffffff, 7); G.audio.play('clang', { x: t.x }); G.view.shake(0.08); }
       return res;
     }
-    // 衍生伤害（连锁、灼烧等）只显示三分之一的数字，避免糊屏
-    if (G.save.data.settings.numbers && hit.amount >= 1 && (melee || (this._num = (this._num ?? 0) + 1) % 3 === 0)) {
-      G.fx.text(t.x, (t.h ?? 1) + (t.yOff ?? 0) + 0.3, t.z, String(Math.round(hit.amount)), hit.tip ? { size: 27, color: '#ffe14a', pop: 1.9 } : { size: 18, color: res.killed ? '#fff' : '#e6ecff', life: 0.5 });
+    if (G.save.data.settings.numbers && hit.amount >= 1 && hit.kind !== 'dot') {
+      G.fx.text(t.x, (t.h ?? 1) + (t.yOff ?? 0) + 0.3, t.z, hit.amount, hit.tip ? { on: t, size: 27, color: '#ffe14a', pop: 1.9 } : { on: t, size: 18, color: res.killed ? '#fff' : '#e6ecff', life: 0.5 });
     }
     if (melee) {
       const swing = hit.swing;
@@ -89,7 +88,7 @@ export class Combat {
       G.audio.play(res.killed ? 'slice' : 'hit', { n, tip: hit.tip, x: t.x });
       if (!hit.noGrow) sw.grow((res.killed ? BAL.killGrow * (this.G.stage?.def.killK ?? 1) : BAL.hitGrow) * (hit.tip ? s.tipGrow : 1) * (t.growMul ?? 1), t.x, t.z);
       sw.addCombo();
-      sw.addUlt(res.killed ? 0.012 * (t.ultMul ?? 1) : 0.005);
+      sw.feedUlt(res.killed ? 0.012 * (t.ultMul ?? 1) : 0.005);
       if (hit.tip) { G.run.tips++; G.fx.burst(t.x, 1, t.z, { n: 1, shape: 1, color: 0xffffff, speed: [0, 0], up: [0, 0], g: 0, size: [0.9, 1.2], life: [0.14, 0.2] }); }
       // 顿帧：每次挥砍总预算有限，防止割草时变成慢动作
       const cost = res.killed ? 0.028 : 0.02, bud = swing ?? (this._b ??= {});
@@ -117,4 +116,3 @@ export class Combat {
     }
   }
 }
-export { clamp };

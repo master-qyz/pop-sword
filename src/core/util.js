@@ -4,7 +4,6 @@ export const TAU = Math.PI * 2;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const invLerp = (a, b, v) => clamp01((v - a) / (b - a));
 export const smooth = (t) => t * t * (3 - 2 * t);
 /** 与帧率无关的指数趋近 */
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));

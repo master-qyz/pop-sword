@@ -10,7 +10,6 @@ const DEFAULT = {
   swords: ['iron'],          // 已拥有的名剑
   sword: 'iron',
   stages: {},                // { stageId: { stars, bestLen, bestFinisher, bestTime, cleared } }
-  endlessBest: { len: 0, kills: 0, time: 0 },
   totals: { kills: 0, runs: 0, maxLen: 0, maxFinisher: 0, merges: 0, wins: 0, foes: 0 }, // foes：打赢过的仇人
   fails: {},                 // 一代的字段，留着给老存档
   // —— 二代 ——
@@ -76,7 +75,7 @@ export class Save {
     const [hi, lo] = b.era > a.era || b.rev > a.rev ? [b, a] : [a, b], out = clone(hi);
     if (a.era === b.era) {
       const top = (o, p) => { for (const k in p) if (typeof p[k] === 'number') o[k] = Math.max(o[k] ?? 0, p[k]); };
-      top(out.totals, lo.totals); top(out.endlessBest, lo.endlessBest);
+      top(out.totals, lo.totals);
       top(out.dex, lo.dex); top(out.links, lo.links); const t = Math.min(out.best.time || 1e9, lo.best.time || 1e9); top(out.best, lo.best); out.best.time = t < 1e9 ? t : 0; out.press = Math.max(out.press, lo.press);
       out.swords = [...new Set([...hi.swords, ...lo.swords])]; out.seen = { ...lo.seen, ...hi.seen };
       for (const id in lo.stages) { const p = lo.stages[id], o = (out.stages[id] ??= { ...p }), t = Math.min(o.bestTime ?? 1e9, p.bestTime ?? 1e9); top(o, p); o.bestTime = t; o.cleared = !!(o.cleared || p.cleared); }

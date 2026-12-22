@@ -14,7 +14,7 @@ const GOLD = new THREE.Color(0xffd21f), GREY = new THREE.Color(0x8f88a8), PALE =
 
 const SIZE = [0.95, 1.45, 2.15, 3.1];    // 各级的个头（米，剑 5 米时）
 const ROOM = [1, 1.45, 2, 2.7];          // 各级在剑身上占的宽度权重
-export const POINTS = [0, 0, 1, 3, 8];   // 合出各级值几分
+const POINTS = [0, 0, 1, 3, 8];   // 合出各级值几分
 const LINK_POINTS = 2;
 const THROW = [2.6, 7, 17, 42];          // 甩出去砸中的伤害倍率
 const BURST_R = [0, 0, 5.2, 8, 12];      // 合体爆发的半径
@@ -196,7 +196,7 @@ export class Beads {
   // ———————————— 甩 ————————————
   /** 把剑尖那颗甩到 ang 方向 dist 米外（斩马是整串一起甩，沿准线砸成一排） */
   throw(ang, dist) {
-    const G = this.G, h = G.hero, vol = G.stats.volley, all = vol ? this.list.splice(0) : this.list.splice(-1), b = all.at(-1); if (!b) return false; this.merging = null;
+    const G = this.G, h = G.hero, vol = G.stats.volley, pow = vol ? G.powers.base : 0, all = vol ? this.list.splice(0) : this.list.splice(-1), b = all.at(-1); if (!b) return false; this.merging = null;
     let x1 = h.x + Math.sin(ang) * dist, z1 = h.z + Math.cos(ang) * dist;
     // 朝 Boss 甩就落在它身上，不用算距离
     const boss = G.director.boss; if (boss?.alive) for (const p of boss.parts) if (p.alive && Math.abs(angDiff(ang, angOf(p.x - h.x, p.z - h.z))) < 0.3 + p.r / Math.max(3, Math.hypot(p.x - h.x, p.z - h.z)) && Math.hypot(p.x - h.x, p.z - h.z) < dist + 14) { x1 = p.x; z1 = p.z; break; }
@@ -204,13 +204,13 @@ export class Beads {
     const D = Math.hypot(x1 - h.x, z1 - h.z);
     all.forEach((b, i) => {
       const o = Math.max(1.5 - D, (i - (all.length - 1) / 2) * 2.4), p = { x: x1, z: z1 }; if (vol) { p.x += Math.sin(ang) * o; p.z += Math.cos(ang) * o; G.world.clampIn(p, 1.6); }
-      this.fly.push({ b, x0: b.x || h.x, y0: b.y || 1, z0: b.wz || h.z, x1: p.x, z1: p.z, t: 0, dur: (G.stats.eat ? 0.42 : 0.24 + D * 0.011) + i * 0.05, top: 2.4 + D * 0.12, k: vol || 1, keep: vol > 0 });
+      this.fly.push({ b, x0: b.x || h.x, y0: b.y || 1, z0: b.wz || h.z, x1: p.x, z1: p.z, t: 0, dur: (G.stats.eat ? 0.42 : 0.24 + D * 0.011) + i * 0.05, top: 2.4 + D * 0.12, k: vol || 1, pow, keep: vol > 0 }); // 斩马按出手那一刻的力气算：整串离了剑，加成也跟着走了
     });
     this.sync(); G.audio.play('throw', { lv: b.lv }); G.bus.emit('throw', { bead: b }); return true;
   }
   /** 砸下来就碎：换一声大响和同样多的讨伐分，空出一个孔 */
   landed(f) {
-    const G = this.G, b = f.b, L = Math.min(G.sword.shown, 40), r = 1.7 + b.lv * 1.05 + L * 0.075, dmg = G.powers.base * THROW[b.lv - 1] * f.k, K = KINDS[b.k];
+    const G = this.G, b = f.b, L = Math.min(G.sword.shown, 40), r = 1.7 + b.lv * 1.05 + L * 0.075, dmg = (f.pow || G.powers.base) * THROW[b.lv - 1] * f.k, K = KINDS[b.k];
     if (G.stats.eat) return this.swallow(b);
     G.view.shake(0.18 + b.lv * 0.14); G.time.hitstop(0.03 + b.lv * 0.02); G.fx.ring(f.x1, f.z1, r * 1.25, { color: K.color, life: 0.45, width: 0.4 }); G.fx.pop(f.x1, 1, f.z1, K.color, 1 + b.lv * 0.7); G.fx.dust(f.x1, 0.2, f.z1, 8 + b.lv * 4, r * 0.5); G.audio.play('slam', { x: f.x1 });
     let n = 0; for (const t of G.enemies.targets) if (t.alive && Math.hypot(t.x - f.x1, t.z - f.z1) < r + t.r) n++;
@@ -246,8 +246,8 @@ export class Beads {
     if (!e.thief) return false;
     e.st += dt; e.cd -= dt; const q = e.thief, R = q.reach, dd = Math.hypot(h.x - e.x, h.z - e.z), a = angOf(h.x - e.x, h.z - e.z);
     if (e.state === 'wind') {
-      q.ang = e.ang + 1.5 * Math.min(1, e.st / 0.5);
-      if (e.st >= 0.72) {
+      const T = 0.72 * (G.stage.def.wind ?? 1); q.ang = e.ang + 1.5 * Math.min(1, e.st / (T * 0.7)); // 地上的扇形也按这一站的快慢走，两边得对上
+      if (e.st >= T) {
         e.state = 'swing'; e.st = 0; e.warn = null; G.audio.play('swing', { len: R, pitch: 0.8, x: e.x });
         const inside = (o, r) => Math.hypot(o.x - e.x, o.z - e.z) < R + r && Math.abs(angDiff(e.ang, angOf(o.x - e.x, o.z - e.z))) < 0.95;
         if (inside(h, h.r)) h.hurt(1, e.x, e.z);
@@ -297,7 +297,7 @@ export class Beads {
     for (let i = 0; i < Math.max(n, L.length); i++) { const b = L[i], w = span * (b ? ROOM[b.lv - 1] : 1) / sum; this.cells.push({ z: z + w / 2, w, b }); z += w; }
     const m = this.merging;
     L.forEach((b, i) => {
-      const c = this.cells[i]; b.t += dt; let tz = c.z * (ext > 1 ? 1 : 1);
+      const c = this.cells[i]; b.t += dt; let tz = c.z;
       if (m && i >= m.i && i < m.i + G.stats.fuse) tz += (this.cells[m.i + 1].z - tz) * ease.inCubic(clamp(m.t / 0.17, 0, 1));
       b.z = damp(b.z, tz, m ? 30 : 16, dt); b.size = damp(b.size, Math.min(SIZE[b.lv - 1] * big, Math.max(c.w * 1.25, 0.6)), 12, dt); b.pop = Math.max(0, b.pop - dt * 4);
       const e = b.e; e.t += dt; e.sqV += ((1 - e.squash) * 300 - e.sqV * 13) * Math.min(dt, 0.03); e.squash += e.sqV * Math.min(dt, 0.03);

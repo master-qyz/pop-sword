@@ -255,7 +255,7 @@ export const SONGS = {
 // ———————————————————————— 编译：曲谱 → 每个十六分步的事件表 ————————————————————————
 const DEG = [null, 0, 2, 4, 5, 7, 9, 11];
 /** 一段旋律 → [{ s 起始步, d 步数, m 距 do 的半音, slide, trem }] */
-export function parse(str, bar = 16) {
+function parse(str, bar = 16) {
   const out = []; let s = 0;
   str.split('|').forEach((b, i) => {
     for (const k of b.trim().split(/\s+/)) {
@@ -272,14 +272,14 @@ const VEL = { x: 1, o: 0.62, '-': 0.34 };
 const LAYER = { lead: 'base', pad: 'base', comp: 'base', bass: 'bass', arp: 'arp', oct: 'oct', harm: 'top', sus: 'sus' };
 const instOf = (S, part) => (part === 'harm' ? S.oct : part === 'sus' ? 'strings' : S[part]);
 /** 层的开启区间：强度到 a 开始进、b 全开 */
-export const GATE = { base: [-2, -1], drum: [0.02, 0.08], bass: [0.09, 0.14], arp: [0.2, 0.27], oct: [0.36, 0.43], top: [0.56, 0.66] };
+const GATE = { base: [-2, -1], drum: [0.02, 0.08], bass: [0.09, 0.14], arp: [0.2, 0.27], oct: [0.36, 0.43], top: [0.56, 0.66] };
 const SIDE = ['sus', 'beat']; // 不看强度、由局势直接给音量的层
 const TICK = ['x...o...x...o...', 'x.-.o.-.x-o-xoxx'], THUMP = { 0: 1.6, 2: 0.9 }; // 秒针两小节一轮；心跳"咚哒"
 const cache = new Map();
 /** 把 do=key 的和弦按 lo 为下限排成升序音列，取第 i 个（超出向上翻八度） */
 const chordTone = (ch, key, lo, i) => { const a = ch.map((c) => lo + ((key + c - lo) % 12 + 12) % 12).sort((x, y) => x - y); return a[i % 3] + 12 * Math.floor(i / 3); };
 
-export function compile(name) {
+function compile(name) {
   if (cache.has(name)) return cache.get(name);
   const S = SONGS[name], bar = S.steps ?? 16, sec = {}, dom = 74 + ((S.key + 7 - 74) % 12 + 12) % 12;
   for (const id of new Set(S.form)) {

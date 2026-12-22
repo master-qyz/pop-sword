@@ -7,7 +7,7 @@ export const gradientMap = new THREE.DataTexture(ramp, ramp.length, 1, THREE.Red
 gradientMap.minFilter = gradientMap.magFilter = THREE.NearestFilter;
 gradientMap.needsUpdate = true;
 
-export const INK = new THREE.Color(0x1d1238);
+const INK = new THREE.Color(0x1d1238);
 /** 全局共享 uniform：描边像素宽、视口、时间 */
 export const shared = {
   uOutPx: { value: 2.2 },
@@ -90,6 +90,29 @@ export function outlineMat({ sliced = false, color = INK, width = 1, bias = 0.06
       }`,
   });
   return m;
+}
+
+/**
+ * 透视剪影：被别的东西挡在后面时才显形的纯色影子，画在挡它的东西之后、本体之前。
+ * near：挡在身前这么多米以内的不算（脚边的草、手里的剑）；fat 往外胖几个像素，胖一圈的那层当描边
+ */
+export function ghostMat(color, fat = 0, near = 1.3) {
+  return new THREE.ShaderMaterial({
+    depthFunc: THREE.GreaterDepth, depthWrite: false, uniforms: { uOutPx: shared.uOutPx, uView: shared.uView, uColor: { value: new THREE.Color(color) }, uFat: { value: fat }, uNear: { value: near } },
+    vertexShader: /* glsl */`
+      attribute vec3 aSmooth; uniform float uOutPx, uFat, uNear; uniform vec2 uView;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0), cp = projectionMatrix * mv, cq = projectionMatrix * (mv + vec4(0.0, 0.0, uNear, 0.0));
+        vec2 d = (mat3(modelViewMatrix) * aSmooth).xy; cp.xy += d / (length(d) + 1e-5) * uOutPx * uFat * 2.0 / uView * cp.w;
+        cp.z = cq.z / cq.w * cp.w; gl_Position = cp;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor;
+      void main() {
+        gl_FragColor = vec4(uColor, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 /** 普通（非实例化）卡通材质，带 uFlash 受击闪白；用于主角 / Boss 等层级模型 */

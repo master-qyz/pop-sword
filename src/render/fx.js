@@ -219,14 +219,18 @@ export class ArcTrail {
 }
 
 /** 飘字：画在覆盖层 2D 画布上 */
+/** 上万的伤害写成 1.2万 */
+const big = (n) => (n < 10000 ? String(Math.round(n)) : `${(n / 10000).toFixed(n < 1e5 ? 1 : 0)}万`);
 class Texts {
   constructor(G) { this.G = G; this.cv = document.getElementById('overlay'); this.cx = this.cv.getContext('2d'); this.list = []; }
   add(x, y, z, str, o = {}) {
-    const k = this.G.view.dist / 26, num = /^\d+$/.test(str); let oy = 0;
-    if (num) { // 数字挤在一起时往上错开
-      let c = 0; for (const q of this.list) if (q.num && q.t < q.life * 0.5 && Math.abs(q.x - x) < 1.3 * k && Math.abs(q.z - z) < 1.5 * k) c++;
-      if (c > 7) return; // 再多也只是一坨黑边
-      oy = (c % 4) * (o.size ?? 22) * 0.85;
+    const k = this.G.view.dist / 26, num = typeof str === 'number' ? str : 0; let oy = 0;
+    if (num) { // 伤害数字：o.on 打的是谁。同一只接连挨的加在一个数上，全场也不多留，免得糊成一片
+      const same = this.list.find((q) => q.num && q.on === o.on && q.t < 0.3);
+      if (same) { same.num += num; same.str = big(same.num); same.t = Math.min(same.t, 0.06); if (o.color === '#ffe14a') { same.size = o.size; same.color = o.color; } return; }
+      let c = 0, all = 0; for (const q of this.list) if (q.num && q.t < q.life * 0.5) { all++; if (Math.abs(q.x - x) < 1.3 * k && Math.abs(q.z - z) < 1.5 * k) c++; }
+      if (c > 3 || all > (o.pop ? 16 : 10)) return;
+      oy = c * (o.size ?? 22) * 0.85; str = big(num);
     } else { // 同一句话接连出现时合成「原文×n」；带 key 的计数句只留最新一句
       const key = o.key ?? str, q = this.list.find((q) => q.key === key && (q.raw === str ? q.age < 0.25 : q.t < q.life * 0.7) && Math.hypot(q.x - x, q.z - z) < 3 * k);
       if (q) {
@@ -235,7 +239,7 @@ class Texts {
       }
     }
     if (this.list.length > 70) this.list.shift();
-    this.list.push({ raw: str, key: o.key ?? str, num, n: 1, age: 0, oy, x, y, z, str, t: 0, life: o.life ?? 0.7, size: o.size ?? 22, color: o.color ?? '#fff', stroke: o.stroke ?? '#1d1238', vy: o.vy ?? 2.4, jx: rand(-0.4, 0.4), pop: o.pop ?? 1.6, rot: o.rot ?? rand(-0.12, 0.12) });
+    this.list.push({ raw: str, key: o.key ?? str, num, on: o.on, n: 1, age: 0, oy, x, y, z, str, t: 0, life: o.life ?? 0.7, size: o.size ?? 22, color: o.color ?? '#fff', stroke: o.stroke ?? '#1d1238', vy: o.vy ?? 2.4, jx: rand(-0.4, 0.4), pop: o.pop ?? 1.6, rot: o.rot ?? rand(-0.12, 0.12) });
   }
   draw(dt) {
     const { cv, cx, G } = this, dpr = Math.min(devicePixelRatio || 1, 2) * Math.max(0.6, G.view.quality);

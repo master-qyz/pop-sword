@@ -13,5 +13,5 @@ export const OMENS = {
   rush:    { id: 'rush',    tier: 2, name: '急鼓',   icon: 'o_rush',    color: 0xff4a6a, desc: '怪凶得快一倍，合一次多给一分', heatK: 0.5, score: 1 },
   dusk:    { id: 'dusk',    tier: 2, name: '月黑',   icon: 'o_dusk',    color: 0x8a86ff, desc: '天黑了，剑有多长就看得多远', dusk: true, tideK: 0.75 },
 };
-export const OMEN_IDS = Object.keys(OMENS);
+const OMEN_IDS = Object.keys(OMENS);
 export const omensOf = (tier) => OMEN_IDS.filter((k) => OMENS[k].tier === tier);

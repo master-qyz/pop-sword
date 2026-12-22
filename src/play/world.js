@@ -274,12 +274,12 @@ export class World {
     if (big && !o.quiet) G.time.hitstop(0.02 + def.tier * 0.012);
     // 奥义一招扫半座岛：风景只给四分之一生长，否则会自己滚雪球；复生的东西奖励打折，不能刷
     const again = p.again ? 0.4 : 1;
-    G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.addUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
+    G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.feedUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
     G.pickups.drop(p.x, p.z, { coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? G.pickups.luck(0.012 + def.tier * 0.006) });
     G.run.cuts++;
     if (def.landmark) {
       G.run.landmarks++;
-      if (!p.again && G.game.state === 'play') { // 拆掉一座大目标，剑明显长一截。除掉天赋与连击倍率，保证飘字就是实际数值
+      if (!p.again && G.game.state === 'play') { // 拆掉一座大目标，剑明显长一截。除掉名剑与连击倍率，保证飘字就是实际数值
         const s = G.sword, g = s.gain(0.4 + 0.12 * def.tier);
         G.fx.text(p.x, 3.5, p.z, `剑长 +${g.toFixed(1)} 米`, { size: 32, color: '#ffe14a', life: 1.4 });
       }

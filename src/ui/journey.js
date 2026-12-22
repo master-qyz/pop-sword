@@ -12,7 +12,7 @@ import { shared, toonMat, toonMesh } from '../render/toon.js';
 import { clamp, fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
 import { head } from './menus.js';
-import { h, css, esc, setCls, anim, fmtTime } from './dom.js';
+import { h, css, esc, few, setCls, anim, fmtTime } from './dom.js';
 
 /** 一颗怪的徽章：颜色是种，大小是级 */
 export const beadTag = (b, cls = '') => `<span class="bead l${b.lv} ${cls}" style="--kc:${css(KINDS[b.k].color)};--kd:${css(KINDS[b.k].dark)}">${icon(KINDS[b.k].icon)}<b class="k">${RANK[b.lv]}</b></span>`;
@@ -114,10 +114,17 @@ export function dead(ui, el, res) {
     if (i === sel) return; const b = L[i], lv = Math.max(1, b.lv - 1); if (sel >= 0) G.audio.play('click'); sel = i; F.hold(i); nodes.forEach((n, j) => setCls(n, 'sel', j === i));
     plate.innerHTML = `<span class="dmv">${beadTag(b)}<b>${esc(beadTitle(b))}</b>${b.lv > 1 ? `<i class="dar"></i>${beadTag({ ...b, lv })}<b>${esc(beadTitle({ ...b, lv }))}</b>` : '<em>原样带走</em>'}</span><p>${esc(KINDS[b.k].desc(lv))}</p>`; anim(plate, [{ transform: 'translateY(.5rem) scale(.97)' }, { transform: 'none' }], 180);
   };
+  /** 左右只在剑上走，往下先到「带它再来」，往上回到选中的那颗：按最近的找，最边上那颗会一步跳到「回标题」 */
+  const step = (d) => {
+    if (!L.length || d === 'ok' || d === 'back') return false; const i = nodes.indexOf(ui.focus), [prev, next] = ui.portrait ? ['down', 'up'] : ['left', 'right'];
+    if (i < 0) { if (d !== 'up') return false; ui.setFocus(nodes[sel]); return true; }
+    if (d === 'down' && !(ui.portrait && i > 0)) ui.setFocus(main); else if (d === prev || d === next) ui.setFocus(nodes[clamp(i + (d === next ? 1 : -1), 0, L.length - 1)]);
+    return true;
+  };
   if (L.length) choose(best); else plate.innerHTML = '<p>剑上空空的，没什么可带。</p>';
   let sz = null; const hd = el.querySelector('.dh'), low = el.querySelector('.dlow'), layout = () => { sz = null; F.fit((hd.offsetTop + hd.offsetHeight) / innerHeight, low.offsetTop / innerHeight); };
   return {
-    noSpace: true, layout, poke: lock.poke, nav: (d) => { if (lock.nav(d)) return true; if (d === 'alt') { go(L[sel] ?? null); return true; } return false; },
+    noSpace: true, layout, poke: lock.poke, nav: (d) => { if (lock.nav(d)) return true; if (d === 'alt') { go(L[sel] ?? null); return true; } return step(d); },
     update(dt) {
       lock.tick(dt); if (!sz) { layout(); sz = foeN ? [foeN.offsetWidth, foeN.offsetHeight] : [0, 0]; } const i = nodes.indexOf(ui.focus), port = ui.portrait; if (i >= 0) choose(i);
       nodes.forEach((n, j) => { // 点击区就是剑身上它占的那一段
@@ -151,7 +158,7 @@ const CLUE = {
   curl: '冻硬了，推一把能滑多远', hop: '落了地还不肯消停', gun: '往前一捅，带响的', pole: '打雷天，别往地上插桩子', forge: '让剑歇一会儿，它自己会红', recall: '泼出去的，还能收回来', magnet: '铁器通了电，什么都往上贴', lava: '石头烧久了会化',
 };
 const lore = (k) => { const s = STAGES.find((q) => kindsOf(q).includes(k)); return s ? `${s.name}有它的脚印` : '谁也没见过它'; };
-const GROW = ['', '', '三只小的凑一起就是它', '三只大的凑一起，它会变样', '戴王冠的，全岛就这一只'];
+const GROW = ['', '', '只小的凑一起就是它', '只大的凑一起，它会变样'], grow = (G, lv) => (lv === MAX_LV ? '戴王冠的，全岛就这一只' : few(G) + GROW[lv]);
 
 /** 小像：借主画面的画布画一张，马上抄走（这一帧随后会被正常画面盖掉）。画过的一直留着 */
 const SHOTS = new Map(); let rig = null;
@@ -189,7 +196,7 @@ export function dex(ui, el) {
     const K = KINDS[k], col = h(`<div class="dxc ${d.dex[k] ? '' : 'none'}" style="${kc(k)}"><span class="dxt">${icon(d.dex[k] ? K.icon : 'lock')}<b>${d.dex[k] ? K.title : '？'}</b></span></div>`); grid.append(col);
     for (let lv = 1; lv <= MAX_LV; lv++) {
       const on = have(k, lv), who = ENEMIES[K.food].name;
-      col.append(cell(h(`<button class="dxe l${lv} ${on ? '' : 'nay'}" data-n tabindex="-1" aria-label="${on ? RANK[lv] + who : '还没合出来'}"><span>${img(k, lv, on)}</span></button>`), { key: k + lv, on, info: () => `<div class="dxp l${lv}" style="${kc(k)}">${img(k, lv, on)}</div><h2 class="k">${on ? RANK[lv] + who : '？？？'}</h2>${on ? `<p class="dxa"><b style="${kc(k)}">${icon(K.icon)}${K.title}</b>${esc(K.desc(lv))}</p>${lv > 1 ? `<p class="dxb"><b>合体那一下</b>${esc(K.burst)}</p>` : ''}` : `<p class="dxq">${esc(d.dex[k] ? GROW[lv] : lore(k))}</p>`}${kin(k)}` }));
+      col.append(cell(h(`<button class="dxe l${lv} ${on ? '' : 'nay'}" data-n tabindex="-1" aria-label="${on ? RANK[lv] + who : '还没合出来'}"><span>${img(k, lv, on)}</span></button>`), { key: k + lv, on, info: () => `<div class="dxp l${lv}" style="${kc(k)}">${img(k, lv, on)}</div><h2 class="k">${on ? RANK[lv] + who : '？？？'}</h2>${on ? `<p class="dxa"><b style="${kc(k)}">${icon(K.icon)}${K.title}</b>${esc(K.desc(lv))}</p>${lv > 1 ? `<p class="dxb"><b>合体那一下</b>${esc(K.burst)}</p>` : ''}` : `<p class="dxq">${esc(d.dex[k] ? grow(G, lv) : lore(k))}</p>`}${kin(k)}` }));
     }
   }
   for (const q of LINKS) {

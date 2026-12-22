@@ -1,7 +1,7 @@
 // 青草浮岛。晴空、花田、小溪；西边两处哥布林营地，东北山坡上一座老风车。
 import * as THREE from 'three';
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const Q = new THREE.Quaternion(), R = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 export default {
   id: 's1', name: '青草浮岛', sub: '剑，才刚刚睡醒', seed: 11, radius: 52,

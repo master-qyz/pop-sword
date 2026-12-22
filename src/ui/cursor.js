@@ -2,7 +2,7 @@
 //   1 硬件光标：画成 PNG 交给系统，掉帧也不拖影、不延迟
 //   2 外圈：跟在光标外的亮色大环，甩得快时变大，停手后缩回；移出窗口时钉在最近的边缘
 //   3 指向带：从勇者脚下铺到剑尖的箭头带，看一眼主角就知道会朝哪砍（手柄、触屏也有）
-// 外圈和指向带都染成"右键这一下会串到谁"的颜色：种类色能串，金色能合体，红色孔满，灰色得先砍两刀。
+// 外圈和指向带都染成"串这一下会挂上谁"的颜色：种类色能串，金色能合体，红色孔满，灰色得先砍两刀。
 import { clamp, damp } from '../core/util.js';
 import { TIERS } from '../content/tiers.js';
 import { KINDS } from '../content/kinds.js';
@@ -50,7 +50,7 @@ export class Cursor {
     const q = Math.round((this.k + this.hit * 0.16) * 100); if (q !== this.q) { this.q = q; this.ring.style.transform = `scale(${q / 100})`; }
   }
 
-  /** 右键这一下会怎样 → { c 颜色, k 种, w }；没有目标返回 null */
+  /** 串这一下会怎样 → { c 颜色, k 种, w }；没有目标返回 null */
   prey() {
     const q = this.G.beads.look; if (!q) return null; const o = this.pr ??= {}, t = q.t;
     o.w = t.boss ? (t.owner?.openT > 0 ? 'tear' : null) : q.want; if (!o.w) return null;

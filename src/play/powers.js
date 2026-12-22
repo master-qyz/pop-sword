@@ -194,7 +194,7 @@ export class Powers {
     if (!hit || hit.kind === 'blast') return;
     const G = this.G, s = G.stats, sw = G.sword, main = MAIN.has(hit.kind), mine = MINE.has(hit.kind);
     // 衍生击杀：也让剑长一点、续连击、攒剑意（比亲手砍少一半）
-    if (mine) { if (this.take('feed', 10, 16)) sw.grow(0.028 * (e.growMul ?? 1), e.x, e.z); sw.addCombo(); sw.addUlt(0.006 * (e.ultMul ?? 1)); this.snd('slice', 0.05, { n: 2, x: e.x }); }
+    if (mine) { if (this.take('feed', 10, 16)) sw.grow(0.028 * (e.growMul ?? 1), e.x, e.z); sw.addCombo(); sw.feedUlt(0.006 * (e.ultMul ?? 1)); this.snd('slice', 0.05, { n: 2, x: e.x }); }
     if (s.boom && (main || ELEM.has(hit.kind) || (s.boom >= 3 && hit.kind === 'boom')) && Math.random() < at(LV.boom.p, s.boom) * (hit.kind === 'boom' ? 0.6 : 1) && this.take('boom', 5, 8)) this.later(0.05 + rand(0.1), 'boom', { x: e.x, z: e.z });
     // 弹：被砍死的怪整只飞出去，一路砸过去；合体的果冻罩弹死的也飞；王级被砸死的、冰壶撞死的接着飞
     // 冰壶：身上带霜的，砍死了也冻成一坨滑出去
@@ -395,7 +395,7 @@ export class Powers {
     const L = this.L, hw = (0.7 + L * 0.5) * k, r0 = HAND + L * (o ? 0.2 : 0.5);
     w.on = true; w.t = 0; w.s = Math.sin(ang); w.c = Math.cos(ang); w.a = ang; w.hw0 = hw; w.hw = hw * 0.7; w.sag = hw * 0.74; w.th = 0.5 + hw * 0.4;
     w.x = (o?.x ?? h.x) + w.s * r0; w.z = (o?.z ?? h.z) + w.c * r0; w.sky = o ? 0 : s.heaven ? s.heaven + 1 : 0; w.skyT = 0.08; w.spd = 17 + L * 0.75; w.life = (6 + L * 0.95) * at(LV.wave.range, s.wave) / w.spd; w.sign = sign; w.hits.clear();
-    w.trips = o || !s.recall ? 0 : at(LV.recall.trips, s.recall); w.home = false; w.dmg = w.raw = o?.dmg ?? this.base * at(LV.wave.dmg, s.wave) * (1 + s.chillwave * 0.3);
+    w.trips = o || !s.recall ? 0 : at(LV.recall.trips, s.recall); w.back = at(LV.recall.mul, s.recall); w.home = false; /* 回程多重在出手时就定下：飞在半路，奇招可能已经拆了 */ w.dmg = w.raw = o?.dmg ?? this.base * at(LV.wave.dmg, s.wave) * (1 + s.chillwave * 0.3);
     this.snd('wave', 0.05, { x: h.x });
   }
   waveTick(w, dt) {
@@ -404,7 +404,7 @@ export class Powers {
       const dx = h.x - w.x, dz = h.z - w.z, d = Math.hypot(dx, dz); if (d > 0.5) { w.a = angOf(dx, dz); w.s = dx / d; w.c = dz / d; }
       if (d < 1.6 + this.L * 0.12 || w.t > 1.6) { if (w.trips > 0 && w.t <= 1.6) { w.home = false; w.t = 0; w.hits.clear(); w.a = h.aimAng; w.s = Math.sin(w.a); w.c = Math.cos(w.a); } else { w.on = false; G.fx.ring(h.x, h.z, 1.8, { color: 0xff6fae, life: 0.2 }); return; } }
     } else if (w.t >= w.life) {
-      if (w.trips > 0) { w.trips--; w.home = true; w.t = 0; w.hits.clear(); w.dmg = w.raw * at(LV.recall.mul, G.stats.recall); }
+      if (w.trips > 0) { w.trips--; w.home = true; w.t = 0; w.hits.clear(); w.dmg = w.raw * w.back; }
       else { w.on = false; G.fx.burst(w.x, 0.9, w.z, { n: 6, color: this.c1.getHex(), ang: w.a, spread: 1.2, speed: [3, 8], up: [0, 3], size: [0.16, 0.34], shape: SH.streak, r: w.hw * 0.7 }); return; }
     }
     const k = w.home ? 0.3 : w.t / w.life, st = w.spd * (1.25 - 0.5 * k) * dt; w.x += w.s * st; w.z += w.c * st;
@@ -638,7 +638,7 @@ export class Powers {
     if (play) {
       if (sw.swing) this.swingTick(sw.swing);
       if (sw.ultState) this.ultTick(sw.ultState, dt);
-      for (let i = this.pucks.length - 1; i >= 0; i--) if (this.puckTick(this.pucks[i], dt)) this.pucks.splice(i, 1);
+      for (let i = this.pucks.length - 1; i >= 0; i--) if (this.pucks[i] && this.puckTick(this.pucks[i], dt)) this.pucks.splice(i, 1); // 撞死 Boss 会当场清场，后面的可能已经没了
       if (s.curl) this.bump();
       this.bossBurn(dt); this.guardTick(dt); this.selfTick(dt); this.poleTick(dt); this.lowTick(dt); this.forgeTick(dt); this.dress(dt);
     }

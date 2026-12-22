@@ -5,8 +5,8 @@ import { keyTag } from './hud.js';
 import { h, setCls, css, anim } from './dom.js';
 
 const k = (...a) => a.map((t) => `<kbd>${t}</kbd>`).join('');
-/** 凑三只：画三个圈，手里有几只同色的就亮几个 */
-const three = (s) => { const c = s.best, n = Math.min(2, s.kin); return `<span class="t3">${[0, 1, 2].map((i) => `<i class="${i < n ? 'on' : ''}" style="--kc:${c ? css(KINDS[c].color) : '#fff'}">${i < n ? icon(KINDS[c].icon) : ''}</i>`).join('')}</span>`; };
+/** 凑三只（如意棒是两只）：要几只画几个圈，手里有几只同色的就亮几个 */
+const rings = (s) => { const c = s.best, n = Math.min(s.fuse - 1, s.kin); return `<span class="t3">${Array.from({ length: s.fuse }, (_, i) => `<i class="${i < n ? 'on' : ''}" style="--kc:${c ? css(KINDS[c].color) : '#fff'}">${i < n ? icon(KINDS[c].icon) : ''}</i>`).join('')}</span>`; };
 const tide = (G) => G.director.souls.some((e) => e.alive && !e.soul?.flee);
 /**
  * free 随时可以插进来的；其余按顺序一条条教，只在第一座岛。
@@ -16,7 +16,7 @@ const STEPS = [
   { id: 'attack', html: { mouse: () => `按住${keyTag('mouse', 'attack')}，朝鼠标砍`, pad: () => `按住${k('RT')}，朝右摇杆砍`, touch: () => '凑近点，剑自己会砍' }, done: (s) => s.hit >= 2, max: 14 },
   { id: 'move', html: { mouse: () => `${k('W', 'A', 'S', 'D')}走两步`, pad: () => `${k('左摇杆')}走两步`, touch: () => `${icon('tap')}左边拖一拖，走两步` }, done: (s) => s.dist > 2, max: 3 },
   { id: 'skewer', html: { all: (s, m) => `对准一只，按${keyTag(m, 'thrust')}活着串走` }, wait: (s) => s.ripe > 0.25, done: (s) => s.skewer >= 1 },
-  { id: 'merge', html: { all: (s) => `${three(s)}${s.kin >= 2 ? '还差一只同色的' : '凑三只同色的'}` }, key: (s) => `${s.best}${s.kin}`, done: (s) => s.merge >= 1, point: 'beads', max: 60 },
+  { id: 'merge', html: { all: (s) => `${rings(s)}${s.kin >= s.fuse - 1 ? '还差一只同色的' : '凑三只同色的'}` }, key: (s) => `${s.best}${s.kin}`, done: (s) => s.merge >= 1, point: 'beads', max: 60 },
   { id: 'goal', html: { all: () => `合体攒讨伐分，攒满了，这儿的老大就出来` }, must: true, min: 3.4, max: 4.6, point: 'goal' },
   { id: 'dash', html: { mouse: () => `站在红圈里？${keyTag('mouse', 'dash')}闪开`, pad: () => `站在红圈里？${k('A')}闪开`, touch: () => `站在红圈里？点${keyTag('touch', 'dash')}闪开` }, wait: (s, G) => (s.merge >= 1 || G.hero.hp <= 2) && (s.hurt >= 1 || s.danger || G.run.time > 50), done: (s) => s.dash >= 1, free: true, max: 6 },
   { id: 'full', html: { all: (s, m) => `孔满了：按住${keyTag(m, 'throw')}瞄准，松手把剑尖那只甩出去` }, wait: (s) => s.jam > 0.6, done: (s) => s.throw >= 1, free: true, max: 10, point: 'beads' },
@@ -26,7 +26,7 @@ const STEPS = [
   { id: 'open', html: { all: (s, m) => `它露破绽了，凑上去${keyTag(m, 'thrust')}扯一块肉下来` }, wait: (s) => s.open >= 1, done: (s) => s.tear >= 1, free: true, must: true, min: 1.2, max: 5 },
   { id: 'ult', html: { all: (s, m) => `剑意满了，${keyTag(m, 'ult')}放「万丈」` }, wait: (s, G) => G.sword.ult >= 1, done: (s) => s.ult >= 1, free: true, max: 14 },
 ];
-const ZERO = { swing: 0, hit: 0, dash: 0, ult: 0, dist: 0, skewer: 0, merge: 0, throw: 0, lost: 0, back: 0, soul: 0, taken: 0, open: 0, tear: 0, hurt: 0, ripe: 0, jam: 0, danger: false, kin: 0, best: null };
+const ZERO = { swing: 0, hit: 0, dash: 0, ult: 0, dist: 0, skewer: 0, merge: 0, throw: 0, lost: 0, back: 0, soul: 0, taken: 0, open: 0, tear: 0, hurt: 0, ripe: 0, jam: 0, danger: false, kin: 0, best: null, fuse: 3 };
 
 export class Tutorial {
   constructor(ui) {
@@ -54,8 +54,8 @@ export class Tutorial {
     if (st !== 'play') { if (this.cur && st !== 'pause') this.hide(); return; }
     const shy = this.ui.showView.busy; setCls(this.el, 'shy', shy); // 横幅、名片出场时让一让
     s.dist += Math.min(1, Math.hypot(G.hero.x - this.px, G.hero.z - this.pz)); this.px = G.hero.x; this.pz = G.hero.z;
-    s.ripe = B.look?.ripe ? s.ripe + dt : 0; s.jam = B.list.length >= B.slots && !B.merging && !B.list.some((b) => B.kin(b) >= 2) ? s.jam + dt : 0;
-    s.kin = 0; s.best = null; for (const b of B.list) if (b.lv === 1) { const n = B.kin(b); if (n > s.kin) { s.kin = n; s.best = b.k; } }
+    s.ripe = B.look?.ripe ? s.ripe + dt : 0; s.jam = B.list.length >= B.slots && !B.merging && !B.list.some((b) => B.kin(b) >= G.stats.fuse - 1) ? s.jam + dt : 0;
+    s.fuse = G.stats.fuse; s.kin = 0; s.best = null; for (const b of B.list) if (b.lv === 1) { const n = B.kin(b); if (n > s.kin) { s.kin = n; s.best = b.k; } }
     s.danger = this.left.some((q) => q.id === 'dash') && G.fx.decals.live.some((w) => w.kind === 'circle' && w.mesh && w.t < w.life * 0.7 && Math.hypot(w.mesh.position.x - G.hero.x, w.mesh.position.z - G.hero.z) < w.mesh.scale.x);
     if (this.cur) {
       if (!shy) this.t += dt; const c = this.cur, ok = c.done?.(s, G);

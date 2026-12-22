@@ -22,8 +22,8 @@ export class Enemies {
   spawn(id, x, z, o = {}) {
     const def = ENEMIES[id];
     if (!def) throw new Error(`未知敌人: ${id}`);
-    const st = this.G.stage?.def ?? {}, scale = (o.scale ?? 1) * (def.scale ?? 1) * rand(0.94, 1.06);
-    const hp = def.hp * (st.hpMul ?? 1) * (o.hpMul ?? 1) * (this.G.run?.ease ?? 1) * (o.elite ? 9 : 1);
+    const st = this.G.stage?.def ?? {}, scale = (o.scale ?? 1) * (def.scale ?? 1) * (st.size ?? 1) * rand(0.94, 1.06);
+    const hp = def.hp * (st.hpMul ?? 1) * (o.hpMul ?? 1) * (o.elite ? 9 : 1);
     const e = {
       id, def, G: this.G, arch: this.G.arch.get(def.arch ?? id), x, z, y: o.y ?? 0, vx: o.vx ?? 0, vz: o.vz ?? 0, vy: 0,
       ang: rand(TAU), hp, maxHp: hp, r: def.r * scale * (o.elite ? 1.5 : 1), h: def.h * scale * (o.elite ? 1.6 : 1),
@@ -183,16 +183,18 @@ export class Enemies {
   // ———————————— 飞扑 ————————————
   /** 现在能不能扑：地上走的小怪，手头没在忙 */
   canLeap(e) { return e.alive && !e.leap && !e.elite && !e.soul && !e.thief && !e.steal && !e.warn && !e.act && !e.shield && !e.ward && e.spawnT <= 0 && e.frozenT <= 0 && e.stun <= 0 && !e.def.armor && !e.def.ghost && !e.def.noLeap && e.def.speed > 0 && e.state !== 'wind'; }
+  /** 从蹲下到落地要多久，D 为跳多远 */
+  leapTime(D) { return 0.28 + clamp(0.66 + D * 0.016, 0.7, 1.1) * (this.G.stage.def.wind ?? 1); }
   /** 蹲一下，然后跳过剑身，砸向 (x,z)。人在天上时砍不着，落地后会摔懵一会儿，正好串走 */
   leap(e, x, z, wait = 0) { const o = { x, z }; this.G.world.clampIn(o, 1.2); e.leap = { t: -wait, phase: 'crouch', x: o.x, z: o.z }; e.stun = 0; }
   leapMind(e, dt) {
     const G = this.G, h = G.hero, q = e.leap, wind = G.stage.def.wind ?? 1; q.t += dt;
     if (q.phase === 'crouch') {
-      if (e.stun > 0 || e.frozenT > 0) { e.leap = null; return false; }
-      if (q.t < 0) return false;
+      if (e.stun > 0 || e.frozenT > 0) { e.leap = null; if (e.state === 'leap') ai.set(e, 'idle'); return false; }
+      if (q.t < 0) { e.cd = Math.max(e.cd, 0.2); return false; } // 排着队等起跳，别又去干别的
       e.state = 'leap'; e.yOff = 0; e.ang = dampAng(e.ang, angOf(q.x - e.x, q.z - e.z), 16, dt); e.squash = 1 - 0.4 * clamp(q.t / 0.26, 0, 1); e.sqV = 0; e.tiltX = 0; e.flash = Math.max(e.flash, Math.sin(q.t * 40) > 0 ? 0.5 : 0);
       if (q.t < 0.28) return true;
-      const D = Math.hypot(q.x - e.x, q.z - e.z), r = 1.25 + e.r * 0.9; q.phase = 'air'; q.t = 0; q.x0 = e.x; q.z0 = e.z; q.r = r; q.top = 2.6 + D * 0.13; q.dur = clamp(0.66 + D * 0.016, 0.7, 1.1) * wind;
+      const D = Math.hypot(q.x - e.x, q.z - e.z), r = 1.25 * (G.stage.def.size ?? 1) + e.r * 0.9; q.phase = 'air'; q.t = 0; q.x0 = e.x; q.z0 = e.z; q.r = r; q.top = 2.6 + D * 0.13; q.dur = this.leapTime(D) - 0.28;
       this.removeTarget(e); e.warn = G.fx.warn('circle', q.x, q.z, { r, life: q.dur / wind, onDone: () => { e.warn = null; } }); e.squash = 1.5; G.fx.dust(e.x, 0.1, e.z, 5, 0.5); G.audio.play('leap', { x: e.x, dur: q.dur });
       return true;
     }

@@ -12,7 +12,7 @@ import { beadTag } from './journey.js';
 import { logoSvg, growBlade } from './logo.js';
 import { drawSword } from './swordart.js';
 import { KEYS, cap } from './hud.js';
-import { h, setText, setCls, css, anim, esc, SHAKE, POP, fmtTime } from './dom.js';
+import { h, few, setText, setCls, css, anim, esc, SHAKE, POP, fmtTime } from './dom.js';
 
 // ———————————— 公用 ————————————
 /** 面板页眉：返回 + 斜切大标题 + 金币 */
@@ -25,7 +25,7 @@ export function head(ui, title, sub, coins = true) {
   return n;
 }
 /** 从某个节点迸出火花 */
-export function sparks(ui, at, colors = ['#ffe14a', '#ff8a2b', '#fff'], n = 16) {
+function sparks(ui, at, colors = ['#ffe14a', '#ff8a2b', '#fff'], n = 16) {
   const a = at.getBoundingClientRect(), x = a.left + a.width / 2, y = a.top + a.height / 2;
   for (let i = 0; i < n; i++) {
     const s = h(`<i class="spk" style="left:${x}px;top:${y}px;background:${colors[i % colors.length]}"></i>`); ui.panelBox.append(s);
@@ -48,6 +48,8 @@ function heroShot(G, yaw, { dist, pitch, sx = 0, sy = 0, k = 3 }) { const o = G.
 
 // ———————————— 标题 ————————————
 /** 剑谱集了多少：每种四级，加上全部奇招 */
+/** 有没有合出来了还没翻过的（翻过的由剑谱记在 seen 里） */
+const dexNew = (d) => KIND_IDS.some((k) => d.dex[k] > 0 && !d.seen[`x_${k}${d.dex[k]}`]) || LINKS.some((q) => d.links[q.id] && !d.seen['x_' + q.id]);
 export const dexCount = (d) => ({ n: KIND_IDS.reduce((n, k) => n + Math.min(4, d.dex[k] ?? 0), 0) + LINKS.filter((q) => d.links[q.id]).length, max: KIND_IDS.length * 4 + LINKS.length });
 /** 兵器架按钮上的小字：能买了就喊一声，差一点就报差多少 */
 function rackHint(d) {
@@ -75,7 +77,7 @@ export function title(ui, el, data) {
     const g = h('<div class="mgrid"></div>'), x = dexCount(d), hint = rackHint(d);
     if (d.press > 0) (Q ? mr : m).append(ui.btn(d.pressNow ? `剑压 ${d.pressNow} 层` : '剑压：不加', () => ui.go('press'), { cls: 'red pbtn', icon: 'skull', sub: d.pressNow ? `最狠的一条：${PRESS[d.pressNow - 1].desc}` : `开到 ${d.press} 层了` }));
     m.append(g); g.append(
-      ui.btn('剑谱', () => ui.go('dex'), { icon: 'map', cls: 'grn', sub: `${x.n}/${x.max}` }),
+      ui.btn('剑谱', () => ui.go('dex'), { icon: 'map', cls: 'grn' + (dexNew(d) ? ' dot' : ''), sub: `${x.n}/${x.max}` }),
       ui.btn('兵器架', () => ui.go('swords'), { icon: 'double', cls: 'pnk' + (hint === '有新货' ? ' dot' : ''), sub: hint }),
       ui.btn('设置', () => ui.go('settings'), { icon: 'gear', cls: 'gry' }),
       ui.btn('怎么玩', () => ui.go('help'), { icon: 'help', cls: 'blu' }),
@@ -205,10 +207,10 @@ export function help(ui, el) {
   const holes = TIERS.slice(1, 4).map((t) => t.min).join(' / ');
   /** [图, 标题, 按键字段, 说明] */
   const tiles = [
-    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '活着串上剑，它的本事归你'], ['fuse', '合', '', '三颗同色合成大的，剑窜长'], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
+    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '活着串上剑，它的本事归你'], ['fuse', '合', '', `${few(ui.G)}颗同色合成大的，剑窜长`], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
     ['hole', '孔', '', `${holes} 米……一路多开孔`], ['snap', '断剑', '', '挨打掉剑尖，怪会捡来砍你'], ['open', '破绽', 'stab', '老大冒星星，扯它一块肉'],
   ];
-  el.append(head(ui, '怎么玩', '串三个，合一个', false));
+  el.append(head(ui, '怎么玩', `串${few(ui.G)}个，合一个`, false));
   const tabs = h('<div class="seg tabs"></div>'), box = h(`<div class="hbox"><div class="tiles">${tiles.map(([g, n, k, t]) => `<div class="tile">${diagram(g)}<h3><b class="k">${n}</b><em data-k="${k}"></em></h3><p>${t}</p></div>`).join('')}<div class="tile keys"></div></div>
     <div class="ltab"><h3 class="k">奇招</h3><p>两种都到大的才算</p><ul>${LINKS.map((q) => `<li>${[q.a, q.b].map((k) => `<i style="--kc:${css(KINDS[k].color)}" title="${KINDS[k].name}">${icon(KINDS[k].icon)}</i>`).join('')}<b>${q.name}</b></li>`).join('')}</ul></div></div>`);
   el.querySelector('.head').append(tabs); el.append(box); let cur = null;

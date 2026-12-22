@@ -8,7 +8,7 @@ const hi = (d, w = 3.5) => `<path d="${d}" fill="none" stroke="#fff" stroke-widt
 const starD = (x, y, R, r, k = 5, a0 = -Math.PI / 2) => { let d = ''; for (let i = 0; i < k * 2; i++) { const a = a0 + i * Math.PI / k, q = i % 2 ? r : R; d += `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; } return d + 'Z'; };
 
 /** 单色轮廓 */
-export const PATHS = {
+const PATHS = {
   heart: 'M32 57C10 41 5 29 7 20C10 7 26 6 32 18C38 6 54 7 57 20C59 29 54 41 32 57Z',
   star: starD(32, 34, 28, 13.5),
   skull: 'M32 6C48 6 58 16 58 30C58 38 54 43 49 46V57H15V46C10 43 6 38 6 30C6 16 16 6 32 6Z',
@@ -22,13 +22,11 @@ const sword = (f = '#eaf5ff', dk = '#9dbce4', g = '#ffc21f') =>
   l('M18 46L9 55', '#a8562e', 5) + p('M19 37L46 10L57 7L54 18L27 45Z', f) + n('M23.5 41L55 9L53 17.6L27 43.5Z', dk) + p('M19 37L46 10L57 7L54 18L27 45Z') + l('M14 32L32 50', g, 5) + c(8, 56, 4.5, '#ff3b4e');
 
 const I = {
-  // —— 天赋 / 锻造 ——
+  // —— 剑与属性 ——
   sword: () => sword(),
   grow: () => p('M9 55V21L18 6L27 21V55Z', '#eaf5ff') + n('M18 9L25 21.5V53H18Z', '#9dbce4') + p('M9 55V21L18 6L27 21V55Z') + l('M5 55H31', '#ffc21f', 5) + p('M42 58V38H34L48 13L62 38H54V58Z', '#4be07f') + n('M48 18L58 35.5H51.5V55.5H48Z', '#8dffb0'),
   edge: () => sword('#ffd9c9', '#ff7a5c') + p(starD(49, 15, 14, 5, 4), '#fff36b'),
   wind: () => l('M5 23H37C48 23 47 8 37 9C32 9.5 30 13 31 16', '#fff', 5) + l('M5 36H50C61 36 60 52 50 51C45 50.5 43 47 44 44', '#7ff0ff', 5) + l('M10 49H26C34 49 34 60 26 59', '#fff', 4),
-  tip: () => c(37, 27, 23, '#ff3b4e') + c(37, 27, 14.5, '#fff') + c(37, 27, 6, '#ff3b4e', 'stroke="none"') + p('M4 51L28 27L38 26L37 36L13 60Z', '#ffe14a') + hi('M15 48L28 35'),
-  hourglass: () => p('M17 14H47C47 26 37 28 37 32C37 36 47 38 47 50H17C17 38 27 36 27 32C27 28 17 26 17 14Z', '#c9f3ff') + n('M21.5 21H42.5C40 27 35 28 32 31.5C29 28 24 27 21.5 21Z', '#ffa51f') + n('M20 48C22 42 29 40 32 37C35 40 42 42 44 48Z', '#ffa51f') + p('M11 6H53V15H11Z', '#ffc21f') + p('M11 49H53V58H11Z', '#ffc21f'),
   heart: () => p(PATHS.heart, '#ff3b5e') + hi('M17 17C13 20 13 25 14.5 29', 5),
   dash: () => p('M5 13H20L35 32L20 51H5L19 32Z', '#7ff0ff') + p('M29 13H44L60 32L44 51H29L44 32Z', '#fff'),
   boot: () => p('M22 9H44V34L57 42C62 46 61 56 57 56H18C14 56 15 46 18 38Z', '#e2573d') + n('M16 49H60C60 53 59 54 57 54H18C16.5 54 16 52 16 49Z', '#7a2b2b') + p('M20 7H46V18H20Z', '#ffc21f') + p('M23 26C12 25 5 19 3 11C2 28 8 40 20 41Z', '#fff'),
@@ -55,8 +53,6 @@ const I = {
   forge: () => `<g transform="translate(64 0) scale(-1 1)">${sword('#ff7a3c', '#ffd24a')}</g>` + l('M41 45C38 40 45 37 42 31M53 41C50 36 57 33 54 27', '#fff', 4),
   recall: () => l('M12 46H36C58 46 58 17 36 17H25', '#ff8ab8', 8) + p('M28 3V31L7 17Z', '#ff8ab8') + hi('M36 44C46 43 50 38 50 32'),
   lava: () => `<ellipse cx="32" cy="42" rx="28" ry="17" fill="#5a2430"/><ellipse cx="32" cy="41" rx="20" ry="10.5" fill="#ff7a1f" stroke-width="4"/>` + n('M17 41C21 34 43 34 47 41C40 38 24 38 17 41Z', '#ffd21f') + c(24, 20, 7, '#ff7a1f') + c(42, 12, 5, '#ffd21f'),
-  clover: () => l('M34 38C36 48 42 55 50 58', '#1f8f4a', 5) + [[21, 20], [43, 20], [21, 41], [43, 41]].map((q) => c(q[0], q[1], 12.5, '#37d67a')).join('') + [[21, 20], [43, 20], [21, 41], [43, 41]].map((q) => c(q[0], q[1], 10.5, '#37d67a', 'stroke="none"')).join('') + n('M22 22H42V40H22Z', '#37d67a') + hi('M14 19C14 15 17 12 21 12', 4),
-  hammer: () => `<g transform="rotate(-32 32 32)">${l('M32 28V62', '#a8562e', 7)}${p('M9 6H47L58 16V31H9Z', '#b9c6e6')}${n('M11.5 21H55.5V28.5H11.5Z', '#7f8fbf')}${p('M9 6H20V31H9Z', '#ffc21f')}</g>`,
   coin: () => c(32, 32, 26, '#ffc21f') + c(32, 32, 17, '#ffe27a', 'stroke="#e08a00" stroke-width="3.5"') + p('M27 22H37V42H27Z', '#e08a00', 'stroke="none"') + hi('M12 28C13 21 18 15 24 13', 4),
   // —— 九种怪 —— 24 像素下只剩剪影，所以轮廓各走各的路：圆丘、匕首、圆球、水滴、尖峰、折线、六角、三叉火、月牙
   k_slime: () => p('M5 53C3 24 20 9 32 6C44 9 61 24 59 53C50 61 14 61 5 53Z', '#c4e8ff') + n('M8 48C20 55 44 55 56 48C57 51 56.5 52 56 52C48 58 16 58 8 52Z', '#7dbdf5') + c(22, 35, 5.5, K, 'stroke="none"') + c(42, 35, 5.5, K, 'stroke="none"') + hi('M16 24C19 18 23 15 27 13'),
@@ -87,18 +83,15 @@ const I = {
   oni: () => p(PATHS.oni, '#c03bff') + p('M16 33L29 39C28 47 17 46 16 33Z', '#ffe14a', 'stroke-width="3"') + p('M48 33L35 39C36 47 47 46 48 33Z', '#ffe14a', 'stroke-width="3"'),
   lock: () => l('M20 30V20C20 4 44 4 44 20V30', '#cdd6ee', 6) + p('M10 28H54V59H10Z', '#ffc21f') + c(32, 40, 5, K, 'stroke="none"') + `<path d="M32 42V50" fill="none"/>`,
   star: () => p(PATHS.star, '#ffd21f') + hi('M23 27L30 25.5L32 19', 3.5),
-  staroff: () => p(PATHS.star, '#4a3d6e'),
   gear: () => { let d = ''; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; for (const [o, r] of [[-0.27, 21], [-0.17, 29], [0.17, 29], [0.27, 21]]) d += `${d ? 'L' : 'M'}${(32 + Math.cos(a + o) * r).toFixed(1)} ${(32 + Math.sin(a + o) * r).toFixed(1)}`; } return p(d + 'Z', '#cdd6ee') + c(32, 32, 9, '#fff'); },
   pause: () => p('M13 9H27V55H13Z', '#fff') + p('M37 9H51V55H37Z', '#fff'),
   play: () => p('M14 7L56 32L14 57Z', '#fff'),
   back: () => p('M4 32L30 8V22H58V42H30V56Z', '#fff'),
   home: () => p('M32 6L60 32H52V57H12V32H4Z', '#fff') + p('M25 57V40H39V57Z', '#ff8a5e'),
   retry: () => l('M51 22A22 22 0 1 0 54 37', '#fff', 7) + p('M61 9L57 30L39 20Z', '#fff'),
-  dice: () => p('M8 12H52V56H8Z', '#fff', 'transform="rotate(-9 32 32)"') + [[20, 24], [42, 22], [31, 34], [22, 47], [44, 44]].map((q) => c(q[0], q[1], 4.2, K, 'stroke="none"')).join(''),
   map: () => p('M5 14L22 7L42 14L59 7V50L42 57L22 50L5 57Z', '#ffe9b0') + n('M22 9.5L42 16.5V54.5L22 47.5Z', '#ffc97a') + p('M22 7V50M42 14V57') + l('M11 44L17 36M28 32L36 38M47 28L53 20', '#ff3b4e', 3),
   help: () => p('M20 22C20 4 46 5 45 22C44 32 36 31 35 41H26C26 29 35 28 35 22C35 15 29 16 29 23Z', '#fff') + c(30.5, 53, 5, '#fff'),
   trophy: () => l('M14 14H6C6 28 12 32 20 32M50 14H58C58 28 52 32 44 32', '#ffc21f', 4) + p('M14 6H50V24C50 36 42 42 32 42C22 42 14 36 14 24Z', '#ffd21f') + p('M27 42H37V50H46V59H18V50H27Z', '#ff8a1f') + hi('M21 13V24', 4.5),
-  infinity: () => l('M32 32C24 18 8 18 8 32C8 46 24 46 32 32C40 18 56 18 56 32C56 46 40 46 32 32Z', '#fff', 7),
   music: () => p('M22 12L54 5V44', 'none', 'stroke-width="12"') + `<path d="M22 50V12L54 5V44" fill="none" stroke-width="13"/><path d="M22 50V12L54 5V44" fill="none" stroke="#fff" stroke-width="6"/>` + c(14, 50, 8.5, '#fff') + c(46, 44, 8.5, '#fff'),
   sound: () => p('M5 23H17L33 9V55L17 41H5Z', '#fff') + l('M42 22C47 28 47 36 42 42M50 13C60 24 60 40 50 51', '#fff', 4),
   shake: () => p('M20 9H44V55H20Z', '#fff', 'transform="rotate(12 32 32)"') + l('M8 20L4 30L10 36L6 46M56 18L60 28L54 34L58 44', '#ffd21f', 3.5),
@@ -114,4 +107,3 @@ export function icon(name, cls = '') {
   const body = (cache[name] ??= (I[name] ?? I.star)());
   return `<svg class="ic ${cls}" viewBox="-3 -3 70 70" aria-hidden="true"><g stroke="${K}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 }
-export const ICON_NAMES = Object.keys(I);

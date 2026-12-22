@@ -9,13 +9,13 @@ const FIXED = {
   Escape: 'pause', KeyP: 'pause',
 };
 /** 每个动作的主键，玩家可以换（settings.keys）。串不用右键当主键：不少浏览器和插件把"按住右键拖"当成后退、关页面的手势，网页拦不住 */
-export const KEYS0 = { attack: 'Mouse0', thrust: 'KeyF', throw: 'KeyE', dash: 'Space', ult: 'KeyQ' };
+const KEYS0 = { attack: 'Mouse0', thrust: 'KeyF', throw: 'KeyE', dash: 'Space', ult: 'KeyQ' };
 /** 备用键：没被哪个动作占作主键时有效。Mouse2 另受 settings.rmb 管 */
 const SPARE = { Mouse0: 'attack', Mouse2: 'thrust', Mouse1: 'ult', ShiftLeft: 'dash', ShiftRight: 'dash', KeyR: 'ult', KeyT: 'auto', KeyJ: 'attack', KeyK: 'thrust', KeyL: 'dash', KeyU: 'ult', KeyI: 'throw' };
 const BLIND = new Set(['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI']); // 右手也离开鼠标的打法：朝移动方向出招
 const NAMES = { Mouse0: '左键', Mouse1: '中键', Mouse2: '右键', Mouse3: '侧键1', Mouse4: '侧键2', Space: '空格', ShiftLeft: 'Shift', ShiftRight: '右Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Tab: 'Tab', CapsLock: 'Caps', Enter: '回车', Backquote: '~', Comma: '，', Period: '。', Slash: '/', Semicolon: '；', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backslash: '\\' };
 /** 键的叫法，印在按键提示上 */
-export const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, '小键盘');
+const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, '小键盘');
 const ray = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
 const v3 = new THREE.Vector3();

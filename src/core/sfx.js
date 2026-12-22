@@ -6,9 +6,9 @@
 // 频段分工：分量 30-120 归重击，"噗"120-500 归串与掉，旋律 500-2000 归串合这一条线，"滋、叮"2000 以上归挂扣与风铃。
 import { clamp, clamp01 } from './util.js';
 
-export const PENTA = [0, 2, 4, 7, 9];
+const PENTA = [0, 2, 4, 7, 9];
 /** 当前曲调的五声音阶上，不低于 lo(MIDI) 的第 i 级音 → 频率。o.root 为 do 的音高，o.scale 为五个音级 */
-export function rung(o, i, lo = 69) {
+function rung(o, i, lo = 69) {
   const sc = o.scale ?? PENTA, root = (o.root ?? 0) % 12, oct = Math.floor((lo - root) / 12);
   const at = (k) => root + 12 * (oct + Math.floor(k / 5)) + sc[((k % 5) + 5) % 5];
   let j = 0; while (at(j) < lo) j++;
@@ -40,7 +40,7 @@ function noiseBuf(ctx, kind) {
 export const prime = (ctx) => { const m = noises[ctx.sampleRate] ?? {}, k = ['undefined', 'brown', 'crackle', 'debris'].find((q) => !m[q]); if (k) noiseBuf(ctx, k === 'undefined' ? undefined : k); return !k; };
 
 /** 合成小工具：在 out 上挂振荡器与噪声，end 记录全部声音结束的时刻 */
-export class Kit {
+class Kit {
   /** p 为整体变调倍率 */
   constructor(ctx, out, t = 0, rnd = Math.random, p = 1) { this.p = p; this.c = ctx; this.out = out; this.t = t; this.end = t; this.rnd = rnd; this.srcs = []; this.a = 1; /* 整体音量，一个音效里分轻重档用 */ }
   r(a, b) { return a + (b - a) * this.rnd(); }

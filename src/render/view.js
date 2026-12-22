@@ -24,7 +24,7 @@ export class View {
     this.sunDir = new THREE.Vector3(-0.45, 1, 0.35).normalize();
     this.scene.add(this.hemi, this.sun, this.sun.target);
 
-    this.focus = new THREE.Vector3();
+    this.focus = new THREE.Vector3(); this.pull = { x: 0, z: 0 };
     this.dist = 24;
     this.zoom = 1;            // 额外缩放（演出 / 冲击）
     this.pitch = 0.98;        // 俯角（弧度，约 56°）
@@ -85,6 +85,9 @@ export class View {
       if (this.camera.aspect < 1) td = Math.max(td, Math.min((len * 0.95 + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), 84)); // 竖屏按左右宽度补
       if (hero.aimAng !== undefined && this.G.input.mode !== 'touch') { tx += Math.sin(hero.aimAng) * look * 0.42; tz += Math.cos(hero.aimAng) * look * 0.42; }
       tx += hero.vx * 0.16; tz += hero.vz * 0.16;
+      // Boss 战往 Boss 那边让一让；它在上方时多让些，不然脑袋顶在血条后面。慢慢跟，它一冲镜头别跟着甩
+      const b = this.G.director.boss, on = b?.alive && !b.dying, bx = on ? b.x - hero.x : 0, bz = on ? b.z - hero.z : 0, q = Math.min(1, td * 0.42 / (Math.hypot(bx, bz) || 1));
+      this.pull.x = damp(this.pull.x, bx * q * 0.24, 2, dt); this.pull.z = damp(this.pull.z, bz * q * (bz < 0 ? 0.45 : 0.18), 2, dt); tx += this.pull.x; tz += this.pull.z;
     } else {
       tx = o.x ?? tx; ty = o.y ?? ty; tz = o.z ?? tz; td = o.dist ?? td; tp = o.pitch ?? tp; tyaw = o.yaw ?? 0; k = o.k ?? 5;
     }

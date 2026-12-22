@@ -50,7 +50,7 @@ export const KINDS = {
   blood: { id: 'blood', name: '血', color: 0xff6fae, dark: 0xb8286a, food: 'bat', title: '饮血', icon: 'k_blood',
     desc: (l) => `每砍 ${at(LV.leech.n, l)} 只回一颗心${l >= 3 ? `，养 ${at(LV.leech.bats, l)} 只蝙蝠出去叼` : ''}`, burst: '心跳两下，全吸过来；巨以上回心', apply: (s, l) => { s.leech += l; } },
   rock: { id: 'rock', name: '岩', color: 0xd9a24a, dark: 0x8a5a22, food: 'cactus', title: '裂地', icon: 'k_rock',
-    desc: (l) => `第三刀和串怪时，顶出${l >= 3 ? '三排' : '一排'}石刺${l >= 4 ? '；站着不动，怪脚底也冒' : ''}`, burst: '石刺一圈圈往外顶', apply: (s, l) => { s.quake += l; } },
+    desc: (l) => `第三刀和串怪时，顶出${l >= 3 ? '三排' : '一排'}石刺${l >= 4 ? '；站着不动，怪脚底也冒' : `，${pct(at(LV.quake.dmg, l))} 伤害`}`, burst: '石刺一圈圈往外顶', apply: (s, l) => { s.quake += l; } },
   bolt: { id: 'bolt', name: '雷', color: 0xa45cff, dark: 0x5a22c0, food: 'scorpion', title: '惊雷', icon: 'k_bolt',
     desc: (l) => `砍中有 ${pct(at(LV.chain.p, l))} 引雷，连劈 ${at(LV.chain.n, l)} 只${l >= 4 ? '；不砍它也自己放电' : ''}`, burst: '地上一颗雷星，满场点名', apply: (s, l) => { s.chain += l; } },
   frost: { id: 'frost', name: '冰', color: 0xbfeaff, dark: 0x4a92d0, food: 'snowman', title: '寒霜', icon: 'k_frost',
@@ -95,6 +95,6 @@ export const LINKS = [
   { id: 'pole',   a: 'rock',  b: 'bolt',  name: '电桩', icon: 'pole', desc: (l) => `第三刀钉下电桩，最多 ${at(LV.pole.n, l)} 根，电线一头牵在你手里`, apply: (s, l) => { s.pole = l; } },
   { id: 'forge',  a: 'edge',  b: 'fire',  name: '淬火', icon: 'forge', desc: (l) => `歇 ${at(LV.forge.t, l)} 秒剑就烧红，下一刀 ${at(LV.forge.mul, l)} 倍伤害，火燎出去一截`, apply: (s, l) => { s.forge = l; } },
   { id: 'recall', a: 'blood', b: 'wave',  name: '回锋', icon: 'recall', desc: (l) => `剑气飞到头会折回来${at(LV.recall.trips, l) > 1 ? '，来回两趟' : ''}，回程砍中的都算血`, apply: (s, l) => { s.recall = l; } },
-  { id: 'magnet', a: 'edge',  b: 'bolt',  name: '磁剑', icon: 'magnet', desc: (l) => `每刀把 ${at(LV.magnet.pull, l)} 米内的怪吸到剑尖上，贴脸的推出去`, apply: (s, l) => { s.magnetic = l; } },
+  { id: 'magnet', a: 'edge',  b: 'bolt',  name: '磁剑', icon: 'magnet', desc: (l) => `每刀把怪往剑尖上拽 ${at(LV.magnet.pull, l)} 米，贴脸的往外推`, apply: (s, l) => { s.magnetic = l; } },
   { id: 'lava',   a: 'rock',  b: 'fire',  name: '熔岩', icon: 'lava', desc: (l) => `第三刀用剑尖划一圈岩浆，留 ${at(LV.lava.life, l)} 秒，谁踩谁着`, apply: (s, l) => { s.lava = l; } },
 ];

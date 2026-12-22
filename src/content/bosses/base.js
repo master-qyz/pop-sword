@@ -60,7 +60,7 @@ export class Boss {
     this.depth = d.depth ?? 0; this.windK = d.wind ?? 1; this.hasteK = d.haste ?? 1; this.hard = clamp(this.depth - (o.from ?? 0), 0, 2); // hard：比初登场晚了几站，招式按它加花样
     // 镜头随剑长拉远，Boss 跟着长个，免得到后面看着像只小怪。gk 是全身与招式范围的倍数，终结斩里缩回原样好取景
     this.gk = clamp(((18.5 + Math.min(G.sword?.len ?? 3, 46) * 1.34) / (18.5 + (o.L ?? 3) * 1.34)) ** 0.7, 0.9, 1.9);
-    this.maxHp = this.hp = o.hp * (d.bossHpMul ?? 1) * (HP[o.id]?.[this.depth] ?? 1) * (G.run?.ease ?? 1);
+    this.maxHp = this.hp = o.hp * (d.bossHpMul ?? 1) * (HP[o.id]?.[this.depth] ?? 1);
     this.group = new THREE.Group(); G.view.scene.add(this.group);
     this.mat = toonMat(); this.mats = [this.mat]; // 全身共享材质，便于整体闪白；另建的材质也放进 mats
     this.parts = []; this.t = 0; this.state = 'intro'; this.st = 0; this.alive = true; this.flash = 0;
@@ -79,7 +79,7 @@ export class Boss {
   near(x, z, r) { return dist2(x, z, this.G.hero.x, this.G.hero.z) < r * r; }
 
   /**
-   * 露破绽：大招被躲开、一头撞墙、运气时挨了一记重砸。sec 秒内挨一下右键（串）会被扯下一块，变成一颗大级的怪挂到剑上。
+   * 露破绽：大招被躲开、一头撞墙、运气时挨了一记重砸。sec 秒内挨一下串会被扯下一块，变成一颗大级的怪挂到剑上。
    * 两次之间至少隔几秒，免得被连着定在原地；没露成返回 false。
    */
   expose(sec) {
@@ -88,7 +88,7 @@ export class Boss {
     const p = this.topAt(V); G.fx.text(p.x, p.y + 0.6, p.z, '破绽', { size: 34, color: '#ffc21a', life: 1.1, pop: 2 }); G.fx.ring(this.x, this.z, this.body0 * this.gk * 2.2, { color: GOLD, life: 0.45, width: 0.3 }); G.fx.stars(p.x, p.y, p.z, 12, GOLD);
     G.audio.play('open', { x: this.x }); G.view.shake(0.3); G.bus.emit('bossOpen', { boss: this, sec }); return true;
   }
-  /** 右键捅中时由剑调用：破绽期内返回 { k, lv, id }，否则 null。扯掉 7% 血，留一滴给下一刀 */
+  /** 串中时由剑调用：破绽期内返回 { k, lv, id }，否则 null。扯掉 7% 血，留一滴给下一刀 */
   tear(t) {
     if (!(this.openT > 0) || this.dying || !this.o.kind) return null;
     const G = this.G, h = G.hero, s = this.site, a = angOf(h.x - this.x, h.z - this.z), p = s.at.getWorldPosition(V), y = p.y, x = p.x, z = p.z, k = this.gk, dmg = this.maxHp * 0.07;

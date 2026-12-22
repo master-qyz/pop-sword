@@ -16,7 +16,7 @@ export class Director {
   constructor(G) { this.G = G; }
   start(def) {
     const G = this.G;
-    Object.assign(this, { def, t: 0, eliteI: 0, phase: 'hunt', prog: 0, bossT: 0, wave: 0, waveT: 1.1, queue: [], qT: 0, raidT: def.depth ? 5 : 10, soulT: def.depth ? 9 : SOUL_FIRST, souls: [], heat: 0, boss: null });
+    Object.assign(this, { def, t: 0, eliteI: 0, phase: 'hunt', prog: 0, bossT: 0, wave: 0, waveT: 0.5, queue: [], qT: 0, raidT: def.depth ? 5 : 10, soulT: def.depth ? 9 : SOUL_FIRST, souls: [], heat: 0, boss: null });
     G.run.goal = 0; G.run.goalMax = def.goal;
     // 剑上最大那颗的同族会追到这座岛来：构筑不断粮
     this.foe = G.save.data.foes.find((f) => f.land === def.id && f.left > 0) ?? null; this.foeT = 16;
@@ -62,14 +62,15 @@ export class Director {
   // ———————————— 突袭 ————————————
   /** 剑再长也挡不住从天上来的：隔几秒点几只小怪扑过来。越往后、待得越久，扑得越勤越多 */
   raid() {
-    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.5, 3, 2.6, 2.3][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
+    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.4, 2.7, 2.2, 1.8][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
     // 剑底下的小怪活不到起跳，只点剑外面的；人不够，后几站就从剑外现叫（第一站不叫）
     const R = Math.max(14, G.sword.reach + 6), r0 = d ? Math.max(3, G.sword.reach * 0.9) : 3, pool = E.list.filter((e) => { const q = Math.hypot(e.x - h.x, e.z - h.z); return q < R && q > r0 && E.canLeap(e); });
     const more = d ? this.table.filter((q) => { const D = ENEMIES[q.id]; return this.prog >= (q.from ?? 0) && this.prog < (q.to ?? 2) && !D.armor && !D.ghost && !D.noLeap && D.speed > 0; }).map((q) => [q.id, q.w]) : []; if (!pool.length && !more.length) { this.raidT = 0.8; return; }
-    const n = Math.min(more.length ? 9 : pool.length, 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.5 ? 'lead' : 'chase', a0 = rand(TAU);
+    const n = Math.min(pool.length + (more.length ? Math.max(0, MAX_ALIVE - E.count) : 0), 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.6 ? 'lead' : 'chase', a0 = rand(TAU), v = Math.min(1, 12 / (Math.hypot(h.vx, h.vz) || 1));
     for (let i = 0; i < n; i++) {
-      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), lead = mode === 'lead' ? 0.35 + i * 0.25 : 0, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 : i ? rand(0.4, 1.4) : 0;
-      E.leap(e, h.x + h.vx * lead + Math.sin(a) * q, h.z + h.vz * lead + Math.cos(a) * q, mode === 'ring' ? 0 : i * 0.22);
+      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), wait = mode === 'ring' ? 0 : i * 0.22, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 * h.scale : i ? rand(0.4, 1.4) : 0;
+      const T = mode === 'chase' ? 0 : (wait + E.leapTime(Math.hypot(e.x - h.x, e.z - h.z))) * v; // 照你现在跑的方向，算准落地那一刻你在哪儿：一直往前跑躲不掉，得拐弯
+      E.leap(e, h.x + h.vx * T + Math.sin(a) * q, h.z + h.vz * T + Math.cos(a) * q, wait);
     }
   }
 
@@ -157,8 +158,8 @@ export class Director {
     }
   }
 
-  /** 越待越硬 */
-  get hpK() { return 1.2 ** this.heat; }
+  /** 越待越硬，硬到头为止：再往后只加快出手和飞扑，不然剑满了的人会被一堆砍不动的怪耗在岛上 */
+  get hpK() { return 1.2 ** Math.min(this.heat, 5); }
 
   elite() {
     const G = this.G, p = this.prog, pool = this.table.filter((e) => p >= (e.from ?? 0) && !ENEMIES[e.id].noElite).map((e) => [e, e.w]);

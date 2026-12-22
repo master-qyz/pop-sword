@@ -23,7 +23,7 @@ const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Ma
 export const CACHE = new Map();
 export const once = (build) => { let g = CACHE.get(build); if (!g) CACHE.set(build, (g = build())); return g; };
 /** 把"单位长、沿 +Y"的肢体网格架在 a、b 两点之间 */
-export const limb = (m, a, bx, by, bz, w = 1) => {
+const limb = (m, a, bx, by, bz, w = 1) => {
   V.set(bx - a.x, by - a.y, bz - a.z); const l = V.length() || 1;
   m.position.copy(a); m.quaternion.setFromUnitVectors(UP, V.divideScalar(l)); m.scale.set(w, l, w);
 };
