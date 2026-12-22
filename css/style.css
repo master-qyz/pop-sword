@@ -221,7 +221,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 @keyframes mus{0%{transform:rotate(-5deg) scaleX(0)}40%{transform:rotate(-5deg) scaleX(1)}100%{transform:rotate(-5deg) scaleY(0)}}
 .warnb{position:absolute;inset:0;display:none}.warnb.on{display:grid;place-items:center;animation:wb 2.5s both}
 .warnb::before{content:"";position:absolute;inset:0;background:rgba(255,20,50,.22);animation:low .3s infinite alternate}
-.tape{position:absolute;left:-5%;right:-5%;height:4rem;background:repeating-linear-gradient(-58deg,var(--ink) 0 2.2rem,var(--yel) 2.2rem 4.4rem);border:solid var(--ink);border-width:.35rem 0}
+.tape{position:absolute;left:-8rem;right:-8rem;height:4rem;background:repeating-linear-gradient(-58deg,var(--ink) 0 2.2rem,var(--yel) 2.2rem 4.4rem);border:solid var(--ink);border-width:.35rem 0}
 .tape.t{top:21%;transform:rotate(-2deg);animation:tape 1.4s linear infinite}.tape.b{top:calc(21% + 13.6rem);transform:rotate(-2deg);animation:tape 1.4s linear infinite reverse}
 @keyframes tape{from{transform:rotate(-2deg) translateX(0)}to{transform:rotate(-2deg) translateX(-5.18rem)}}
 @keyframes wb{0%{opacity:0}8%,88%{opacity:1}100%{opacity:0}}
