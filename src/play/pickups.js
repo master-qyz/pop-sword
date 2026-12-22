@@ -1,4 +1,4 @@
-// 掉落物：经验晶、金币、爱心、断剑碎片。经验与金币短暂弹出后自动飞向主角。
+// 掉落物：金币、爱心、断剑碎片。金币短暂弹出后自动飞向主角。
 import * as THREE from 'three';
 import { merge, cone, cyl, sph, box, ico } from '../render/geo.js';
 import { TAU, rand, clamp } from '../core/util.js';
@@ -8,7 +8,6 @@ const M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(),
 export class Pickups {
   constructor(G) {
     this.G = G; this.list = []; this.shardSum = this.shardT = 0;
-    G.arch.define('gem', () => merge([{ g: cone(0.2, 0.28, 4), c: 0x5ce1ff, ct: 0xd8fbff, p: [0, 0.14, 0], flat: true }, { g: cone(0.2, 0.28, 4), c: 0x2a8cff, p: [0, -0.14, 0], r: [Math.PI, 0, 0], flat: true }]), { max: 260, shadow: false });
     G.arch.define('coin', () => merge([{ g: cyl(0.24, 0.24, 0.09, 14), c: 0xffc82e, r: [Math.PI / 2, 0, 0] }, { g: box(0.1, 0.22, 0.11), c: 0xfff3b0 }]), { max: 220, shadow: false });
     G.arch.define('heart', () => merge([{ g: sph(0.2, 10, 8), c: 0xff4a6e, p: [-0.14, 0.1, 0] }, { g: sph(0.2, 10, 8), c: 0xff4a6e, p: [0.14, 0.1, 0] }, { g: cone(0.31, 0.42, 12), c: 0xff4a6e, p: [0, -0.16, 0], r: [Math.PI, 0, 0], s: [1, 1, 0.62] }]), { max: 24 });
     G.arch.define('shardp', () => merge([{ g: ico(0.2, 0), c: 0xe8f6ff, s: [0.6, 1.6, 0.3], flat: true }]), { max: 40 });

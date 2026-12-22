@@ -7,13 +7,14 @@ import { pick, rand } from '../core/util.js';
 /**
  * 每一站的强度。hp / bossHp 为生命；goal 为要攒的讨伐分；cap 剑大概长到多少米；alive 同屏数与 rate 刷怪速率 [开头, 末尾]；
  * wind 前摇倍率（越小出手越快）；haste 走得多快；tough 韧性（连着挨砍时少退几分，0～1）；swarm 最多几只同时出手；killK 靠砍怪长剑的快慢；heat 每多少秒凶一档
+ * coinMul 越往后越小：剑长了一刀砍倒一片，不压住的话一把能挣上万，名剑全成了白送
  */
 export const DEPTH = [
-  { hp: 1,    bossHp: 3600,   goal: 10,  cap: 8,  alive: [13, 28], rate: [3.2, 4.4], wind: 1,    haste: 1,    tough: 0,    swarm: 3, killK: 0.5,  coinMul: 1,   heat: 26 },
-  { hp: 2.8,    bossHp: 11000,  goal: 12, cap: 12, alive: [17, 36], rate: [4, 5.4],   wind: 0.9,  haste: 1.08, tough: 0.35, swarm: 4, killK: 0.32, coinMul: 1.3, heat: 25 },
-  { hp: 7,    bossHp: 30000,  goal: 15, cap: 18, alive: [20, 42], rate: [4.4, 6],   wind: 0.8,  haste: 1.16, tough: 0.55, swarm: 5, killK: 0.24, coinMul: 1.6, heat: 24 },
-  { hp: 16,    bossHp: 90000,  goal: 18, cap: 26, alive: [22, 46], rate: [4.8, 6.6], wind: 0.72, haste: 1.24, tough: 0.7,  swarm: 6, killK: 0.18, coinMul: 2,   heat: 23 },
-  { hp: 32,   bossHp: 220000, goal: 20, cap: 36, alive: [24, 50], rate: [5, 7],     wind: 0.64, haste: 1.32, tough: 0.8,  swarm: 7, killK: 0.14,  coinMul: 2.4, heat: 22 },
+  { hp: 1,    bossHp: 3600,   goal: 10,  cap: 8,  alive: [13, 28], rate: [3.2, 4.4], wind: 1,    haste: 1,    tough: 0,    swarm: 3, killK: 0.5,  coinMul: 0.6,   heat: 26 },
+  { hp: 2.8,    bossHp: 11000,  goal: 12, cap: 12, alive: [17, 36], rate: [4, 5.4],   wind: 0.9,  haste: 1.08, tough: 0.35, swarm: 4, killK: 0.32, coinMul: 0.12, heat: 25 },
+  { hp: 7,    bossHp: 30000,  goal: 15, cap: 18, alive: [20, 42], rate: [4.4, 6],   wind: 0.8,  haste: 1.16, tough: 0.55, swarm: 5, killK: 0.24, coinMul: 0.08, heat: 24 },
+  { hp: 16,    bossHp: 90000,  goal: 18, cap: 26, alive: [22, 46], rate: [4.8, 6.6], wind: 0.72, haste: 1.24, tough: 0.7,  swarm: 6, killK: 0.18, coinMul: 0.05,   heat: 23 },
+  { hp: 32,   bossHp: 220000, goal: 20, cap: 36, alive: [24, 50], rate: [5, 7],     wind: 0.64, haste: 1.32, tough: 0.8,  swarm: 7, killK: 0.14,  coinMul: 0.03, heat: 22 },
 ];
 /** 各 Boss 自己写死的基准血量，用来换算成"第几站该有多硬" */
 const BOSS_BASE = { kingslime: 1500, treant: 2600, sandworm: 3600, swordsaint: 4600, demonking: 6500 };

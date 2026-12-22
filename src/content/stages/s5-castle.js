@@ -19,10 +19,8 @@ export default {
   grass: { n: 1500, shape: 'shard', c0: 0x3a2060, c1: 0xc858b0, c2: 0xff8a5a, h: 0.9 },
   // 蓄力更久、封顶更高：这一剑要够得着月亮
   finisher: { time: 6, auto: 0.5, tap: 0.1, cap: 99999, after: 6.2, pitch: 0.24 },
-  music: 'castle', growL0: 6.6, xpK: 5.51, killK: 0.25, coinK: 0.55, ultK: 0.65, hpMul: 6.5, bossHpMul: 2.9, coinMul: 2.1, goalLen: 50,
-  quota: 1010, alive: [21, 65], rate: [6, 9.6], regrow: 9,
-  table: [{ id: 'imp', w: 4, from: 0, n: [9, 14], form: 'flock' }, { id: 'skeleton', w: 2.4, from: 0, n: [6, 9], form: 'line' }, { id: 'knight', w: 2.4, from: 0.26, n: [3, 5], form: 'line', max: 9 }, { id: 'gargoyle', w: 1.6, from: 0.3, n: [2, 4], max: 8 }, { id: 'warlock', w: 1.4, from: 0.42, n: [2, 3], max: 6 }, { id: 'mummy', w: 1.6, from: 0.5, n: [6, 9], form: 'arc' }],
-  elites: [0.2, 0.42, 0.62, 0.8, 0.94],
+  music: 'castle', home: 4, coinK: 0.55,
+  table: [{ id: 'imp', w: 4, from: 0, n: [9, 14], form: 'flock' }, { id: 'skeleton', w: 2.4, from: 0, n: [6, 9], form: 'line' }, { id: 'knight', w: 2.4, from: 0.1, n: [3, 5], form: 'line', max: 9 }, { id: 'gargoyle', w: 1.6, from: 0.16, n: [2, 4], max: 8 }, { id: 'warlock', w: 1.4, from: 0.42, n: [2, 3], max: 6 }, { id: 'mummy', w: 1.6, from: 0.5, n: [6, 9], form: 'arc' }],
   boss: 'demonking',
   build(w) {
     const g = w.rng, G = w.G;
@@ -30,7 +28,7 @@ export default {
     w.path([[0, 68], [0, 40], [0, 9]], 5); w.path([[0, -9], [0, -30], [0, -47]], 5); w.path([[-9, 0], [-30, 0], [-46, 0]], 3.4); w.path([[9, 0], [30, 0], [46, 0]], 3.4); w.plaza(0, 0, 10.5); w.plaza(-48, 0, 6); w.plaza(48, 0, 6);
     // 熔池
     w.pool(-26, 24, 5); w.pool(-31, 28, 3.6); w.pool(28, -20, 5); w.pool(33, -24, 3.4); w.pool(24, 34, 4);
-    w.addProp('idol', 0, -53, { rot: 0, scale: 1 }); w.addProp('watch', -51.5, 0, { rot: 1.57, scale: 1.05 }); w.addProp('watch', 51.5, 0, { rot: -1.57, scale: 1.05 }); w.addProp('watch', 33, 45, { rot: -2.5, scale: 1 });
+    w.addProp('idol', 0, -53, { rot: 0, scale: 1, grade: 1 }); w.addProp('watch', -51.5, 0, { rot: 1.57, scale: 1.05 }); w.addProp('watch', 51.5, 0, { rot: -1.57, scale: 1.05 }); w.addProp('watch', 33, 45, { rot: -2.5, scale: 1 });
     // 内城墙：北面两翼 + 四角塔楼，留出中门与侧门
     for (const s of [-1, 1]) {
       w.addProp('tower', s * 9.5, -31, { rot: 0, scale: 1.05 }); w.row('rampart', s * 14.2, -31, s * 29, -31, 4, { scale: 1, pad: -0.3, rot: 0 }); w.addProp('tower', s * 33.5, -32, { rot: 0, scale: 1 });

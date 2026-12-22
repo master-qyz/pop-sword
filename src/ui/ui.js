@@ -9,11 +9,11 @@ import { Marks } from './marks.js';
 import { Show } from './show.js';
 import { Tutorial } from './tutorial.js';
 import { Cursor } from './cursor.js';
-import { title, swords, settings, help } from './menus.js';
+import { title, press, swords, settings, help } from './menus.js';
 import { pause, ending } from './runs.js';
 import { ferryPanel, dead, result, dex } from './journey.js';
 
-const PANELS = { title, swords, settings, help, pause, ending, ferry: ferryPanel, dead, result, dex };
+const PANELS = { title, press, swords, settings, help, pause, ending, ferry: ferryPanel, dead, result, dex };
 const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyR: 'alt' };
 
 export class UI {
@@ -52,7 +52,7 @@ export class UI {
     this.open(name, data);
   }
   hud(on) { this.hudOn = on; setCls(this.hudView.el, 'off', !on); }
-  toast(t) { this.showView.toast(t); }
+  toast(t, life) { this.showView.toast(t, life); }
   banner(o) { this.showView.banner(o); }
   cine(on) { this.showView.cine(on); }
   flash(c, s) { this.showView.flash(c, s); }
@@ -138,7 +138,7 @@ export class UI {
     if (!this.cur || e.metaKey || e.ctrlKey || e.altKey) return;
     if (this.view?.key?.(e)) { e.preventDefault(); return; }
     let d = MENU_KEYS[e.code]; if (!d) return;
-    if (e.code === 'Space' && this.view?.noSpace) return; // 升级时空格多半是在按闪避，不当确认
+    if (e.code === 'Space' && this.view?.noSpace) return; // 刚倒下时空格多半是在按闪避，不当确认
     e.preventDefault(); setCls(this.root, 'kbd', true);
     if (e.repeat && (d === 'ok' || d === 'back')) return;
     if (d === 'back') this.G.input.edges.delete('pause'); // 由面板自己决定返回到哪

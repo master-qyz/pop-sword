@@ -1,10 +1,10 @@
-// 第五关「魔王天城」敌人：小恶魔、重甲骑士、暗法师、石像鬼。
+// 魔王天城的怪：小恶魔、重甲骑士、暗法师、石像鬼。
 import * as THREE from 'three';
 import { merge, sph, cone, rbox, cyl, ico, tor, lathe, ext, dome } from '../../render/geo.js';
 import { ai } from '../../play/enemies.js';
 import { SH } from '../../render/fx.js';
 import { TAU, angDiff, angOf, clamp, damp, ease, rand, randSign } from '../../core/util.js';
-import { ahead, at, busy, every, hint, inside, pace, prop, rig, unwarn, warnOn } from './ice.js';
+import { ahead, at, busy, every, first, heavy, hint, inAim, inside, lurk, pace, prop, puff, rig, shroud, swept, telegraph, unwarn } from './kit.js';
 
 const EYE = 0x24123f, W = 0xffffff, PI = Math.PI, FLAT = [PI / 2, 0, 0];
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3();
@@ -146,6 +146,11 @@ export function register(arch) {
   arch.define('warlockhand', () => merge(hand()), { max: 80, shadow: false });
   arch.define('warorb', () => merge(orb()), { max: 90, cut: W, shadow: false });
 
+  // 罩子：两圈六角绿晶片，中间透出里头的怪；脚下一圈符环
+  arch.define('hexward', () => merge([
+    ...[[6, 1, 0.46, 1.5, 0], [6, 0.8, 1.16, 0.95, 0.5]].flatMap(([n, r, y, tilt, o]) => Array.from({ length: n }, (_, i) => { const a = (i + o) / n * TAU; return { g: cyl(0.28, 0.28, 0.06, 6).rotateX(tilt).rotateY(a), c: 0x3fbf4a, ct: LIME, p: [Math.sin(a) * r, y, Math.cos(a) * r], flat: true }; })),
+    { g: tor(1.02, 0.05, 4, 24), c: 0xeaffb0, p: [0, 0.08, 0], r: FLAT },
+  ]), { max: 24, cut: W, shadow: false });
   arch.define('gargoyle', () => merge([...gargBody(), ...wings(1.5, 0xe0592a, 0.2, 1.1, -0.38)]), { max: 60, cut: 0xff8a2b });
   arch.define('gargbody', () => merge(gargBody()), { max: 40 });
   arch.define('gargwing', () => merge(wing(1.5, 0xe0592a, 0x2f7088)), { max: 80 });
@@ -155,6 +160,9 @@ export function register(arch) {
 
 // ———————————— 小恶魔 ————————————
 const flap = (side, x, y, z, tilt) => (e) => at(side * x, y, z, tilt - (e.sweep ?? 0), side > 0 ? 0 : PI, e.flapA, 1, 'XYZ');
+const BITE = 1.05;
+/** 当了贼、成了魂、起飞扑人时，自带的行为停了，翅膀还得扇 */
+const fly = (e) => { if (e.thief || e.steal || e.soul || e.leap) e.flapA = Math.sin(e.t * 20) * 0.55 + 0.1; };
 const IMP = [['impbody'], ['impwing', flap(1, 0.14, 0.5, -0.24, -0.7)], ['impwing', flap(-1, 0.14, 0.5, -0.24, -0.7)]];
 
 // ———————————— 重甲骑士 ————————————
@@ -172,7 +180,7 @@ function strip(e, hit, G) {
   unwarn(e); ai.set(e, 'rage'); e.act = false; e.combo = 0;
 }
 /** 起手：锁定方向并亮出扇形预警 */
-function windup(e, a, T, G) { e.ang = a; e.windT = T; ai.set(e, 'wind'); warnOn(e, G, 'sector', e.x, e.z, { r: RANGE * e.scale, ang: a, half: HALF, life: T }); G.audio.play('charge', { x: e.x }); }
+function windup(e, a, T, G) { e.ang = a; e.windT = T; ai.set(e, 'wind'); telegraph(e, G, 'sector', { r: RANGE * e.scale, ang: a, half: HALF, life: T, follow: e }); G.audio.play('charge', { x: e.x }); }
 /** 横扫结算：刀光 + 扇形伤害 */
 function sweep(e, G) {
   const k = e.scale, r = RANGE * k, h = G.hero, d = ai.distHero(e, G), hr = h.r * h.scale;
@@ -188,7 +196,7 @@ const palm = (s) => (e) => at(s * (0.64 - e.cast * 0.16), 0.84 + e.cast * 0.6 + 
 const WARLOCK = [['warlockbody'], ['warlockhand', palm(-1)], ['warlockhand', palm(1)], ['warorb', orbiter(0)], ['warorb', orbiter(1)], ['warorb', orbiter(2)]];
 /** 追踪鬼火：慢，但会拐弯。斩碎后倒飞回去找主人算账 */
 function homing(e, ang, G) {
-  const k = e.scale, s = G.shots.fire({ x: e.x + Math.sin(ang) * 0.7, z: e.z + Math.cos(ang) * 0.7, y: 1.1, ang, speed: 5.4, accel: -0.25, r: 0.36 * k ** 0.5, color: LIME, arch: 'warorb', scale: 0.4 * k ** 0.5, life: 5.2, hom: true });
+  const k = e.scale * G.hero.scale ** 2, s = G.shots.fire({ x: e.x + Math.sin(ang) * 0.7, z: e.z + Math.cos(ang) * 0.7, y: 1.1, ang, speed: 5.4 + Math.max(0, ai.distHero(e, G) - 9) * 0.17, accel: -0.25, r: 0.36 * k ** 0.5, color: LIME, arch: 'warorb', scale: 0.4 * k ** 0.5, life: 5.2, hom: true });
   s.onEnd = () => { s.over = true; };
   every(G, (dt) => {
     if (!G.shots.list.includes(s)) { if (!s.over && e.alive && G.game.state === 'play') rebound(s, e, G); return true; }
@@ -203,6 +211,12 @@ function rebound(s, e, G) {
   q.onHit = (t) => { G.combat.strike(t, { kind: 'blast', raw: G.stats.dmg * 1.6, ang: q.ang, dir: q.ang, sign: 1, knock: 1.6, noGrow: true }); G.fx.pop(q.x, 1, q.z, 0xffe14a, 1.2); };
   every(G, () => { if (!G.shots.list.includes(q)) return true; if (e.alive) q.ang = angOf(e.x - q.x, e.z - q.z); return false; });
 }
+/** 挑近处最值得护的：没罩子没盾的，越靠近主角越先护，精英一次多护一只 */
+function wards(e, G) {
+  const h = G.hero, L = [];
+  for (const o of G.enemies.list) if (o !== e && o.id !== 'warlock' && !o.ward && !o.shield && !o.stone && !o.soul && !o.thief && !o.steal && !o.leap && !o.hump && o.spawnT <= 0 && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 < 196) L.push(o);
+  return L.sort((p, q) => (p.x - h.x) ** 2 + (p.z - h.z) ** 2 - (q.x - h.x) ** 2 - (q.z - h.z) ** 2).slice(0, e.elite ? 4 : 2);
+}
 const smoke = (x, z, k, G) => { G.fx.burst(x, 0.8 * k, z, { n: 10, colors: [0xf25ab4, 0x5a1c6e, LIME], r: 0.5 * k, speed: [1, 4], up: [1, 4], size: [0.35 * k, 0.75 * k], life: [0.3, 0.6], shape: SH.puff, g: -1, drag: 3, grow: true }); G.fx.ring(x, z, 1.7 * k, { color: LIME, life: 0.35 }); };
 
 // ———————————— 石像鬼 ————————————
@@ -214,31 +228,32 @@ const canCarve = (G, hit) => G.sword.tier + (hit?.kind === 'ult' ? 2 : 0) >= 5;
 
 export const defs = {
   imp: {
-    id: 'imp', name: '小恶魔', hp: 19, speed: 4.7, r: 0.46, h: 1.15, dmg: 1, xp: 2, coin: 1, color: 0xff5a5a, juice: 0xffc02e, weight: 0.6,
+    id: 'imp', name: '小恶魔', hp: 19, speed: 4.7, r: 0.46, h: 1.15, dmg: 1, coin: 1, color: 0xff5a5a, juice: 0xffc02e, weight: 0.6, touch: false,
     init(e) { e.flapA = 0; e.side = randSign(); e.fk = rand(0.85, 1.15); e.gm = e.growMul; rig(e, 'imp', IMP); },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
       const d = ai.distHero(e, G), a = ai.toHero(e, G);
       if (e.state === 'wind') {
-        // 缩成一团 → 弹射
-        const p = Math.min(1, e.st / 0.34); ai.turn(e, a, 10, dt); e.yOff = damp(e.yOff, 0, 16, dt); e.squash = 1 - 0.42 * p; e.tiltX = -0.3 * p; e.tiltZ = Math.sin(e.st * 50) * 0.06; e.flapA = damp(e.flapA, 0.75, 14, dt);
-        if (e.st > 0.4) { const o = ahead(G, 0.25), l = Math.min(Math.hypot(o.x - e.x, o.z - e.z) + 0.3, 6.4); ai.set(e, 'leap'); e.ang = angOf(o.x - e.x, o.z - e.z); e.lv = l / 0.52; e.squash = 1.5; e.growMul = e.gm * 1.5; G.fx.dust(e.x, 0.1, e.z, 3, 0.3); }
-      } else if (e.state === 'leap') {
-        const p = e.st / 0.52; ai.walk(e, e.lv, dt); e.yOff = Math.sin(Math.min(1, p) * PI) * 2; e.tiltX = -0.7 + p * 1.6; e.flapA = 0.5 - p * 0.9; e.tiltZ = 0;
-        if (p >= 1) { ai.set(e, 'land'); e.yOff = 0; e.squash = 0.55; e.growMul = e.gm; G.fx.dust(e.x, 0.1, e.z, 2, 0.3); }
+        // 缩成一团 → 弹射。落点先亮圈，圈跟着它飞完全程
+        const p = Math.min(1, e.st / 0.34); ai.turn(e, angOf(e.tx - e.x, e.tz - e.z), 14, dt); e.yOff = damp(e.yOff, 0, 16, dt); e.squash = 1 - 0.42 * p; e.tiltX = -0.3 * p; e.tiltZ = Math.sin(e.st * 50) * 0.06; e.flapA = damp(e.flapA, 0.75, 14, dt);
+        if (e.st > 0.4) { ai.set(e, 'pounce'); e.ang = angOf(e.tx - e.x, e.tz - e.z); e.jump = Math.hypot(e.tx - e.x, e.tz - e.z) / 0.52; e.squash = 1.5; e.growMul = e.gm * 1.5; G.fx.dust(e.x, 0.1, e.z, 3, 0.3); }
+      } else if (e.state === 'pounce') {
+        const p = e.st / 0.52; ai.walk(e, e.jump, dt); e.yOff = Math.sin(Math.min(1, p) * PI) * 2; e.tiltX = -0.7 + p * 1.6; e.flapA = 0.5 - p * 0.9; e.tiltZ = 0;
+        if (p >= 1) { unwarn(e); ai.set(e, 'land'); e.yOff = 0; e.squash = 0.55; e.growMul = e.gm; G.fx.dust(e.x, 0.1, e.z, 3, 0.5); if (inside(G, e.x, e.z, BITE * e.scale)) G.hero.hurt(1, e.x, e.z); }
       } else if (e.state === 'land') { e.tiltX = damp(e.tiltX, 0.35, 12, dt); e.flapA = damp(e.flapA, -0.3, 10, dt); if (e.st > 0.38) { ai.set(e, 'idle'); e.cd = rand(0.7, 1.6); } }
       else {
         // 扑棱着翅膀走 S 形；扑完一口先飞开，等冷却好再来
         const back = e.cd > 0 && d < 3.4, w = Math.sin(e.t * 3.2 * e.fk + e.side) * (d > 3 ? 0.75 : 0.2);
         e.growMul = e.gm; ai.turn(e, a + w, 9, dt); ai.walk(e, e.def.speed * e.fk * (back ? 0.9 : 1), dt, back ? a + PI + e.side * 0.9 : e.ang);
         e.flapA = Math.sin(e.t * 24) * 0.55 + 0.1; e.yOff = 0.34 + Math.sin(e.t * 7) * 0.16; e.tiltX = damp(e.tiltX, 0.22, 8, dt); e.tiltZ = damp(e.tiltZ, -w * 0.45, 8, dt);
-        if (d < 5.6 && e.cd <= 0) ai.set(e, 'wind');
+        if (d < 5.6 && e.cd <= 0) { const o = ahead(G, 0.35), l = Math.hypot(o.x - e.x, o.z - e.z) || 1, k = Math.min(1, 6.6 / l); ai.set(e, 'wind'); e.tx = e.x + (o.x - e.x) * k; e.tz = e.z + (o.z - e.z) * k; telegraph(e, G, 'circle', { x: e.tx, z: e.tz, r: BITE * e.scale, life: 0.92 }); }
       }
     },
+    pose(e) { pace(e, e.st + (e.state === 'pounce' ? 0.4 : 0)); fly(e); },
   },
 
   knight: {
-    id: 'knight', name: '重甲骑士', hp: 95, speed: 2.2, r: 0.78, h: 2.1, dmg: 1, xp: 9, coin: 3, coinP: 0.6, color: 0x9db2ea, juice: 0xff6a7a, touch: false, weight: 3.4, armor: true, ultMul: 2,
+    id: 'knight', name: '重甲骑士', hp: 95, speed: 2.2, r: 0.78, h: 2.1, dmg: 1, coin: 3, coinP: 0.6, color: 0x9db2ea, juice: 0xff6a7a, touch: false, weight: 3.4, armor: true, ultMul: 2,
     init(e) { e.sy = 0.5; e.sp = -0.95; e.hand = 1; e.act = false; e.combo = 0; if (e.elite) e.hp = e.maxHp *= 0.45; rig(e, 'knight', KNIGHT); },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
@@ -272,29 +287,28 @@ export const defs = {
     },
     onHit(e, hit, G) {
       if (e.bare || hit.kind === 'dot') { if (!e.bare) hit.amount *= 0.25; return; }
-      if (hit.tip || hit.kind === 'thrust' || hit.kind === 'ult' || G.sword.tier >= 4) { strip(e, hit, G); return; }
+      if (heavy(hit) || G.stats.edge >= 2) { strip(e, hit, G); return; }
       hit.amount *= 0.25;
       const x = e.x - Math.sin(hit.ang) * e.r, z = e.z - Math.cos(hit.ang) * e.r;
       G.fx.spark(x, 1.1 * e.scale, z, hit.ang + PI, 0xffe27a, 6); G.fx.spark(x, 1.1 * e.scale, z, hit.dir, W, 3);
-      if (!hit.raw) { G.audio.play('clang', { x: e.x }); hint(G, 'armor', 4, e.x, e.h + 1.4, e.z, '太硬了，用剑尖！'); }
+      if (!hit.raw) { G.audio.play('clang', { x: e.x }); hint(G, 'armor', 4, e.x, e.h + 1.4, e.z, '太硬了，捅它'); }
     },
     onDeath(e, hit, G) { if (!e.bare) G.debris.toss(G.arch.get('helm'), place(e.x, 1.4 * e.scale, e.z, rand(TAU), e.scale), { dir: hit.dir, vy: 11, vh: 4, life: 1.4 }); },
   },
 
   warlock: {
-    id: 'warlock', name: '暗法师', hp: 36, speed: 2.2, r: 0.55, h: 1.9, dmg: 1, xp: 6, coin: 2, coinP: 0.45, color: 0xff74c4, juice: 0xb8ff6a, touch: false, weight: 1, ghost: true,
-    init(e) { e.k0 = e.scale; e.ammo = 3; e.orbK = 1; e.cast = 0; e.hops = rand(1.6, 3); e.side = randSign(); rig(e, 'warlock', WARLOCK); },
+    id: 'warlock', name: '暗法师', hp: 36, speed: 2.2, r: 0.55, h: 1.9, dmg: 1, coin: 2, coinP: 0.45, color: 0xff74c4, juice: 0xb8ff6a, touch: false, weight: 1, ghost: true,
+    init(e, G) { e.cd = first(G, 0.4, 1.4); e.hexT = first(G, 1, 3); e.ammo = 3; e.orbK = 1; e.cast = 0; e.hops = rand(1.6, 3); e.side = randSign(); rig(e, 'warlock', WARLOCK); },
     ai(e, dt, G) {
-      e.st += dt; e.cd -= dt; e.hops -= dt;
-      const d = ai.distHero(e, G), a = ai.toHero(e, G), k = e.k0;
+      e.st += dt; e.cd -= dt; e.hops -= dt; e.hexT -= dt;
+      const d = ai.distHero(e, G), a = ai.toHero(e, G), k = e.scale / (e.puffK ?? 1);
       e.cast = damp(e.cast, e.state === 'wind' || e.state === 'cast' ? 1 : 0, 10, dt); e.orbK = damp(e.orbK, 1, 5, dt);
-      if (e.state !== 'fade' && e.scale !== k) e.scale = k; // 渐隐途中被打断时恢复体型
       switch (e.state) {
         case 'fade': // 拧成一缕烟
-          e.scale = k * Math.max(0.05, 1 - e.st / 0.24); e.ang += dt * 24; e.yOff += dt * 2.4;
+          puff(e, Math.max(0.05, 1 - e.st / 0.24)); e.ang += dt * 24; e.yOff += dt * 2.4;
           if (e.st >= 0.24) {
-            const h = G.hero, o = G.world.randomNear(h.x, h.z, 6.5, 10); smoke(e.x, e.z, k, G);
-            e.x = o.x; e.z = o.z; e.vx = e.vz = 0; e.scale = k; e.spawnT = 0.3; e.ang = ai.toHero(e, G); e.yOff = 0; e.squash = 1.5; ai.set(e, 'daze'); smoke(o.x, o.z, k, G);
+            const h = G.hero, far = lurk(G, 7), o = G.world.randomNear(h.x, h.z, far, far + 4); smoke(e.x, e.z, k, G);
+            e.x = o.x; e.z = o.z; e.vx = e.vz = 0; puff(e, 1); e.spawnT = 0.3; e.ang = ai.toHero(e, G); e.yOff = 0; e.squash = 1.5; ai.set(e, 'daze'); smoke(o.x, o.z, k, G);
           }
           break;
         case 'daze': // 落地发晕 0.6 秒：破绽
@@ -307,16 +321,22 @@ export const defs = {
           if (Math.random() < dt * 20) G.fx.burst(e.x, 1.9 * k + e.yOff, e.z, { n: 1, color: LIME, r: 0.9, speed: [0, 1], up: [1, 3], size: [0.14, 0.28], life: [0.25, 0.4], shape: SH.dot, g: -3 });
           if (e.st > 0.65) { ai.set(e, 'cast'); e.cd = rand(2, 3); e.shot = 0; }
           break;
+        case 'hex': // 替同伙念咒：两道绿光飞过去，落在谁身上谁就有了罩子
+          e.cast = damp(e.cast, 1, 14, dt); e.yOff = damp(e.yOff, 0.8, 6, dt); e.tiltZ = Math.sin(e.st * 24) * 0.06; e.tiltX = damp(e.tiltX, -0.3, 8, dt);
+          for (const t of e.pals) if (t.alive) { const p = Math.min(1, e.st / 0.7), q = (e.t * 9 + t.t) % 1 * 0.12; G.fx.burst(e.x + (t.x - e.x) * (p + q), 1.6 + Math.sin(p * PI) * 1.6, e.z + (t.z - e.z) * (p + q), { n: 1, color: LIME, r: 0.15, speed: [0, 0.5], up: [0, 0.6], size: [0.26, 0.42], life: [0.25, 0.4], shape: SH.star, g: 0 }); }
+          if (e.st > 0.7) { for (const t of e.pals) if (t.alive && !t.ward && !t.shield && !t.leap) { shroud(t, e, G); G.fx.ring(t.x, t.z, 1.8 * t.scale, { color: LIME, life: 0.35 }); } G.audio.play('shield', { x: e.x }); e.pals = null; ai.set(e, 'idle'); e.hexT = rand(5, 7.5); }
+          break;
         case 'cast':
           ai.turn(e, a, 6, dt); e.tiltX = damp(e.tiltX, 0.3, 12, dt); e.yOff = damp(e.yOff, 0.5, 6, dt);
           if (e.st > 0.2) { e.st = 0; e.ammo = Math.max(0, e.ammo - 1); e.squash = 0.8; homing(e, a + (e.shot % 2 ? -0.75 : 0.75), G); G.audio.play('magic', { x: e.x }); if (++e.shot >= (e.elite ? 5 : 2)) { ai.set(e, 'idle'); e.hops = Math.min(e.hops, rand(0.5, 1.3)); } }
           break;
         default: {
           ai.turn(e, a, 6, dt); e.yOff = damp(e.yOff, 0.24 + Math.sin(e.t * 2.8) * 0.12, 8, dt); e.tiltX = damp(e.tiltX, 0, 8, dt); e.tiltZ = damp(e.tiltZ, -e.side * 0.12, 5, dt);
-          if (d > 11.5) ai.walk(e, e.def.speed * 1.4, dt, a); else if (d < 5) ai.walk(e, e.def.speed, dt, a + PI);
+          const far = lurk(G, 9); if (d > far + 2.5) ai.walk(e, e.def.speed * 1.4, dt, a); else if (d < far * 0.55) ai.walk(e, e.def.speed, dt, a + PI);
           ai.walk(e, 1.3, dt, a + e.side * PI / 2);
           if (e.hops <= 0 || (d < 3 && e.hops < 2.2)) { ai.set(e, 'fade'); G.audio.play('teleport', { x: e.x }); break; }
-          if (e.cd <= 0 && d < 14) { let n = 0; for (const s of G.shots.list) if (s.hom) n++; if (n < 9) ai.set(e, 'wind'); else e.cd = 0.5; }
+          if (e.hexT <= 0) { const L = wards(e, G); if (L.length) { ai.set(e, 'hex'); e.pals = L; G.audio.play('magic', { x: e.x, pitch: 0.8 }); break; } e.hexT = 1; }
+          if (e.cd <= 0 && inAim(G, d, far + 1)) { let n = 0; for (const s of G.shots.list) if (s.hom) n++; if (n < 9) ai.set(e, 'wind'); else e.cd = 0.5; }
         }
       }
     },
@@ -324,12 +344,13 @@ export const defs = {
       if (e.state !== 'daze' && e.spawnT <= 0) return;
       hit.amount *= 1.6; G.fx.stars(e.x, 1.2, e.z, 5);
     },
-    onDeath(e, hit, G) { smoke(e.x, e.z, e.k0, G); },
+    pose(e, dt) { if (e.state !== 'fade' && (e.puffK ?? 1) !== 1) puff(e, 1); if (e.thief || e.steal || e.soul) { e.cast = damp(e.cast, 0, 9, dt); e.orbK = damp(e.orbK, 1, 5, dt); } }, // 渐隐到一半被打断时恢复体型
+    onDeath(e, hit, G) { smoke(e.x, e.z, e.scale / (e.puffK ?? 1), G); },
   },
 
   gargoyle: {
-    id: 'gargoyle', name: '石像鬼', hp: 64, speed: 7.5, r: 0.85, h: 1.95, dmg: 1, xp: 8, coin: 3, coinP: 0.55, color: 0x8fd0d4, juice: 0xff9a3d, touch: false, weight: 3, ghost: true, armor: true, ultMul: 2,
-    init(e, G) { e.flapA = 0; e.sweep = 0; e.tx = e.x; e.tz = e.z; if (e.elite) e.hp = e.maxHp *= 0.5; petrify(e, G); e.cd = rand(1.2, 3); },
+    id: 'gargoyle', name: '石像鬼', hp: 64, speed: 7.5, r: 0.85, h: 1.95, dmg: 1, coin: 3, coinP: 0.55, color: 0x8fd0d4, juice: 0xff9a3d, touch: false, weight: 3, ghost: true, armor: true, ultMul: 2,
+    init(e, G) { e.flapA = 0; e.sweep = 0; e.tx = e.x; e.tz = e.z; if (e.elite) e.hp = e.maxHp *= 0.5; if (e.bead) { rig(e, 'gargoyle', GARG); e.flapA = -0.2; return; } petrify(e, G); e.cd = rand(1.2, 3); },
     ai(e, dt, G) {
       e.st += dt;
       const h = G.hero, k = e.scale, d = ai.distHero(e, G), a = ai.toHero(e, G);
@@ -337,7 +358,7 @@ export const defs = {
       switch (e.state) {
         case 'stone': // 装雕像。主角靠近醒得更快
           if (e.cd > 0) e.cd -= dt * (d < 6 ? 2.6 : 1);
-          else if (d < 17 && busy(G, 'gargoyle') < 3) { ai.set(e, 'crack'); e.act = true; G.audio.play('cutstone', { x: e.x, big: 0 }); }
+          else if (d < Math.max(17, G.sword.reach + 8) && busy(G, 'gargoyle') < 3) { ai.set(e, 'crack'); e.act = true; G.audio.play('cutstone', { x: e.x, big: 0 }); }
           break;
         case 'crack': // 石皮开裂，抖三抖
           e.tiltZ = Math.sin(e.st * 60) * 0.07 * (1 + e.st * 2); e.squash = 1 + Math.sin(e.st * 44) * 0.05;
@@ -346,8 +367,8 @@ export const defs = {
           break;
         case 'rise': { // 腾空追到主角头顶
           e.flapA = Math.sin(e.st * 19) * 0.75; e.yOff = damp(e.yOff, 3.4, 5, dt); ai.turn(e, a, 8, dt); e.tiltX = damp(e.tiltX, 0.3, 6, dt);
-          if (d > 1) ai.walk(e, Math.min(e.def.speed, d * 3), dt, a);
-          if (e.st > 0.55 && (d < 5 || e.st > 2)) { const o = ahead(G, 0.5); e.tx = o.x; e.tz = o.z; ai.set(e, 'wind'); warnOn(e, G, 'circle', e.tx, e.tz, { r: 2.5 * k, life: 0.85 }); G.audio.play('charge', { x: e.x }); }
+          if (d > 1) ai.walk(e, Math.min(e.def.speed + d * 0.5, d * 3), dt, a); // 站得越远追得越快
+          if (e.st > 0.55 && (d < 5 || e.st > 2.4)) { const o = ahead(G, 0.5); e.tx = o.x; e.tz = o.z; ai.set(e, 'wind'); telegraph(e, G, 'circle', { x: e.tx, z: e.tz, r: 2.5 * k, life: 0.85 }); G.audio.play('charge', { x: e.x }); }
           break;
         }
         case 'wind': // 悬停锁定，收翅
@@ -355,7 +376,7 @@ export const defs = {
           if (e.st >= 0.7) { ai.set(e, 'dive'); e.y0 = e.yOff; }
           break;
         case 'dive': {
-          const p = Math.min(1, e.st / 0.15); if (e.warn) e.warn.t = Math.min(0.82, 0.7 + e.st); e.x = damp(e.x, e.tx, 26, dt); e.z = damp(e.z, e.tz, 26, dt); e.yOff = e.y0 * (1 - p * p); e.flapA = 1.15; e.sweep = 0.4; e.tiltX = 0.9; e.squash = 1.35;
+          const p = Math.min(1, e.st / 0.15); pace(e, 0.7 + e.st); e.x = damp(e.x, e.tx, 26, dt); e.z = damp(e.z, e.tz, 26, dt); e.yOff = e.y0 * (1 - p * p); e.flapA = 1.15; e.sweep = 0.4; e.tiltX = 0.9; e.squash = 1.35;
           if (p >= 1) {
             unwarn(e); ai.set(e, 'open'); e.yOff = 0; e.squash = 0.5; e.tiltX = 0.32; e.sweep = 0; const r = 2.5 * k;
             G.fx.ring(e.x, e.z, r * 1.3, { color: 0xffc08a, life: 0.45, width: 0.45 }); G.fx.ring(e.x, e.z, r * 0.7, { color: W, life: 0.3 }); G.fx.dust(e.x, 0.2, e.z, 14, r * 0.5, 0xe8dff5); G.fx.burst(e.x, 0.2, e.z, { n: 12, colors: [GREY2, 0xff8a3d], r: r * 0.6, speed: [3, 8], up: [4, 9], size: [0.16, 0.36], shape: SH.shard, g: 22 });
@@ -371,8 +392,9 @@ export const defs = {
           break;
       }
     },
+    pose(e, dt, G) { if (e.stone && (e.thief || e.soul)) { e.stone = e.noAim = false; rig(e, 'gargoyle', GARG); chips(e, 4, G); } fly(e); }, // 当贼、入魂的都得是活的
     onHit(e, hit, G) {
-      if (!e.stone) { if (e.state === 'open') hit.amount *= 1.4; return; }
+      if (!e.stone || swept(hit)) { if (e.state === 'open') hit.amount *= 1.4; return; }
       if (canCarve(G, hit)) { if (hit.kind !== 'dot') { hit.amount = e.elite ? hit.amount * 2 : Math.max(hit.amount, e.hp * 1.6); G.audio.play('cutstone', { x: e.x, big: 2 }); } return; }
       if (hit.kind === 'dot') return { block: true };
       // 石头不怕砍，但会被吵醒

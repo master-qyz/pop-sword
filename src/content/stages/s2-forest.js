@@ -11,17 +11,15 @@ export default {
   ground: { style: 'moss', top: 0x2f9a90, top2: 0x26807e, top3: 0x4cb898, edge: 0x5a4ab8, rim: 0x7ff0c0, side: 0x6a4a9a, side2: 0x44307a, deep: 0x4a3c9c, path: 0x7f80c0, path2: 0x453f8c, water: 0x5ff6e6, water2: 0x2fc0ec, foam: 0xd0fff4 },
   grass: { n: 5200, c0: 0x1f6f78, c1: 0x63dcb4, c2: 0xff9ae0, h: 1.05 },
   finisher: { pitch: 0.24 },
-  music: 'forest', growL0: 5.4, xpK: 2.75, killK: 0.4, coinK: 0.55, hpMul: 1.7, bossHpMul: 1.35, coinMul: 1.5, goalLen: 21,
-  quota: 680, alive: [20, 57], rate: [4.8, 7], regrow: 20,
-  table: [{ id: 'bat', w: 4, from: 0, n: [8, 13], form: 'flock' }, { id: 'sprout', w: 3.4, from: 0, n: [4, 7] }, { id: 'boar', w: 2, from: 0.18, n: [2, 4], form: 'arc', max: 8 }, { id: 'sporeling', w: 3, from: 0.34, n: [5, 9] }, { id: 'shroom', w: 1, from: 0.55, n: [2, 4], max: 6 }],
-  elites: [0.32, 0.58, 0.84],
+  music: 'forest', home: 1, coinK: 0.55,
+  table: [{ id: 'bat', w: 4, from: 0, n: [8, 13], form: 'flock' }, { id: 'sprout', w: 3.4, from: 0, n: [4, 7] }, { id: 'boar', w: 2, from: 0.06, n: [2, 4], form: 'arc', max: 8 }, { id: 'sporeling', w: 3, from: 0.22, n: [5, 9] }, { id: 'shroom', w: 1, from: 0.55, n: [2, 4], max: 6 }],
   boss: 'treant',
   build(w) {
     const g = w.rng, warm = () => ({ tint: g.pick([0xffffff, 0xffffff, 0xffe0c8, 0xe0e4ff]) });
     // 荧光湖居中偏北，溪水从湖里流向东南；林间小径绕湖一圈，三岔通往三座树屋
     w.pool(4, -17, 6.5); w.pool(-3, -21, 5); w.pool(10, -14, 3.6); w.stream([[9, -13], [18, -6], [25, 6], [36, 12], [54, 16]], 2.6); w.pool(26, 7, 3.4);
     w.path([[2, 56], [-3, 36], [2, 18], [0, 0], [-9, -8], [-14, -20], [-8, -32], [4, -34], [16, -27], [19, -16]], 3); w.path([[-14, -20], [-26, -23], [-34, -24]], 2.4); w.path([[16, -27], [27, -31]], 2.4); w.path([[2, 18], [16, 24], [27, 29]], 2.4); w.path([[0, 0], [-14, 6], [-27, 10]], 2.4);
-    w.addProp('elf', -38.5, -24, { rot: 0.95, scale: 1 }); w.addProp('elf', 32, -33.5, { rot: -0.75, scale: 1.08 }); w.addProp('elf', 31.5, 32, { rot: -2.3, scale: 0.95 });
+    w.addProp('elf', -38.5, -24, { rot: 0.95, scale: 1 }); w.addProp('elf', 32, -33.5, { rot: -0.75, scale: 1.08, grade: 1 }); w.addProp('elf', 31.5, 32, { rot: -2.3, scale: 0.95 });
     // 巨菇王庭：西侧一圈大伞盖
     w.ring('cap3', -33, 12, 7.5, 5, { a0: 2.2, arc: 4.4, pad: 0.1 }); w.put('horn2', -33, 12, { scale: 1.1 }); w.grove('mini', -32, 12, 5.5, 9);
     for (const [x, z] of [[14, -37], [-20, -36], [41, -8], [-9, 31], [40, 18], [-24, 32]]) w.put('cap3', x, z);

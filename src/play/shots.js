@@ -1,7 +1,7 @@
 // 弹丸：敌方子弹（可被剑斩碎并让剑生长）与我方投射物。
 import * as THREE from 'three';
 import { merge, sph } from '../render/geo.js';
-import { dist2, rand } from '../core/util.js';
+import { dist2 } from '../core/util.js';
 
 const M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -68,4 +68,3 @@ export class Shots {
     }
   }
 }
-export { rand };

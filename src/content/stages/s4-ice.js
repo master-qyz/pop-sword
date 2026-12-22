@@ -11,21 +11,19 @@ export default {
   ground: { style: 'snow', top: 0xcfdffa, top2: 0xb4ccf6, top3: 0xe6f0fe, edge: 0x92b2f0, rim: 0xffffff, side: 0x86a4ec, side2: 0x5c70c8, deep: 0x9cb6f2, path: 0xb4cbf4, path2: 0x86a4e4, ice: true, water: 0x7fd0f8, water2: 0x5ab4f0, foam: 0xf4ffff },
   grass: { n: 1700, shape: 'shard', c0: 0x7fb4f0, c1: 0xf4fcff, c2: 0xffb0dc, h: 0.9 },
   finisher: { pitch: 0.23 },
-  music: 'ice', growL0: 6, xpK: 4.56, killK: 0.25, coinK: 0.55, ultK: 0.7, hpMul: 4.4, bossHpMul: 2.4, coinMul: 1.8, goalLen: 41,
-  quota: 900, alive: [22, 69], rate: [5.6, 8.6], regrow: 9,
-  table: [{ id: 'swordling', w: 3.4, from: 0, n: [6, 10], form: 'flock' }, { id: 'snowman', w: 3.4, from: 0, n: [4, 7], form: 'arc' }, { id: 'golem', w: 1.5, from: 0.2, n: [1, 3], max: 6 }, { id: 'icemage', w: 1.7, from: 0.38, n: [2, 3], max: 7 }, { id: 'goblin', w: 2, from: 0.1, n: [6, 9], form: 'line' }],
-  elites: [0.24, 0.48, 0.7, 0.9],
+  music: 'ice', home: 3, coinK: 0.55,
+  table: [{ id: 'swordling', w: 3.4, from: 0, n: [6, 10], form: 'flock' }, { id: 'snowman', w: 3.4, from: 0, n: [4, 7], form: 'arc' }, { id: 'golem', w: 1.5, from: 0.12, n: [1, 3], max: 6 }, { id: 'icemage', w: 1.7, from: 0.22, n: [2, 3], max: 7 }, { id: 'goblin', w: 2, from: 0.1, n: [6, 9], form: 'line' }],
   boss: 'swordsaint',
   build(w) {
     const g = w.rng, stick = (l = 0.2) => ({ lean: g.range(0.04, l), leanDir: g.range(0, 6.28) });
     // 冻湖在东南，剑道自南向北，再分向东西两座碑
     w.pool(27, 18, 8.5); w.pool(34, 11, 6); w.pool(21, 25, 5); w.pool(36, 20, 5);
     w.path([[-2, 64], [2, 46], [-2, 26], [0, 0], [1, -18], [0, -38]], 4.4); w.path([[0, -8], [-16, -12], [-32, -8], [-41, -4]], 3.2); w.path([[1, -18], [16, -24], [31, -27]], 3.2);
-    w.addProp('tomb', 0, -46, { rot: 0, scale: 1.2 }); w.addProp('tomb', -46, -3, { rot: 1.4, scale: 1 }); w.addProp('tomb', 37, -31, { rot: -0.85, scale: 1 });
+    w.addProp('tomb', 0, -46, { rot: 0, scale: 1.2, grade: 1 }); w.addProp('tomb', -46, -3, { rot: 1.4, scale: 1 }); w.addProp('tomb', 37, -31, { rot: -0.85, scale: 1 });
     // 七把擎天巨剑：远远就能看见的主角
-    for (const [x, z, r, s] of [[-17, -31, 0.3, 1], [19, -39, -0.35, 1.08], [-33, 19, 0.8, 1.05], [45, -8, -0.9, 0.95], [28, 40, 2.6, 1], [-20, 45, 3.5, 0.92], [14, 9.5, 0.5, 0.9]]) w.addProp('sword5', x, z, { rot: r, scale: s, ...stick(0.13) });
+    for (const [x, z, r, s] of [[-17, -31, 0.3, 1], [19, -39, -0.35, 1.08], [-33, 19, 0.8, 1.05], [45, -8, -0.9, 0.95], [28, 40, 2.6, 1], [-20, 45, 3.5, 0.92], [14, 9.5, 0.5, 0.9]]) w.addProp('sword5', x, z, { rot: r, scale: s, ...stick(0.13), grade: x === 14 ? 0 : 1 });
     // 剑道两侧列剑
-    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) w.put(i % 2 ? 'sword3b' : 'sword3', s * 6, 38 - i * 14.5 - (s > 0 ? 3 : 0), { rot: s * 0.3, scale: 0.95, ...stick(0.12) });
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) w.put(i % 2 ? 'sword3b' : 'sword3', s * 6, 38 - i * 14.5 - (s > 0 ? 3 : 0), { rot: s * 0.3, scale: 0.95, grade: 0, ...stick(0.12) });
     w.ring('sword3', 0, -46, 9.5, 6, { a0: 1.9, arc: 2.5, scale: 1, ...stick(0.14) }); w.ring('sword1', -46, -3, 6, 7, { a0: 0.2, arc: 3 }); w.ring('sword1', 37, -31, 6, 7, { a0: 3.6, arc: 3 });
     // 乱剑坡：一片插得横七竖八
     for (const [x, z, r, n] of [[-22, 4, 7, 8], [12, -12, 5, 5], [-30, -30, 8, 9], [40, 34, 6, 6], [-10, 16, 5, 5], [30, -14, 6, 6], [-42, 28, 7, 7], [12, 34, 6, 6], [-26, 36, 6, 6]]) for (let i = 0; i < n; i++) w.grove('sword1', x, z, r, 1, stick(0.42));

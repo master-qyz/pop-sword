@@ -57,17 +57,18 @@ Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/ser
 
 ## 4. 内容规划
 敌人（id 固定）：
-- 草原 `slime goblin shroom`（已完成，`basic.js`）
-- 森林 `forest.js`：`bat` 成群快速飞行；`boar` 直线冲锋（长条预警）；`sprout` 树桩怪，被砍倒后原地留下会再长的根；`sporeling` 爆爆菇，被斩后爆炸，可连锁炸同伴
-- 沙漠 `desert.js`：`cactus` 静止发射环形刺；`skeleton` 持盾，正面挡刀（甜区/突刺/绕背/奥义可破）；`scorpion` 侧移+尾刺；`mummy` 拦腰斩断后上半身继续爬（`mummyhalf`）
-- 冰原 `ice.js`：`snowman` 抛雪球（抛物线+落点预警）；`golem` 大块头，砸地；`swordling` 悬浮飞剑，瞄准后疾刺；`icemage` 冰环法阵
-- 天城 `castle.js`：`imp` 成群飞扑；`knight` 重甲，普通命中只有 25% 伤害，甜区或剑阶≥4 破甲；`warlock` 传送+追踪弹；`gargoyle` 石化时弹刀，扑击后露出破绽
+- 共用积木在 `kit.js`：预警（`telegraph / pace / unwarn`，凡是伤人的出手都要挂 `e.warn` 或打出弹丸）、站位（`lurk / inAim / first`）、抛射、地面残留、罩子。`heavy(hit)` 指捅、甩、合体爆发、万丈，盾、罩子、铁甲都只吃这一套
+- 草原 `basic.js`：`slime goblin`；`shroom` 直射与抛射交替，抛射落地留一滩毒
+- 森林 `forest.js`：`bat` 成群快速飞行；`boar` 从剑外起跑直线冲锋（长条预警留到冲完）；`sprout` 树桩怪，隔着剑从地底伸根，被砍倒后原地留下会再长的根；`sporeling` 爆爆菇，被斩后爆炸，可连锁炸同伴
+- 沙漠 `desert.js`：`cactus` 静止发射环形刺；`skeleton` 持盾，正面挡刀（重击、锋 2 级、绕背可破）；`scorpion` 钻地绕到脚后跟，尾刺扎空会卡住；`mummy` 拦腰斩断后上半身继续爬（`mummyhalf`）
+- 冰原 `ice.js`：`snowman` 抛雪球（抛物线+落点预警）；`golem` 大块头，砸地；`swordling` 悬浮飞剑，瞄准后疾刺；`icemage` 自带罩子，炸过的地方留一片滑冰
+- 天城 `castle.js`：`imp` 成群飞扑；`knight` 重甲，重击或锋 2 级破甲；`warlock` 传送、追踪弹、给同伴套罩子；`gargoyle` 石化时弹刀，扑击后露出破绽
 Boss：`kingslime`（已完成）、`treant`、`sandworm`、`swordsaint`、`demonking`。
 天赋图标键：`grow edge wind tip hourglass heart dash wave double spin bolt flame snow bomb orbit blood quake thrust big shield aura phoenix magnet clover`；锻造图标键：`sword hammer edge heart flame boot aura coin`。
 
 ## 5. 数值入口
 - 全局：`content/balance.js` 的 `BAL`（命中、击杀、道具的生长与掉落系数）。
-- 每关 `stages/*.js`：`quota` 召出 Boss 所需击杀、`alive [起,止]` 同场数量、`rate [起,止]` 每秒刷怪、`growL0` 剑长增长开始变慢的长度、`xpK` 升级所需经验倍率、`killK` 击杀生长倍率、`coinK` 小怪掉币概率倍率、`ultK` 剑意积攒倍率、`hpMul` / `bossHpMul` / `coinMul`、`goalLen` 第二颗星的剑长。怪多的关卡靠 `killK`、`coinK`、`ultK` 压住产出。
+- 每座岛 `stages/*.js`：只写脾气（`table` 怪物表、`home` 布景照第几站搭、`coinK` 小怪掉币概率倍率、`boss`、外观与 `build`）；强度按第几站定，在 `content/islands.js`。可斩物的剑阶与大小由 `world.fit` 按站数折算，复生间隔见 `world.js` 的 `REGROW`。
 - 连败保底：同一关每连败一次，敌人和 Boss 血量少一成（`G.run.ease`）、多一颗心、受伤后无敌延长四分之一（`G.run.gift`），最多三档；赢了清零，无尽不生效。
 - 无尽：`director.js` 的 `SPAN` 是一轮的基准杀敌数，血量、金币、剑长曲线都以它为尺，剑意倍率也随杀敌数下降；每两轮敌人伤害 +1（`rage`）。
 - 画质：`view.setQuality(0.55..1)`；`lod.low` 时碎块不描边不投影、上限降低。自动档由 `view.adapt` 逐档下调，刚降到底时评判一次，没好转就退回起始档，以后再慢两成才重试。

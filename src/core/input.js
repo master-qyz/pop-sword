@@ -2,13 +2,20 @@
 import * as THREE from 'three';
 import { angOf, clamp } from './util.js';
 
-const KEYMAP = {
+/** 换不了的键 */
+const FIXED = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyE: 'throw', KeyQ: 'ult', KeyR: 'ult', KeyJ: 'attack', KeyK: 'thrust', KeyL: 'dash', KeyU: 'ult', KeyI: 'throw',
-  Escape: 'pause', KeyP: 'pause', KeyF: 'auto',
+  Escape: 'pause', KeyP: 'pause',
 };
+/** 每个动作的主键，玩家可以换（settings.keys）。串不用右键当主键：不少浏览器和插件把"按住右键拖"当成后退、关页面的手势，网页拦不住 */
+export const KEYS0 = { attack: 'Mouse0', thrust: 'KeyF', throw: 'KeyE', dash: 'Space', ult: 'KeyQ' };
+/** 备用键：没被哪个动作占作主键时有效。Mouse2 另受 settings.rmb 管 */
+const SPARE = { Mouse0: 'attack', Mouse2: 'thrust', Mouse1: 'ult', ShiftLeft: 'dash', ShiftRight: 'dash', KeyR: 'ult', KeyT: 'auto', KeyJ: 'attack', KeyK: 'thrust', KeyL: 'dash', KeyU: 'ult', KeyI: 'throw' };
+const BLIND = new Set(['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI']); // 右手也离开鼠标的打法：朝移动方向出招
+const NAMES = { Mouse0: '左键', Mouse1: '中键', Mouse2: '右键', Mouse3: '侧键1', Mouse4: '侧键2', Space: '空格', ShiftLeft: 'Shift', ShiftRight: '右Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Tab: 'Tab', CapsLock: 'Caps', Enter: '回车', Backquote: '~', Comma: '，', Period: '。', Slash: '/', Semicolon: '；', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backslash: '\\' };
+/** 键的叫法，印在按键提示上 */
+export const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, '小键盘');
 const ray = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
 const v3 = new THREE.Vector3();
@@ -23,16 +30,36 @@ export class Input {
     this.move = { x: 0, z: 0 };
     this.aim = null;
     this.attack = false;
-    this.mouse = { x: 0, y: 0, seen: false, down: false };
+    this.mouse = { x: 0, y: 0, seen: false }; this.mheld = new Map(); // 鼠标上正按着的键 → 动作
+    this.right = { t: -1e9, drag: -1e9, x: 0, y: 0 }; // 右键最后一次有动静、最后一次按着拖的时刻，和按下的位置。guard.js 用来判断是不是手势惹的祸
     this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-    this.touchAttack = false;
+    this.touchAttack = false; this.drag = { a: null, k: 0, t: 0 }; // 按住触屏按钮再拖：a 瞄准角，k 拖了多远 0..1，t 松手后还作数到几时
     this.held = { thrust: false, throw: false }; this.btn = { thrust: false, throw: false }; // 按住状态；btn 来自触屏按钮
     this.navDir = null; this.navT = 0; this.padOff = false;
     this.kbAim = false; this.mdx = 0; // 用 J/K/U 攻击时朝移动方向挥，鼠标动了再交还给光标
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
-    this.bind();
+    this.remap(); this.bind();
   }
+
+  // ———————————— 键位 ————————————
+  get rmb() { return this.G.save.data.settings.rmb ?? true; }
+  /** 按存档重排键位。存档里认不出或撞车的，退回默认 */
+  remap() {
+    const own = this.G.save.data.settings.keys ?? {}, k = this.bound = { ...KEYS0 }; for (const id in KEYS0) if (typeof own[id] === 'string' && !FIXED[own[id]]) k[id] = own[id];
+    if (new Set(Object.values(k)).size < 5) Object.assign(k, KEYS0);
+    this.map = { ...SPARE, ...FIXED }; if (!this.rmb) delete this.map.Mouse2; for (const id in k) this.map[k[id]] = id;
+  }
+  /** 给动作 id 换主键；这个键原来归别的动作，就两边对调。换不了返回 false */
+  rebind(id, code) {
+    if (FIXED[code] || /^(Meta|F\d|ContextMenu|Tab$|Control|Alt)/.test(code)) return false; const k = { ...this.bound }, was = k[id];
+    for (const o in k) if (o !== id && k[o] === code) k[o] = was; k[id] = code; const s = this.G.save.data.settings; s.keys = k; if (code === 'Mouse2') s.rmb = true;
+    this.G.save.write(); this.rekey(); return true;
+  }
+  rekey() { this.remap(); this.reset(); this.G.bus.emit('keys'); }
+  resetKeys() { const s = this.G.save.data.settings; s.keys = null; this.G.save.write(); this.rekey(); }
+  setRmb(on) { this.G.save.data.settings.rmb = on; this.G.save.write(); this.rekey(); }
+  label(id) { return keyName(this.bound[id]); }
 
   /** 自动攻击：玩家没设置过时，触屏默认开启；改动即写入存档 */
   get auto() { return this.G.save.data.settings.auto ?? this.mode === 'touch'; }
@@ -40,22 +67,25 @@ export class Input {
 
   bind() {
     addEventListener('keydown', (e) => {
-      const k = KEYMAP[e.code];
-      if (!k) return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      const k = this.map[e.code];
+      if (!k || this.listening) return;
+      if (/^(Space|Arrow|Quote|Slash|Backquote)/.test(e.code)) e.preventDefault(); // 滚动、浏览器的页内搜索
       if (e.repeat) return;
       this.setMode(this.mode === 'pad' ? 'mouse' : this.mode);
       this.keys.add(k);
       this.edges.add(k);
-      if (['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI'].includes(e.code)) { this.kbAim = true; this.mdx = 0; }
+      if (BLIND.has(e.code)) { this.kbAim = true; this.mdx = 0; }
       if (k === 'attack' || k === 'dash') this.taps++;
     });
-    addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) this.keys.delete(k); });
+    addEventListener('keyup', (e) => { const k = this.map[e.code]; if (k) this.keys.delete(k); });
     addEventListener('blur', () => { this.reset(); this.G.bus.emit('hidden'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.reset(); this.G.bus.emit('hidden'); } });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
+    // 侧键是浏览器的后退、前进，中键会弹出滚动罗盘：都不要
+    for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, (e) => { if (e.button === 1 || e.button > 2) e.preventDefault(); });
     addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return this.stickMove(e);
+      if (e.buttons & 2) { const r = this.right; r.t = performance.now(); if (Math.hypot(e.clientX - r.x, e.clientY - r.y) > 24) r.drag = r.t; }
       if (this.kbAim && (this.mdx += Math.hypot(e.clientX - this.mouse.x, e.clientY - this.mouse.y)) > 6) this.kbAim = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
       this.setMode('mouse');
@@ -71,19 +101,20 @@ export class Input {
     });
     const up = (e) => {
       if (e.pointerType === 'touch') return this.stickUp(e);
-      this.mouse.down = this.mouse.right = false; // 鼠标的 pointerup 只在所有键都松开时才发
+      if (e.button === 2) this.right.t = performance.now();
+      this.mheld.clear(); // 鼠标的 pointerup 只在所有键都松开时才发
     };
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   }
 
-  /** 左键斩、右键串（都可按住）、中键万丈 */
+  /** 鼠标上的某个键按下或松开。右键当备用键时只认"点一下"，不能按着连串：按着拖正是手势 */
   mouseBtn(e) {
-    const on = e.buttons & [1, 4, 2][e.button];
-    if (e.button === 0) this.mouse.down = !!on && e.target === this.el; else if (e.button === 2) this.mouse.right = !!on && e.target === this.el;
-    if (!on || e.target !== this.el) return;
-    if (e.button === 0) { this.taps++; this.edges.add('attack'); } else if (e.button === 2) this.edges.add('thrust'); else if (e.button === 1) this.edges.add('ult');
+    if (e.button === 2) Object.assign(this.right, { t: performance.now(), x: e.clientX, y: e.clientY });
+    const k = this.map['Mouse' + e.button]; if (!(e.buttons & [1, 4, 2, 8, 16][e.button]) || e.target !== this.el || !k) { this.mheld.delete(e.button); return; }
+    if (e.button !== 2 || this.bound[k] === 'Mouse2') this.mheld.set(e.button, k); this.edges.add(k); if (k === 'attack' || k === 'dash') this.taps++;
   }
+  mouseHas(k) { for (const v of this.mheld.values()) if (v === k) return true; return false; }
 
   setMode(m) {
     if (this.mode === m) return;
@@ -91,10 +122,10 @@ export class Input {
     this.G.bus.emit('inputmode', m);
   }
 
-  // —— 触屏：左侧六成是浮动摇杆（按下处即原点）；右侧空白处点一下当作挥剑，按钮没点准也不会变成走路 ——
+  // —— 触屏：左侧六成是浮动摇杆（按下处即原点）；右侧空白处点一下当作按了主键（自动挥剑开着时是串，否则是斩），没点准也不会变成走路 ——
   stickDown(e) {
     this.taps++;
-    if (this.stick.id !== null || e.clientX > innerWidth * 0.6) { this.edges.add('attack'); return; }
+    if (this.stick.id !== null || e.clientX > innerWidth * 0.6) { this.edges.add(this.auto ? 'thrust' : 'attack'); return; }
     Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
     this.G.bus.emit('stick', this.stick);
   }
@@ -117,12 +148,19 @@ export class Input {
 
   /** 触屏按钮由 UI 调用 */
   press(name) { this.edges.add(name); if (name === 'attack') this.taps++; }
-  hold(name, on) { if (name === 'attack') { this.touchAttack = on; if (on) this.taps++; } else { this.btn[name] = on; if (on) { this.edges.add(name); if (name === 'thrust') this.taps++; } } }
+  hold(name, on) { if (on) this.drag.a = null; if (name === 'attack') { this.touchAttack = on; if (on) this.taps++; } else { this.btn[name] = on; if (on) { this.edges.add(name); if (name === 'thrust') this.taps++; } } }
+
+  /** 按住斩 / 串 / 甩的按钮再拖就是瞄准。松手后多留一会儿，甩是松手才劈下去的，这时方向不能丢。dx 传 null 表示松手 */
+  steer(dx, dy) {
+    const d = this.drag; if (dx === null) { d.t = this.G.time.real + 0.4; return; }
+    const l = Math.hypot(dx, dy); if (l < 18) return; // 手指按下去总会蹭一点，不算拖
+    d.a = angOf(dx, dy); d.k = Math.min(1, (l - 18) / 80); d.t = Infinity;
+  }
 
   pressed(name) { return this.edges.has(name); }
   /** 每个模拟帧结束后清空边沿 */
   flush() { this.edges.clear(); }
-  reset() { this.keys.clear(); this.edges.clear(); this.mouse.down = this.mouse.right = this.btn.thrust = this.btn.throw = this.held.thrust = this.held.throw = false; this.touchAttack = false; this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
+  reset() { this.keys.clear(); this.edges.clear(); this.mheld.clear(); this.btn.thrust = this.btn.throw = this.held.thrust = this.held.throw = false; this.touchAttack = false; this.drag.a = null; this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
 
   update() {
     let x = 0, z = 0;
@@ -131,8 +169,8 @@ export class Input {
     if (this.keys.has('up')) z -= 1;
     if (this.keys.has('down')) z += 1;
     let aim = null;
-    let attack = this.keys.has('attack') || this.mouse.down || this.touchAttack;
-    let stab = this.keys.has('thrust') || !!this.mouse.right || this.btn.thrust, toss = this.keys.has('throw') || this.btn.throw;
+    let attack = this.keys.has('attack') || this.mouseHas('attack') || this.touchAttack;
+    let stab = this.keys.has('thrust') || this.mouseHas('thrust') || this.btn.thrust, toss = this.keys.has('throw') || this.mouseHas('throw') || this.btn.throw;
     if (this.stick.x || this.stick.y) { x = this.stick.x; z = this.stick.y; }
 
     const pad = this.gamepad();
@@ -159,6 +197,7 @@ export class Input {
       const h = this.G.hero;
       if (p && h) aim = angOf(p.x - h.x, p.z - h.z);
     }
+    if (this.mode === 'touch' && this.drag.a !== null) { if (this.G.time.real > this.drag.t) this.drag.a = null; else aim = this.drag.a; }
     this.aim = aim;
     this.attack = attack; this.held.thrust = stab; this.held.throw = toss;
   }

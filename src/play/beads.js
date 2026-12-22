@@ -33,16 +33,16 @@ export class Beads {
     A.define('tipblade', () => merge([{ g: ico(1, 0), c: 0xf2f8ff, ct: 0xffffff, s: [0.22, 0.09, 1], p: [0, 0, 0.5], flat: true }, { g: cyl(0.06, 0.06, 0.5, 6), c: 0x8a4b2b, p: [0, 0, -0.55], r: [Math.PI / 2, 0, 0] }]), { max: 8 });
     this.list = []; this.links = []; this.drops = []; this.fly = [];
     this.wantK = {}; this.reset();
-    G.bus.on('kill', ({ e }) => { if (e.thief) this.thiefDown(e); if (e.steal) e.steal.thief = null; });
-    G.bus.on('tier', ({ first, down }) => { if (first && !down) this.opened = 1; });
+    G.bus.on('kill', ({ e, hit }) => { if (e.thief) this.thiefDown(e); if (e.steal) e.steal.thief = null; if (G.stats.bite && hit?.tip && !hit.raw) this.bite(e); });
+    G.bus.on('tier', ({ first, down }) => { if (first && !down) { this.opened = 1; if (G.stats.hungry) G.game.refreshStats(); } }); // 多了个空孔，噬月更饿
   }
   reset() { this.list.length = this.links.length = 0; this.clearField(); this.merging = null; this.chain = 0; this.gap = 0; this.look = null; this.opened = 0; this.seenLinks = new Set(); }
   /** 只清地上与空中的（换岛、终结斩） */
   clearField() { this.drops.length = this.fly.length = 0; this.thief = null; }
 
   // ———————————— 查询 ————————————
-  /** 孔数：本局到过的最高剑阶决定，只增不减 */
-  get slots() { return Math.min(MAX_SLOTS, 3 + this.G.sword.tierBest + (this.G.run?.slotUp ?? 0)); }
+  /** 孔数：本局到过的最高剑阶决定，只增不减（节节高改看剑长，挨打断短了会跟着少） */
+  get slots() { const { stats: s, sword: w, run } = this.G; return clamp((s.perSlot ? 2 + Math.floor(w.best / s.perSlot) : 3 + w.tierBest) + s.slot + (run?.slotUp ?? 0), 1, MAX_SLOTS); }
   /** 一次能串几只 */
   get grabN() { const t = this.G.sword.tierBest; return (t >= 5 ? 3 : t >= 3 ? 2 : 1) + (this.G.stats.grab ?? 0); }
   top() { return this.list.reduce((m, b) => Math.max(m, b.lv), 0); }
@@ -51,9 +51,9 @@ export class Beads {
   /** 串上一只 (k, lv) 会怎样：'merge' 立刻合体 / 'ok' 有孔 / 'full' 串不下 */
   want(k, lv = 1) {
     let same = 1, n = this.list.length + 1; for (const b of this.list) if (b.k === k && b.lv === lv) same++;
-    if (same >= 3 && lv < MAX_LV) return 'merge';
-    // 剑上还有没来得及合的三连，合完会空出两个孔
-    for (const b of this.list) if (b.lv < MAX_LV && this.kin(b) >= 3) { n -= 2; break; }
+    const { fuse: N, topLv } = this.G.stats; if (same >= N && lv < topLv) return 'merge';
+    // 剑上还有没来得及合的，合完会空出孔来
+    for (const b of this.list) if (b.lv < topLv && this.kin(b) >= N) { n -= N - 1; break; }
     return n <= this.slots ? 'ok' : 'full';
   }
   /** 剑上和它同种同级的有几颗（含自己） */
@@ -80,7 +80,8 @@ export class Beads {
       if (loose ? Math.abs(angDiff(ang, angOf(dx, dz))) > 0.62 && side > t.r + slack : side > t.r + slack) continue;
       t._f = loose ? d * 0.35 + side * 1.6 : f + Math.max(0, side - t.r * 0.5) * 1.3;
       // 一堆怪挤在一起时，偏向能凑成的那只
-      const k = KIND_OF[t.id]; if (k && !t.boss) { const w = this.pairs[k + (t.lv ?? 1)] ?? 0; t._f -= w >= 2 ? 3.2 : w === 1 ? 1.6 : 0; }
+      const k = KIND_OF[t.id]; if (k && !t.boss) { const w = this.pairs[k + (t.lv ?? 1)] ?? 0; t._f -= w >= G.stats.fuse - 1 ? 3.2 : w ? 1.6 : 0; }
+      if (t.owner?.openT > 0) t._f -= 999; // Boss 露着破绽：挡在中间的小怪先不管
       near.push(t);
     }
     near.sort((a, b) => a._f - b._f);
@@ -123,27 +124,28 @@ export class Beads {
   /** 剑上有变化：重算属性与奇招 */
   sync() {
     const G = this.G, was = this.links, now = [];
-    const top = {}; for (const b of this.list) if (b.lv >= 2) top[b.k] = Math.max(top[b.k] ?? 0, b.lv);
-    for (const link of LINKS) { const lv = Math.min(top[link.a] ?? 0, top[link.b] ?? 0) - 1; if (lv >= 1) now.push({ link, lv }); }
+    const top = {}; for (const b of this.list) if (b.lv >= G.stats.linkLv) top[b.k] = Math.max(top[b.k] ?? 0, b.lv);
+    for (const link of LINKS) if (top[link.a] && top[link.b]) now.push({ link, lv: Math.min(top[link.a], top[link.b]) - G.stats.linkLv + 1 });
     this.links = now; G.game.refreshStats();
-    for (const q of now) if (!was.some((o) => o.link === q.link && o.lv >= q.lv)) {
+    for (const q of now) if (!was.some((o) => o.link === q.link && o.lv >= q.lv) && !(G.stats.volley && this.seenLinks.has(q.link.id))) { // 斩马老是整串来回，凑过的不再报喜
       const d = G.save.data, first = !d.links[q.link.id]; if (first) { d.links[q.link.id] = 1; G.save.write(); }
-      if (!this.seenLinks.has(q.link.id)) { this.seenLinks.add(q.link.id); G.director.score(LINK_POINTS); }
+      if (!this.seenLinks.has(q.link.id)) { this.seenLinks.add(q.link.id); G.director.score(G.stats.linkLv < 2 ? 1 : LINK_POINTS); } // 光剑凑奇招太容易，分减半
       G.fx.ring(G.hero.x, G.hero.z, 6 + G.sword.shown * 0.3, { color: 0xffe14a, life: 0.5, width: 0.4 }); G.audio.play('link', { lv: q.lv });
       G.bus.emit('link', { link: q.link, lv: q.lv, first });
     }
   }
   /** 由 stats.computeStats 调用：同种只算最高的一颗，伤害加成每颗都算 */
   apply(s) {
-    let add = 0; for (const b of this.list) add += BEAD_DMG[b.lv - 1]; s.dmg *= 1 + add;
+    let add = 0; if (s.hungry) add = s.hungry * Math.max(0, this.slots - this.list.length); else for (const b of this.list) add += BEAD_DMG[b.lv - 1]; s.dmg *= (1 + add) * (1 + s.linkDmg * this.links.length);
     for (const k of KIND_IDS) { let lv = 0; for (const b of this.list) if (b.k === k && b.lv > lv) lv = b.lv; if (lv) KINDS[k].apply(s, lv); }
     for (const q of this.links) q.link.apply(s, q.lv);
   }
 
   // ———————————— 合 ————————————
-  triple() { const L = this.list; for (let i = L.length - 3; i >= 0; i--) if (L[i].lv < MAX_LV && L[i].k === L[i + 1].k && L[i].k === L[i + 2].k && L[i].lv === L[i + 1].lv && L[i].lv === L[i + 2].lv) return i; return -1; }
+  /** 从剑尖往回找一组够数的（同种同级总是挨着） */
+  triple() { const L = this.list, { fuse: N, topLv } = this.G.stats; for (let i = L.length - N; i >= 0; i--) if (L[i].lv < topLv && L[i].k === L[i + N - 1].k && L[i].lv === L[i + N - 1].lv && this.kin(L[i]) >= N) return i; return -1; }
   fuse(i) {
-    const G = this.G, L = this.list, [a, m, c] = L.splice(i, 3), lv = a.lv + 1, k = a.k, K = KINDS[k], sw = G.sword, h = G.hero;
+    const G = this.G, L = this.list, S3 = L.splice(i, G.stats.fuse), a = S3[0], m = S3[1], c = S3.at(-1), lv = a.lv + 1, k = a.k, K = KINDS[k], sw = G.sword, h = G.hero;
     const b = this.make(k, lv, c.id, { z: m.z, size: m.size * 1.4, pop: 1.6 }); if (L.some((q) => q.k === k && q.lv === lv)) this.slot(b); else L.splice(i, 0, b); this.chain++;
     const name = RANK[lv] + ENEMIES[b.id].name, r = BURST_R[lv] + sw.shown * 0.42, first = (G.save.data.dex[k] ?? 0) < lv;
     G.run.merges++; if (lv > G.run.best.lv) G.run.best = { lv, k, id: b.id };
@@ -187,29 +189,47 @@ export class Beads {
     if (d.len > 0) G.sword.give(d.len);
     if (b) { b.z = G.sword.shown * 1.1; b.e.squash = 0.6; this.push(b); }
     G.fx.ring(G.hero.x, G.hero.z, 3.4, { color: b ? KINDS[b.k].color : 0x9ff0ff, life: 0.35 }); G.audio.play('beadback', { lv: b?.lv ?? 0 });
-    G.fx.text(G.hero.x, 2.8, G.hero.z, o.thief ? '连本带利，还我！' : '接回来了', { size: 26, color: '#9ff0ff' });
+    if (!d.keep) G.fx.text(G.hero.x, 2.8, G.hero.z, o.thief ? '连本带利，还我！' : '接回来了', { size: 26, color: '#9ff0ff' });
     G.bus.emit('beadback', { bead: b, thief: !!o.thief }); return true;
   }
 
   // ———————————— 甩 ————————————
-  /** 把剑尖那颗甩到 ang 方向 dist 米外 */
+  /** 把剑尖那颗甩到 ang 方向 dist 米外（斩马是整串一起甩，沿准线砸成一排） */
   throw(ang, dist) {
-    const G = this.G, h = G.hero, b = this.list.pop(); if (!b) return false; this.merging = null;
+    const G = this.G, h = G.hero, vol = G.stats.volley, all = vol ? this.list.splice(0) : this.list.splice(-1), b = all.at(-1); if (!b) return false; this.merging = null;
     let x1 = h.x + Math.sin(ang) * dist, z1 = h.z + Math.cos(ang) * dist;
     // 朝 Boss 甩就落在它身上，不用算距离
     const boss = G.director.boss; if (boss?.alive) for (const p of boss.parts) if (p.alive && Math.abs(angDiff(ang, angOf(p.x - h.x, p.z - h.z))) < 0.3 + p.r / Math.max(3, Math.hypot(p.x - h.x, p.z - h.z)) && Math.hypot(p.x - h.x, p.z - h.z) < dist + 14) { x1 = p.x; z1 = p.z; break; }
+    if (G.stats.eat) { x1 = h.x; z1 = h.z; } // 法棍：抛起来，落进自己嘴里
     const D = Math.hypot(x1 - h.x, z1 - h.z);
-    this.fly.push({ b, x0: b.x || h.x, y0: b.y || 1, z0: b.wz || h.z, x1, z1, t: 0, dur: 0.24 + D * 0.011, top: 2.4 + D * 0.12 });
+    all.forEach((b, i) => {
+      const o = Math.max(1.5 - D, (i - (all.length - 1) / 2) * 2.4), p = { x: x1, z: z1 }; if (vol) { p.x += Math.sin(ang) * o; p.z += Math.cos(ang) * o; G.world.clampIn(p, 1.6); }
+      this.fly.push({ b, x0: b.x || h.x, y0: b.y || 1, z0: b.wz || h.z, x1: p.x, z1: p.z, t: 0, dur: (G.stats.eat ? 0.42 : 0.24 + D * 0.011) + i * 0.05, top: 2.4 + D * 0.12, k: vol || 1, keep: vol > 0 });
+    });
     this.sync(); G.audio.play('throw', { lv: b.lv }); G.bus.emit('throw', { bead: b }); return true;
   }
   /** 砸下来就碎：换一声大响和同样多的讨伐分，空出一个孔 */
   landed(f) {
-    const G = this.G, b = f.b, L = Math.min(G.sword.shown, 40), r = 1.7 + b.lv * 1.05 + L * 0.075, dmg = G.powers.base * THROW[b.lv - 1], K = KINDS[b.k];
+    const G = this.G, b = f.b, L = Math.min(G.sword.shown, 40), r = 1.7 + b.lv * 1.05 + L * 0.075, dmg = G.powers.base * THROW[b.lv - 1] * f.k, K = KINDS[b.k];
+    if (G.stats.eat) return this.swallow(b);
     G.view.shake(0.18 + b.lv * 0.14); G.time.hitstop(0.03 + b.lv * 0.02); G.fx.ring(f.x1, f.z1, r * 1.25, { color: K.color, life: 0.45, width: 0.4 }); G.fx.pop(f.x1, 1, f.z1, K.color, 1 + b.lv * 0.7); G.fx.dust(f.x1, 0.2, f.z1, 8 + b.lv * 4, r * 0.5); G.audio.play('slam', { x: f.x1 });
     let n = 0; for (const t of G.enemies.targets) if (t.alive && Math.hypot(t.x - f.x1, t.z - f.z1) < r + t.r) n++;
     G.combat.blast(f.x1, f.z1, r, dmg, { kind: 'throw', knock: 1.8 });
-    G.powers.burst(b.k, Math.max(1, b.lv - 1), f.x1, f.z1, r * 1.1);
-    G.fx.stars(f.x1, 1, f.z1, 8 + b.lv * 6, K.color); if (n > 0) G.director.score(POINTS[b.lv]);
+    G.fx.stars(f.x1, 1, f.z1, 8 + b.lv * 6, K.color);
+    if (f.keep) return this.drops.push({ bead: b, len: 0, x: f.x1, z: f.z1, x0: f.x1, z0: f.z1, x1: f.x1, z1: f.z1, y: 1, t: 0, air: 0.3, life: DROP_LIFE, thief: null, keep: true }); // 斩马：砸不碎，躺在地上等你捡，贼也在等
+    G.powers.burst(b.k, Math.max(1, b.lv - 1), f.x1, f.z1, r * 1.1); if (n > 0) G.director.score(POINTS[b.lv]);
+  }
+  /** 法棍：吃掉。小的顶饱（剑长一截），大的往上回心 */
+  swallow(b) {
+    const G = this.G, h = G.hero, n = b.lv - 1; if (n) h.heal(n); else G.sword.spurt(0.12);
+    h.iframe = Math.max(h.iframe, 0.4); G.audio.play('bite'); G.fx.burst(h.x, 1.4 * h.scale, h.z, { n: 6 + b.lv * 4, colors: [KINDS[b.k].color, 0xffe2a0, 0xffffff], speed: [2, 7], up: [3, 8], size: [0.12, 0.28] });
+    G.fx.text(h.x, 2.8, h.z, n ? '真香' : '塞个牙缝', { size: 24, color: '#ffe2a0', life: 1 });
+  }
+  /** 鲨齿：剑尖砍死的，自己咬上剑 */
+  bite(e) {
+    const G = this.G, k = KIND_OF[e.id], lv = e.lv ?? 1; if (!k || e.thief || G.game.state !== 'play' || this.want(k, lv) === 'full' || !G.powers.take('bite', 1, 1 / G.stats.bite)) return;
+    const b = this.make(k, lv, e.def.arch && ENEMIES[e.def.arch] ? e.def.arch : e.id, { z: Math.hypot(e.x - G.hero.x, e.z - G.hero.z) - HAND, size: Math.max(e.h, e.r * 2) });
+    G.run.skewers++; this.push(b); G.audio.play('bite', { x: e.x }); G.bus.emit('skewer', { bead: b, e });
   }
 
   // ———————————— 偷剑贼 ————————————
@@ -261,9 +281,9 @@ export class Beads {
   }
   thiefDown(e) {
     const G = this.G, q = e.thief; e.thief = null; this.thief = null; if (!q) return;
-    let b = q.bead; if (q.foe) { const d = G.save.data; d.foes = d.foes.filter((o) => o !== q.foe); G.save.write(); G.run.foe = q.foe; G.bus.emit('foeDown', { foe: q.foe }); }
-    else if (b && b.lv < 3 && !q.stray) b = this.make(b.k, b.lv + 1, b.id);
-    this.drops.push({ bead: b, len: q.len * 2, x: e.x, z: e.z, x0: e.x, z0: e.z, x1: e.x, z1: e.z, y: 1, t: 0, air: 0.3, life: 20, thief: null, home: true });
+    let b = q.bead; if (q.foe) { const d = G.save.data; d.foes = d.foes.filter((o) => o !== q.foe); d.totals.foes++; G.save.write(); G.run.foe = q.foe; G.bus.emit('foeDown', { foe: q.foe }); }
+    else if (b && b.lv < 3 && !q.stray && !q.won) b = this.make(b.k, b.lv + 1, b.id);
+    this.drops.push({ bead: b, len: q.won ? q.len : q.len * 2, x: e.x, z: e.z, x0: e.x, z0: e.z, x1: e.x, z1: e.z, y: 1, t: 0, air: 0.3, life: 20, thief: null, home: true, won: true }); // 利息只给一回：孔满了捡不起来，会反复被偷，别越滚越长
     G.fx.ring(e.x, e.z, 6, { color: 0xffe14a, life: 0.5 }); G.time.slow(0.35, 0.2);
   }
 
@@ -278,7 +298,7 @@ export class Beads {
     const m = this.merging;
     L.forEach((b, i) => {
       const c = this.cells[i]; b.t += dt; let tz = c.z * (ext > 1 ? 1 : 1);
-      if (m && i >= m.i && i < m.i + 3) tz += (this.cells[m.i + 1].z - tz) * ease.inCubic(clamp(m.t / 0.17, 0, 1));
+      if (m && i >= m.i && i < m.i + G.stats.fuse) tz += (this.cells[m.i + 1].z - tz) * ease.inCubic(clamp(m.t / 0.17, 0, 1));
       b.z = damp(b.z, tz, m ? 30 : 16, dt); b.size = damp(b.size, Math.min(SIZE[b.lv - 1] * big, Math.max(c.w * 1.25, 0.6)), 12, dt); b.pop = Math.max(0, b.pop - dt * 4);
       const e = b.e; e.t += dt; e.sqV += ((1 - e.squash) * 300 - e.sqV * 13) * Math.min(dt, 0.03); e.squash += e.sqV * Math.min(dt, 0.03);
     });
@@ -286,7 +306,7 @@ export class Beads {
       // 合体：等第三颗滑到位，挤成一团，炸开
       this.gap -= dt;
       if (m) { if ((m.t += dt) >= 0.18) { this.merging = null; this.fuse(m.i); this.gap = 0.2; } }
-      else if (this.gap <= 0) { const i = this.triple(); if (i >= 0) { const c = L[i + 2]; if (c.t > 0.16) { this.merging = { i, t: 0 }; G.audio.play('squeeze', { lv: c.lv }); } } else this.chain = 0; }
+      else if (this.gap <= 0) { const i = this.triple(); if (i >= 0) { const c = L[i + G.stats.fuse - 1]; if (c.t > 0.16) { this.merging = { i, t: 0 }; G.audio.play('squeeze', { lv: c.lv }); } } else this.chain = 0; }
       for (const k of KIND_IDS) this.wantK[k] = this.want(k); this.want2 ??= {}; for (const k of KIND_IDS) this.want2[k] = this.want(k, 2);
       this.look = h.alive && !sw.ultState ? this.aimAt() : null;
     } else this.look = null;
@@ -295,6 +315,7 @@ export class Beads {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i]; if (!d) continue; d.t += dt; const p = clamp(d.t / d.air, 0, 1);
       if (d.home && p >= 1) { const a = angOf(h.x - d.x, h.z - d.z), v = Math.min(34, 8 + (d.t - d.air) * 40); d.x += Math.sin(a) * v * dt; d.z += Math.cos(a) * v * dt; d.y = 1.2; }
+      else if (p >= 1 && G.stats.crawl) { const a = angOf(h.x - d.x, h.z - d.z), v = G.stats.crawl * (0.6 + 0.4 * Math.sin(d.t * 9)); d.x += Math.sin(a) * v * dt; d.z += Math.cos(a) * v * dt; d.y = 0.1 + Math.abs(Math.sin(d.t * 4.5)) * 0.18; } // 初心剑：一拱一拱往回爬
       else if (p < 1) { d.x = d.x0 + (d.x1 - d.x0) * p; d.z = d.z0 + (d.z1 - d.z0) * p; d.y = 0.2 + Math.sin(p * Math.PI) * 2.4; if (p >= 1) d.y = 0.1; } else d.y = 0.1;
       if (d.bead) { const e = d.bead.e; e.t += dt; }
       if (!play || !h.alive) continue;

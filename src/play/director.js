@@ -63,12 +63,19 @@ export class Director {
   /** 剑再长也挡不住从天上来的：隔几秒点几只小怪扑过来。越往后、待得越久，扑得越勤越多 */
   raid() {
     const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.5, 3, 2.6, 2.3][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
-    const R = Math.max(14, G.sword.reach + 6), pool = E.list.filter((e) => E.canLeap(e) && Math.hypot(e.x - h.x, e.z - h.z) < R && Math.hypot(e.x - h.x, e.z - h.z) > 3); if (!pool.length) { this.raidT = 0.8; return; }
-    const n = Math.min(pool.length, 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.5 ? 'lead' : 'chase', a0 = rand(TAU);
+    // 剑底下的小怪活不到起跳，只点剑外面的；人不够，后几站就从剑外现叫（第一站不叫）
+    const R = Math.max(14, G.sword.reach + 6), r0 = d ? Math.max(3, G.sword.reach * 0.9) : 3, pool = E.list.filter((e) => { const q = Math.hypot(e.x - h.x, e.z - h.z); return q < R && q > r0 && E.canLeap(e); });
+    const more = d ? this.table.filter((q) => { const D = ENEMIES[q.id]; return this.prog >= (q.from ?? 0) && this.prog < (q.to ?? 2) && !D.armor && !D.ghost && !D.noLeap && D.speed > 0; }).map((q) => [q.id, q.w]) : []; if (!pool.length && !more.length) { this.raidT = 0.8; return; }
+    const n = Math.min(more.length ? 9 : pool.length, 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.5 ? 'lead' : 'chase', a0 = rand(TAU);
     for (let i = 0; i < n; i++) {
-      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0], lead = mode === 'lead' ? 0.35 + i * 0.25 : 0, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 : i ? rand(0.4, 1.4) : 0;
+      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), lead = mode === 'lead' ? 0.35 + i * 0.25 : 0, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 : i ? rand(0.4, 1.4) : 0;
       E.leap(e, h.x + h.vx * lead + Math.sin(a) * q, h.z + h.vz * lead + Math.cos(a) * q, mode === 'ring' ? 0 : i * 0.22);
     }
+  }
+
+  diver(id) {
+    const G = this.G, h = G.hero, a = rand(TAU), r = G.sword.reach + rand(2, 4), o = { x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r }; G.world.clampIn(o, 1.2);
+    return G.enemies.spawn(id, o.x, o.z, { instant: true, scale: this.def.omen?.scale ?? 1, lv: this.def.omen?.lv, hpMul: this.hpK });
   }
 
   // ———————————— 魂潮 ————————————

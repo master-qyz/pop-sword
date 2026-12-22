@@ -1,10 +1,10 @@
-// 沙漠敌人：仙人球、骷髅盾兵、蝎子、木乃伊（拦腰斩断后上半身继续爬）。
+// 赤沙的怪：仙人球、骷髅盾兵、蝎子、木乃伊（拦腰斩断后上半身继续爬）。
 import * as THREE from 'three';
-import { merge, sph, cone, rbox, cyl, dome, tor, ext, cap } from '../../render/geo.js';
+import { merge, sph, cone, rbox, cyl, dome, tor, ext, cap, ico } from '../../render/geo.js';
 import { ai } from '../../play/enemies.js';
 import { TAU, angDiff, angOf, clamp, ease, rand, randSign } from '../../core/util.js';
 import { SH } from '../../render/fx.js';
-import { telegraph, syncWarn, endWarn, swept, rise, unveil, warm } from './forest.js';
+import { first, heavy, hint, inAim, inSector, inside, lurk, might, pace, puff, rise, span, swept, telegraph, turnBy, unveil, unwarn, warm } from './kit.js';
 
 const EYE = 0x24123f, W = 0xffffff, H = Math.PI / 2, M = new THREE.Matrix4();
 const both = (f) => [f(-1), f(1)];
@@ -135,19 +135,17 @@ export function register(arch) {
   arch.define('scorpionsting', () => scorpionGeo('out'), { max: 120, cut: 0xffe95c });
   arch.define('scorpionbare', () => scorpionGeo(null), { max: 120, cut: 0xffe95c });
   arch.define('scorpiontail', () => merge(tailGeo('out')), { max: 60, cut: 0xffe95c });
+  arch.define('sandhump', () => merge([
+    { g: dome(0.8, 12, 4, 0.5), c: 0x7a3c22, ct: 0xc87a3c, p: [0, -0.04, 0], s: [1, 0.62, 1.15] },
+    ...[[0.5, 0.18, 0.5, 0.9], [-0.55, 0.14, 0.3, -0.7], [0.1, 0.12, -0.85, 0.2]].map(([x, y, z, r]) => ({ g: ico(0.22, 0), c: 0x8a4a28, ct: 0xd89050, p: [x, y, z], r: [0, r, 0], flat: true })),
+    // 尾针露在外头，跟鲨鱼鳍一个道理
+    { g: sph(0.27, 9, 7), c: 0x7a3fd0, ct: 0xc08aff, p: [0, 0.56, -0.05] }, { g: cone(0.2, 0.72, 6), c: 0xe0a01f, ct: 0xffe95c, p: [0, 1, 0.1], r: [0.4, 0, 0] },
+  ]), { max: 40, shadow: false });
   arch.define('mummy', mummyGeo, { max: 160, cut: 0xc27dff });
   arch.define('mummylegs', legsGeo, { max: 120, cut: 0xc27dff });
   arch.define('mummyhalf', halfGeo, { max: 120, cut: 0xc27dff });
 }
 
-/** 匀速转身（指数趋近的 ai.turn 起手太快，绕背没意义） */
-const turnBy = (e, a, rate, dt) => { const d = angDiff(e.ang, a); e.ang += clamp(d, -rate * dt, rate * dt); return Math.abs(d); };
-/** 主角是否在前方扇形内（按主角体型放宽一点点） */
-const inSector = (e, G, r, half) => { const d = ai.distHero(e, G); return d < r && Math.abs(angDiff(e.ang, ai.toHero(e, G))) < half + Math.asin(Math.min(1, 0.3 / Math.max(d, 0.3))); };
-/** 我方等效伤害：随剑长成长，用于"借力打力"的机制 */
-const might = (G, k) => Math.max(10 * (G.stage?.def.hpMul ?? 1), G.stats.dmg * (1 + G.sword.shown * 0.05)) * k;
-
-let hintT = -9;
 function breakShield(e, hit, G) {
   e.shield = false; e.arch = G.arch.get('skeletonbare'); e.stun = 0.9; e.r = e.r0;
   if (e.warn) G.enemies.cancel(e);
@@ -159,40 +157,64 @@ function breakShield(e, hit, G) {
   G.view.shake(0.16); G.audio.play('break', { x: e.x });
   if (!hit.raw) G.sword.grow(0.07);
 }
-/** 尾巴被斩断：从此只会乱跑和夹人 */
+/** 尾巴被斩断：从此只会乱跑，白送的一串 */
 function cutTail(e, hit, G) {
   e.tail = false; G.enemies.matrix(e, M);
   G.debris.toss(G.arch.get('scorpiontail'), M, { dir: hit.dir, vy: 9, vh: 4, life: 1.5 });
-  e.arch = G.arch.get('scorpionbare'); endWarn(e); ai.set(e, 'panic'); e.run = angOf(e.x - G.hero.x, e.z - G.hero.z);
+  e.arch = G.arch.get('scorpionbare'); unwarn(e); ai.set(e, 'panic'); e.run = angOf(e.x - G.hero.x, e.z - G.hero.z);
   G.fx.pop(e.x, 0.9, e.z, 0xffe95c, 1.2); G.fx.text(e.x, e.h + 0.7, e.z, '断尾', { size: 23, color: '#ffe14a', pop: 1.9, life: 0.85 });
   G.audio.play('slice', { x: e.x, tip: true }); G.sword.grow(0.07);
 }
 
+const DIG = new Set(['sink', 'under', 'wind']);
+/** 回到地面上（可以被砍、被串） */
+function surface(e, G) { if (e.hump) { G.enemies.addTarget(e); e.hump = false; } e.under = e.act = false; e.yOff = 0; e.arch = G.arch.get(e.tail ? 'scorpion' : 'scorpionbare'); e.dig = rand(4.5, 7.5); }
+/** 钻沙：下潜 → 顶着沙包绕到主角背后 → 亮圈 → 破土 */
+function burrow(e, dt, G, d) {
+  const h = G.hero;
+  if (e.state === 'sink') {
+    const p = Math.min(1, e.st / 0.4); e.yOff = -e.h * 1.3 * p * p; e.tiltX = 0.7 * p; e.tiltZ = Math.sin(e.st * 50) * 0.1; if (Math.random() < dt * 40) G.fx.dust(e.x, 0.1, e.z, 1, 0.5, 0xf4dcae);
+    if (p >= 1) { ai.set(e, 'under'); G.enemies.removeTarget(e); e.hump = true; e.arch = G.arch.get('sandhump'); e.yOff = 0; e.tiltX = e.tiltZ = 0; }
+    return;
+  }
+  e.tiltX = e.tiltZ = 0; e.squash = 1 + Math.sin(e.st * 24) * 0.07; e.sqV = 0;
+  if (Math.random() < dt * (e.state === 'under' ? 24 : 7)) G.fx.dust(e.x - Math.sin(e.ang) * e.r, 0.1, e.z - Math.cos(e.ang) * e.r, 1, 0.4, 0xf4dcae);
+  if (e.state === 'under') { // 目标是主角背后脚跟，不从正脸冒；几只一起来就各占一边
+    const a = h.aimAng + Math.PI + e.side * 0.7, r = 1 * h.scale + e.r * 0.5, tx = h.x + Math.sin(a) * r, tz = h.z + Math.cos(a) * r, dx = tx - e.x, dz = tz - e.z, l = Math.hypot(dx, dz), v = 9 + Math.min(12, d * 0.45);
+    e.ang = angOf(dx, dz); ai.walk(e, Math.min(v, l / dt), dt);
+    if (l < 0.5 || e.st > 3) { ai.set(e, 'wind'); telegraph(e, G, 'circle', { r: span(e, 1.5), life: 0.8, follow: e, color: 0xc24bff }); G.audio.play('charge', { x: e.x, vol: 0.6, pitch: 1.3 }); }
+  } else if (e.st >= 0.8) {
+    const R = span(e, 1.5); unwarn(e); surface(e, G); ai.set(e, 'stuck'); e.pop = true; e.ang = ai.toHero(e, G); e.squash = 1.5; e.yOff = 0.5; e.arch = G.arch.get('scorpionsting');
+    G.fx.dust(e.x, 0.2, e.z, 12, 1, 0xf4dcae); G.fx.ring(e.x, e.z, R * 1.1, { color: 0xffe0a0, life: 0.3 }); G.fx.burst(e.x, 0.3, e.z, { n: 10, colors: [0xf4dcae, 0xe0a868], speed: [3, 7], up: [5, 10], size: [0.16, 0.34], shape: SH.puff, g: 16 }); G.audio.play('slam', { x: e.x, vol: 0.5 });
+    if (inside(G, e.x, e.z, R)) h.hurt(1, e.x, e.z);
+  }
+}
+
 export const defs = {
   cactus: {
-    id: 'cactus', name: '仙人球', hp: 24, speed: 0.9, r: 0.68, h: 1.5, dmg: 1, xp: 4, coin: 2, color: 0x6fdc62, juice: 0xe6ffb0, weight: 4,
-    init(e, G) { warm(G, 'needle'); e.s0 = e.scale; e.k = 0; e.cd = rand(1, 2.4); },
+    id: 'cactus', name: '仙人球', hp: 24, speed: 0.9, r: 0.68, h: 1.5, dmg: 1, coin: 2, color: 0x6fdc62, juice: 0xe6ffb0, weight: 4,
+    init(e, G) { warm(G, 'needle'); e.k = 0; e.cd = first(G, 1, 2.4); },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
       const d = ai.distHero(e, G);
       ai.turn(e, ai.toHero(e, G), 3, dt);
       if (e.state === 'wind') { // 深吸一口气，越鼓越圆
         const p = Math.min(1, e.st / 0.95);
-        e.scale = e.s0 * (1 + 0.42 * ease.outQuad(p) + 0.03 * Math.sin(e.st * 46) * p); e.tiltX = 0; e.tiltZ = Math.sin(e.st * 44) * 0.05 * p; e.yOff = 0;
+        puff(e, 1 + 0.42 * ease.outQuad(p) + 0.03 * Math.sin(e.st * 46) * p); e.tiltX = 0; e.tiltZ = Math.sin(e.st * 44) * 0.05 * p; e.yOff = 0;
         if (p >= 1) {
-          endWarn(e); ai.set(e, 'idle'); e.squash = 0.6; e.sqV = 0; e.cd = rand(2.3, 3.4);
+          unwarn(e); ai.set(e, 'idle'); e.squash = 0.6; e.sqV = 0; e.cd = rand(2.3, 3.4);
           // 单数轮有一根正对主角（等着被斩碎），双数轮错开半格
           const n = e.elite ? 14 : 8, R = e.r * 0.9, a0 = e.ang + (e.k++ % 2) * Math.PI / n;
-          for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; G.shots.fire({ x: e.x + Math.sin(a) * R, z: e.z + Math.cos(a) * R, y: 0.8, ang: a, speed: 6.4 + d * 0.12, r: 0.26, life: 3, color: 0xff5a96, arch: 'needle', scale: 1.25 }); }
+          for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; G.shots.fire({ x: e.x + Math.sin(a) * R, z: e.z + Math.cos(a) * R, y: 0.8, ang: a, speed: 6.4 + d * 0.12, r: 0.26 * G.hero.scale, life: 3, color: 0xff5a96, arch: 'needle', scale: 1.25 * G.hero.scale }); }
           G.fx.ring(e.x, e.z, 2.2, { color: 0xe6ffb0, life: 0.28 }); G.audio.play('spit', { x: e.x });
         }
       } else {
         e.tiltZ = Math.sin(e.t * 2.4) * 0.07;
         if (d > 10) { ai.walk(e, e.def.speed, dt); ai.hop(e, 2.2, 0.1, dt); } else e.yOff = 0;
-        if (e.cd <= 0 && d < Math.max(13, G.sword.reach + 4)) { ai.set(e, 'wind'); telegraph(e, G, 'circle', { r: e.r + 0.75, life: 0.95, follow: e, color: 0xff5a96 }); }
+        if (e.cd <= 0 && inAim(G, d, lurk(G))) { ai.set(e, 'wind'); telegraph(e, G, 'circle', { r: e.r + 0.75, life: 0.95, follow: e, color: 0xff5a96 }); }
       }
     },
-    pose(e, dt) { syncWarn(e); if (e.state !== 'wind') e.scale = ai.damp(e.scale, e.s0, 14, dt); },
+    pose(e, dt) { pace(e); if (e.state !== 'wind') puff(e, ai.damp(e.puffK ?? 1, 1, 14, dt)); },
     /** 趁它鼓起来时砍爆：憋着的刺全扎向它的同伙 */
     onDeath(e, hit, G) {
       if (swept(hit)) return;
@@ -208,26 +230,23 @@ export const defs = {
   },
 
   skeleton: {
-    id: 'skeleton', name: '骷髅盾兵', hp: 21, speed: 2.7, r: 0.5, h: 1.55, dmg: 1, xp: 4, coin: 2, color: 0xfff3d0, juice: 0x6bffe0, weight: 1.3, touch: false,
-    init(e, G) { warm(G, 'skeletonbare', 'boneshield'); e.shield = true; e.nBlock = 0; e.r0 = e.r; },
-    /** 正面 ±60° 挡下普通挥砍；甜区 / 突刺 / 奥义 / 绕背 / 非近战可破。剑阶越高，硬砍破盾所需次数越少 */
+    id: 'skeleton', name: '骷髅盾兵', hp: 21, speed: 2.7, r: 0.5, h: 1.55, dmg: 1, coin: 2, color: 0xfff3d0, juice: 0x6bffe0, weight: 1.3, touch: false,
+    init(e, G) { warm(G, 'skeletonbare', 'boneshield'); e.shield = true; e.r0 = e.r; },
+    /** 正面 ±60° 横砍一律挡下，要么捅，要么绕到背后。"锋"练到大以后铁甲当纸切，盾也算 */
     onHit(e, hit, G) {
       if (!e.shield || hit.raw) return;
-      const pierce = hit.tip || hit.kind === 'thrust' || hit.kind === 'ult', front = Math.abs(angDiff(e.ang, hit.ang + Math.PI)) < Math.PI / 3;
-      if (pierce) { breakShield(e, hit, G); return; }
-      if (!front) return;
-      if (++e.nBlock >= Math.max(1, 3 - (G.sword.tier >> 1))) { breakShield(e, hit, G); return; }
-      e.vx += Math.sin(hit.ang) * 5; e.vz += Math.cos(hit.ang) * 5; e.tiltX = -0.3;
-      if (G.time.now - hintT > 2.2 || G.time.now < hintT) { hintT = G.time.now; G.fx.text(e.x, e.h + 0.6, e.z, '用剑尖破盾', { size: 19, color: '#9ff0ff', life: 0.9 }); }
+      if (heavy(hit) || G.stats.edge >= 2) { breakShield(e, hit, G); return; }
+      if (Math.abs(angDiff(e.ang, hit.ang + Math.PI)) >= Math.PI / 3) return;
+      e.vx += Math.sin(hit.ang) * 3.5; e.vz += Math.cos(hit.ang) * 3.5; e.tiltX = -0.3; hint(G, 'shield', 2.6, e.x, e.h + 0.6, e.z, '砍不动，捅它');
       return { block: true };
     },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
-      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = 1.75 + e.r, wind = e.shield ? 0.62 : 0.48;
+      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = span(e, 1.75), wind = e.shield ? 0.62 : 0.48;
       if (e.state === 'wind') { // 举刀后仰
         const p = Math.min(1, e.st / (wind * 0.6)); e.yOff = 0; e.tiltZ = 0; e.tiltX = -0.34 * p; turnBy(e, a, 0.7, dt);
         if (e.warn) e.warn.mesh.rotation.y = e.ang;
-        if (e.st > wind) { endWarn(e); ai.set(e, 'hit'); e.tiltX = 0.55; e.squash = 0.85; if (inSector(e, G, R, 0.85)) G.hero.hurt(1, e.x, e.z); G.fx.burst(e.x + Math.sin(e.ang) * 1.3, 0.8, e.z + Math.cos(e.ang) * 1.3, { n: 4, color: W, ang: e.ang, spread: 0.9, speed: [5, 9], up: [0, 1], size: [0.14, 0.24], life: [0.12, 0.2], shape: SH.streak, g: 0 }); G.audio.play('swing', { x: e.x, len: 2, vol: 0.4 }); }
+        if (e.st > wind) { unwarn(e); ai.set(e, 'hit'); e.tiltX = 0.55; e.squash = 0.85; if (inSector(e, G, R, 0.85)) G.hero.hurt(1, e.x, e.z); G.fx.burst(e.x + Math.sin(e.ang) * 1.3, 0.8, e.z + Math.cos(e.ang) * 1.3, { n: 4, color: W, ang: e.ang, spread: 0.9, speed: [5, 9], up: [0, 1], size: [0.14, 0.24], life: [0.12, 0.2], shape: SH.streak, g: 0 }); G.audio.play('swing', { x: e.x, len: 2, vol: 0.4 }); }
       } else if (e.state === 'hit') { e.tiltX *= Math.exp(-8 * dt); if (e.st < 0.1 && d > 1.1) ai.walk(e, 6, dt); if (e.st > 0.5) { ai.set(e, 'idle'); e.cd = rand(0.8, 1.5); } }
       else {
         const off = turnBy(e, a, e.shield ? 1.5 : 5, dt), k = off < 0.6 ? 1 : 0.3; // 举着大盾转身很慢
@@ -236,60 +255,71 @@ export const defs = {
         else { e.yOff = 0; e.tiltZ = 0; if (e.cd <= 0 && off < 0.5) { ai.set(e, 'wind'); telegraph(e, G, 'sector', { r: R, ang: e.ang, half: 0.85, life: wind, follow: e }); } }
       }
     },
-    pose: syncWarn,
+    pose(e, dt, G) { pace(e); if (!e.shield && e.arch.name === 'skeleton') e.arch = G.arch.get('skeletonbare'); }, // 去当贼的把盾扔了
   },
 
+  // 剑够不着的地方它就钻进沙里，从剑底下过来，在你背后破土。沙包一路拱着走，冒头前地上亮圈；冒出来卡住的那一会儿最好串
   scorpion: {
-    id: 'scorpion', name: '倒钩蝎', hp: 18, speed: 4.4, r: 0.66, h: 0.95, dmg: 1, xp: 4, coin: 2, color: 0xa468ff, juice: 0xffe95c, weight: 1.1,
-    init(e, G) { warm(G, 'scorpionsting', 'scorpionbare', 'scorpiontail'); e.tail = true; e.side = randSign(); e.sideT = rand(1, 2.4); e.cd = rand(1, 2.2); },
+    id: 'scorpion', name: '倒钩蝎', hp: 18, speed: 4.4, r: 0.66, h: 0.95, dmg: 1, coin: 2, color: 0xa468ff, juice: 0xffe95c, weight: 1.1, touch: false,
+    init(e, G) { warm(G, 'scorpionsting', 'scorpionbare', 'scorpiontail', 'sandhump'); e.tail = true; e.side = randSign(); e.sideT = rand(1, 2.4); e.cd = rand(1, 2.2); e.dig = Math.random() < 0.4 ? 0 : first(G, 0.2, 2.4); }, // 有的一落地就往沙里钻
     onHit(e, hit, G) { // 尾巴卡在地里（或被甜区扫中）时会被斩断
-      if (e.tail && !hit.raw && hit.amount < e.hp && (e.state === 'stuck' || hit.tip)) cutTail(e, hit, G);
+      if (e.tail && !hit.raw && hit.amount < e.hp && !heavy(hit) && (e.state === 'stuck' || hit.tip)) cutTail(e, hit, G);
     },
     ai(e, dt, G) {
-      e.st += dt; e.cd -= dt;
-      const h = G.hero, d = ai.distHero(e, G), a = ai.toHero(e, G), R = 3.9 + e.r * 0.4;
+      e.st += dt; e.cd -= dt; e.dig -= dt;
+      const h = G.hero, d = ai.distHero(e, G), a = ai.toHero(e, G), R = 3.9 * (0.3 + 0.7 * e.scale) + e.r * 0.4;
+      if (e.under) { burrow(e, dt, G, d); return; }
       if (e.state === 'wind') { // 压低身子，尾巴高高扬起
         const p = Math.min(1, e.st / 0.62); e.tiltX = -0.32 * ease.outQuad(p); e.tiltZ = Math.sin(e.st * 34) * 0.05 * p; e.squash = 1 + 0.18 * p; e.sqV = 0; e.yOff = 0;
         if (p >= 1) {
-          endWarn(e); ai.set(e, 'stuck'); e.arch = G.arch.get('scorpionsting'); e.tiltX = 0.42; e.squash = 0.8; e.tiltZ = 0;
-          const x = e.x + Math.sin(e.ang) * 2.4, z = e.z + Math.cos(e.ang) * 2.4;
+          unwarn(e); ai.set(e, 'stuck'); e.tiltX = 0.42; e.squash = 0.8; e.tiltZ = 0;
+          const x = e.x + Math.sin(e.ang) * 2.4 * e.scale, z = e.z + Math.cos(e.ang) * 2.4 * e.scale;
           G.fx.burst(x, 0.3, z, { n: 7, colors: [0xffe95c, 0xff7ab0], ang: e.ang, spread: 0.35, speed: [6, 14], up: [1, 4], size: [0.16, 0.3], life: [0.14, 0.3], shape: SH.streak }); G.fx.dust(x, 0.1, z, 5, 0.5); G.audio.play('thrust', { x: e.x, len: 3, vol: 0.5 });
           if (inSector(e, G, R, 0.3)) h.hurt(1, e.x, e.z);
         }
       } else if (e.state === 'stuck') { // 尾针扎进地里拔不出来：破绽
-        if (e.st < 0.1) ai.walk(e, 15, dt);
-        const k = Math.exp(-6 * e.st); e.tiltX = 0.12 + 0.3 * k; e.tiltZ = e.st > 0.35 ? Math.sin(e.st * 30) * 0.08 : 0;
-        if (e.st > 1) { ai.set(e, 'idle'); e.arch = G.arch.get('scorpion'); e.squash = 1.3; e.cd = rand(1.4, 2.6); G.fx.dust(e.x + Math.sin(e.ang) * 1.6, 0.1, e.z + Math.cos(e.ang) * 1.6, 3, 0.4); }
+        if (e.st < 0.1 && !e.pop) ai.walk(e, 15, dt);
+        const k = Math.exp(-6 * e.st); e.tiltX = 0.12 + 0.3 * k; e.tiltZ = e.st > 0.35 ? Math.sin(e.st * 30) * 0.08 : 0; e.yOff = ai.damp(e.yOff, 0, 14, dt);
+        if (e.st > (e.pop ? 1.4 : 1)) { ai.set(e, 'idle'); e.pop = false; e.squash = 1.3; e.cd = rand(1.4, 2.6); G.fx.dust(e.x + Math.sin(e.ang) * 1.6, 0.1, e.z + Math.cos(e.ang) * 1.6, 3, 0.4); }
       } else if (e.state === 'panic') { // 没尾巴了，慌不择路
         const w = e.run + Math.sin(e.st * 9) * 0.9; ai.turn(e, w, 12, dt); ai.walk(e, e.def.speed * 1.5, dt); ai.hop(e, 7, 0.12, dt); e.tiltX = 0;
         if (e.st > 1.7) { ai.set(e, 'idle'); e.cd = 0.5; }
-      } else if (!e.tail) { ai.turn(e, a, 6, dt); ai.walk(e, e.def.speed * 1.1, dt); ai.hop(e, 6, 0.1, dt); e.tiltX = 0.08; }
+      } else if (!e.tail) { ai.turn(e, a, 6, dt); ai.walk(e, e.def.speed * (d > 3 ? 1.1 : 0), dt); ai.hop(e, 6, 0.1, dt); e.tiltX = 0.08; }
       else { // 面朝主角横着走，像螃蟹一样绕圈
         if ((e.sideT -= dt) <= 0) { e.sideT = rand(1.2, 2.8); e.side *= -1; }
         ai.turn(e, a, 9, dt);
-        const v = e.def.speed;
-        if (d > 7.5) ai.walk(e, v, dt, a + e.side * 0.35);
-        else { ai.walk(e, v * 0.85, dt, a + e.side * H); ai.walk(e, clamp((d - 3.6) * 1.6, -2.6, 2.6), dt, a); }
+        const v = e.def.speed, far = lurk(G, 6), out = d > far - 1 && far > 7; // 剑比它的尾巴长：在圈外等着钻
+        if (d > far + 1.5) ai.walk(e, v, dt, a + e.side * 0.35);
+        else { ai.walk(e, v * 0.85, dt, a + e.side * H); if (!out) ai.walk(e, clamp((d - 3.6 * e.scale) * 1.6, -2.6, 2.6), dt, a); }
         e.hopT = (e.hopT ?? rand(1)) + dt * 6; const s = Math.sin(e.hopT * Math.PI); e.yOff = Math.abs(s) * 0.09; e.tiltZ = -e.side * 0.13 + s * 0.07; e.tiltX = ai.damp(e.tiltX, 0, 8, dt);
         if (e.cd <= 0 && d < R - 0.2) { ai.set(e, 'wind'); e.ang = a; telegraph(e, G, 'sector', { r: R, ang: a, half: 0.3, life: 0.62, follow: e }); }
+        else if (e.dig <= 0 && d > 4.5 && d < far + 7) {
+          let n = 0; for (const o of G.enemies.list) if (o.under) n++;
+          if (n < 3) { ai.set(e, 'sink'); e.under = true; e.act = true; G.audio.play('burrow', { x: e.x }); } else e.dig = rand(0.4, 1.2);
+        }
       }
     },
-    pose(e, dt, G) { syncWarn(e); if (e.tail && e.state !== 'stuck' && e.arch.name === 'scorpionsting') e.arch = G.arch.get('scorpion'); },
+    pose(e, dt, G) {
+      pace(e);
+      if (e.under && (!DIG.has(e.state) || e.steal || e.thief)) { surface(e, G); ai.set(e, 'idle'); } // 在地下被打断、惦记上了断剑：钻出来
+      if (!e.tail) return;
+      const want = e.state === 'stuck' ? 'scorpionsting' : 'scorpion'; if (e.arch.name !== want && !e.hump) e.arch = G.arch.get(want);
+    },
   },
 
   mummy: {
-    id: 'mummy', name: '木乃伊', hp: 21, speed: 2.5, r: 0.5, h: 1.6, dmg: 1, xp: 3, coin: 2, color: 0xfff0c8, juice: 0xc27dff, weight: 1.2, touch: false,
+    id: 'mummy', name: '木乃伊', hp: 21, speed: 2.5, r: 0.5, h: 1.6, dmg: 1, coin: 2, color: 0xfff0c8, juice: 0xc27dff, weight: 1.2, touch: false,
     init(e, G) { warm(G, 'mummylegs', 'mummyhalf'); },
     onHit(e, hit, G) { // 会被这一下砍倒 → 只让下半身变成碎块（竖劈的突刺和奥义则一刀两断，直接送走）
-      e.halve = !swept(hit) && hit.kind !== 'thrust' && hit.kind !== 'ult';
+      e.halve = !swept(hit) && !heavy(hit);
       if (e.halve && hit.amount * (e.frozenT > 0 ? 1.5 : 1) >= e.hp) e.arch = G.arch.get('mummylegs');
     },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
-      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = 2.1 + e.r;
+      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = span(e, 2.1);
       if (e.state === 'wind') { // 双臂高举
         const p = Math.min(1, e.st / 0.4); e.tiltX = -0.42 * ease.outQuad(p); e.tiltZ = Math.sin(e.st * 22) * 0.06; e.yOff = 0;
-        if (e.st > 0.66) { endWarn(e); ai.set(e, 'hit'); e.tiltX = 0.62; e.squash = 0.8; if (inSector(e, G, R, 0.8)) G.hero.hurt(1, e.x, e.z); G.audio.play('thud', { x: e.x, vol: 0.35 }); G.fx.dust(e.x + Math.sin(e.ang), 0.2, e.z + Math.cos(e.ang), 4, 0.5); }
+        if (e.st > 0.66) { unwarn(e); ai.set(e, 'hit'); e.tiltX = 0.62; e.squash = 0.8; if (inSector(e, G, R, 0.8)) G.hero.hurt(1, e.x, e.z); G.audio.play('thud', { x: e.x, vol: 0.35 }); G.fx.dust(e.x + Math.sin(e.ang), 0.2, e.z + Math.cos(e.ang), 4, 0.5); }
       } else if (e.state === 'hit') { e.tiltX *= Math.exp(-5 * dt); if (e.st < 0.12 && d > 1.1) ai.walk(e, 8, dt); if (e.st > 0.65) { ai.set(e, 'idle'); e.cd = rand(0.7, 1.5); } }
       else { // 拖着脚一步一顿
         ai.turn(e, a, 4, dt); e.hopT = (e.hopT ?? rand(1)) + dt * 1.7; const s = Math.sin(e.hopT * Math.PI);
@@ -298,7 +328,7 @@ export const defs = {
         else if (e.cd <= 0) { ai.set(e, 'wind'); e.ang = a; telegraph(e, G, 'sector', { r: R, ang: a, half: 0.8, life: 0.66, follow: e }); }
       }
     },
-    pose: syncWarn,
+    pose: (e) => pace(e),
     onDeath(e, hit, G) {
       G.fx.burst(e.x, 1, e.z, { n: 6, colors: [LINEN2, LINEN, 0xc27dff], speed: [2, 7], up: [2, 6], size: [0.16, 0.32], shape: SH.leaf, g: 7 });
       if (!e.halve || swept(hit)) return;
@@ -308,11 +338,11 @@ export const defs = {
     },
   },
   mummyhalf: {
-    id: 'mummyhalf', name: '半截木乃伊', hp: 9, speed: 4.6, r: 0.48, h: 0.8, dmg: 1, xp: 3, coin: 1, coinP: 0.1, color: 0xfff0c8, juice: 0xc27dff, weight: 0.8, touch: false, noElite: true,
-    onHit(e) { if (e.state === 'leap' || e.state === 'rise') { endWarn(e); ai.set(e, 'hit'); } }, // 半空被打落
+    id: 'mummyhalf', name: '半截木乃伊', hp: 9, speed: 4.6, r: 0.48, h: 0.8, dmg: 1, coin: 1, coinP: 0.1, color: 0xfff0c8, juice: 0xc27dff, weight: 0.8, touch: false, noElite: true, noLeap: true, // 它自己就会扑
+    onHit(e) { if (e.state === 'pounce' || e.state === 'rise') { unwarn(e); ai.set(e, 'hit'); } }, // 半空被打落
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
-      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = 1.15;
+      const d = ai.distHero(e, G), a = ai.toHero(e, G), R = 0.4 + 0.75 * e.scale;
       switch (e.state) {
         case 'rise': { // 上半身被砍飞，啪叽落地
           const p = Math.min(1, e.st / 0.42); e.yOff = 0.8 * (1 - p) + Math.sin(p * Math.PI) * 0.9; e.tiltX = -0.9 * (1 - p);
@@ -321,12 +351,12 @@ export const defs = {
         }
         case 'wind': // 撑起双臂
           e.squash = 1 - 0.3 * Math.min(1, e.st / 0.25); e.sqV = 0; e.tiltX = -0.3; e.yOff = 0; ai.turn(e, angOf(e.tx - e.x, e.tz - e.z), 14, dt);
-          if (e.st > 0.4) { ai.set(e, 'leap'); e.x0 = e.x; e.z0 = e.z; e.squash = 1.35; e.sqV = 0; }
+          if (e.st > 0.4) { ai.set(e, 'pounce'); e.x0 = e.x; e.z0 = e.z; e.squash = 1.35; e.sqV = 0; }
           break;
-        case 'leap': { // 扑到预警圈里
+        case 'pounce': { // 扑到预警圈里
           const p = Math.min(1, e.st / 0.36);
           e.x = e.x0 + (e.tx - e.x0) * p; e.z = e.z0 + (e.tz - e.z0) * p; e.yOff = Math.sin(p * Math.PI) * 1.2; e.tiltX = -0.5 + 1.1 * p;
-          if (p >= 1) { e.yOff = 0; endWarn(e); ai.set(e, 'hit'); e.squash = 0.55; e.sqV = 0; e.cd = rand(1.2, 2.2); G.fx.dust(e.x, 0.1, e.z, 5, 0.6); G.audio.play('thud', { x: e.x, vol: 0.3 }); if (d < R + 0.1) G.hero.hurt(1, e.x, e.z); }
+          if (p >= 1) { e.yOff = 0; unwarn(e); ai.set(e, 'hit'); e.squash = 0.55; e.sqV = 0; e.cd = rand(1.2, 2.2); G.fx.dust(e.x, 0.1, e.z, 5, 0.6); G.audio.play('thud', { x: e.x, vol: 0.3 }); if (inside(G, e.x, e.z, R)) G.hero.hurt(1, e.x, e.z); }
           break;
         }
         case 'hit': e.tiltX = ai.damp(e.tiltX, 0, 9, dt); e.yOff = Math.max(0, e.yOff - dt * 7); if (e.st > 0.5) ai.set(e, 'idle'); break;
@@ -335,10 +365,10 @@ export const defs = {
           e.tiltZ = s * 0.16; e.tiltX = 0.06; e.yOff = 0; e.ang += s * dt * 1.6;
           if (d > 1.6) ai.walk(e, e.def.speed * (0.35 + 1.25 * s * s), dt);
           if (Math.random() < dt * 6) G.fx.dust(e.x - Math.sin(e.ang) * 0.6, 0.1, e.z - Math.cos(e.ang) * 0.6, 1, 0.3, 0xf4dcae);
-          if (e.cd <= 0 && d < 4.2) { ai.set(e, 'wind'); e.tx = G.hero.x; e.tz = G.hero.z; telegraph(e, G, 'circle', { x: e.tx, z: e.tz, r: R, life: 0.78 }); }
+          if (e.cd <= 0 && d < 4.2) { ai.set(e, 'wind'); e.tx = G.hero.x; e.tz = G.hero.z; telegraph(e, G, 'circle', { x: e.tx, z: e.tz, r: R, life: 0.76 }); }
         }
       }
     },
-    pose(e, dt, G) { if (e.warn) e.warn.t = Math.min(e.st + (e.state === 'leap' ? 0.4 : 0), e.warn.life * 0.97); unveil(e, dt, G); },
+    pose(e, dt, G) { pace(e, e.st + (e.state === 'pounce' ? 0.4 : 0)); unveil(e, dt, G); },
   },
 };

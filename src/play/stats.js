@@ -20,8 +20,16 @@ export const BASE = {
   chipFrac: 0.08,     // 被击中断掉的比例
   spin: 1,            // 第三式旋转圈数
   back: 0,            // 双刃：背剑长度比例
+  // 名剑改的串合规则，由 play/beads.js 消费
+  fuse: 3, topLv: 4,  // 几只同种同级合一颗、最高合到几级
+  slot: 0, perSlot: 0, // 多（少）几个孔；perSlot > 0 时孔数改看剑长：每这么多米一个
+  linkLv: 2, linkDmg: 0, // 奇招从几级的怪算起；每个生效的奇招再加多少伤害
+  bite: 0,            // 剑尖砍死的自己挂上剑，每几秒一只（0 为不会）
+  volley: 0, eat: 0,  // > 0 时甩就甩一整串，砸不碎但要自己捡，伤害乘它；甩改成吃
+  hungry: 0,          // > 0 时怪不加伤害，改成每空一个孔加这么多
+  crawl: 0,           // 断尖自己往回爬的速度
   // 下列为剑上的怪带来的等级，由 play/powers.js 消费
-  bowl: 0, edge: 0, wave: 0, chain: 0, burn: 0, frost: 0, boom: 0, leech: 0, orbit: 0, shadow: 0, quake: 0, guard: 0, revive: 0, bread: 0,
+  bowl: 0, edge: 0, wave: 0, chain: 0, burn: 0, frost: 0, boom: 0, leech: 0, orbit: 0, shadow: 0, quake: 0, guard: 0, revive: 0,
   storm: 0, blaze: 0, chillwave: 0, heaven: 0,
 };
 

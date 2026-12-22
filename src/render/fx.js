@@ -306,8 +306,9 @@ export class FX {
   leaves(x, y, z, n, colors) { this.burst(x, y, z, { n, colors, speed: [1, 5], up: [2, 6], size: [0.1, 0.2], life: [0.5, 1.1], shape: SH.leaf, g: 6, drag: 2.5 }); }
   stars(x, y, z, n, color = 0xffe066) { this.burst(x, y, z, { n, color, speed: [2, 7], up: [2, 8], size: [0.22, 0.5], life: [0.4, 0.8], shape: SH.star, g: 6, drag: 2 }); }
 
-  /** 扩散冲击环 */
+  /** 扩散冲击环。同屏最多 14 个，再多就把最老的收掉：每个环一次 draw call，叠多了也看不清敌方的红圈 */
   ring(x, z, r, { color = 0xffffff, life = 0.35, width = 0.4, y = 0.08 } = {}) {
+    const L = this.decals.live; let n = 0, old = null; for (const q of L) if (q.kind === 'ring' && !q.cancelled) { n++; old ??= q; } if (n >= 14) old.cancelled = true;
     const d = this.decals.get(); d.mesh.renderOrder = 5;
     d.kind = 'ring'; d.r = r; d.life = life; d.u.uK.value = 0; d.u.uC.value.set(color); d.u.uP.value.x = width; d.u.uT.value = 0;
     d.mesh.position.set(x, y, z); d.mesh.rotation.y = 0; d.mesh.scale.set(0.01, 1, 0.01);

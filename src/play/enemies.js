@@ -193,14 +193,14 @@ export class Enemies {
       e.state = 'leap'; e.yOff = 0; e.ang = dampAng(e.ang, angOf(q.x - e.x, q.z - e.z), 16, dt); e.squash = 1 - 0.4 * clamp(q.t / 0.26, 0, 1); e.sqV = 0; e.tiltX = 0; e.flash = Math.max(e.flash, Math.sin(q.t * 40) > 0 ? 0.5 : 0);
       if (q.t < 0.28) return true;
       const D = Math.hypot(q.x - e.x, q.z - e.z), r = 1.25 + e.r * 0.9; q.phase = 'air'; q.t = 0; q.x0 = e.x; q.z0 = e.z; q.r = r; q.top = 2.6 + D * 0.13; q.dur = clamp(0.66 + D * 0.016, 0.7, 1.1) * wind;
-      this.removeTarget(e); e.warn = G.fx.warn('circle', q.x, q.z, { r, life: q.dur / wind, onDone: () => { e.warn = null; } }); e.squash = 1.5; G.fx.dust(e.x, 0.1, e.z, 5, 0.5); G.audio.play('dash', { x: e.x, pitch: 0.8 });
+      this.removeTarget(e); e.warn = G.fx.warn('circle', q.x, q.z, { r, life: q.dur / wind, onDone: () => { e.warn = null; } }); e.squash = 1.5; G.fx.dust(e.x, 0.1, e.z, 5, 0.5); G.audio.play('leap', { x: e.x, dur: q.dur });
       return true;
     }
     if (q.phase === 'air') {
       const p = clamp(q.t / q.dur, 0, 1); e.x = q.x0 + (q.x - q.x0) * p; e.z = q.z0 + (q.z - q.z0) * p; e.yOff = Math.sin(p * Math.PI) * q.top; e.tiltX = p * TAU; e.vx = e.vz = 0;
       if (p < 1) return true;
       e.yOff = 0; e.tiltX = 0; e.squash = 0.45; e.sqV = 0; q.phase = 'down'; q.t = 0; this.targets.push(e); if (e.warn) { e.warn.cancelled = true; e.warn = null; }
-      G.fx.dust(e.x, 0.1, e.z, 8, q.r * 0.7); G.fx.ring(e.x, e.z, q.r * 1.2, { color: 0xffffff, life: 0.25 }); G.audio.play('hit', { n: 0, x: e.x }); G.view.shake(0.06);
+      G.fx.dust(e.x, 0.1, e.z, 8, q.r * 0.7); G.fx.ring(e.x, e.z, q.r * 1.2, { color: 0xffffff, life: 0.25 }); G.audio.play('plop', { x: e.x }); G.view.shake(0.06);
       if (h.alive && dist2(e.x, e.z, h.x, h.z) < (q.r + h.r * h.scale * 0.5) ** 2) h.hurt(1, e.x, e.z);
       return true;
     }

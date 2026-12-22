@@ -1,7 +1,8 @@
-// 程序化音乐：乐器（数学合成的采样）、九首曲谱（简谱字符串）、前瞻音序器。
+// 程序化音乐：乐器（数学合成的采样）、十首曲谱（简谱字符串）、前瞻音序器。
 // 全部接受任意 BaseAudioContext，可离线渲染。对外：SONGS、Bank（乐器库）、Player（一首曲子的演奏）。
 //
-// 分层（由剑长驱动）：base 主旋律+和声+轻伴奏 → drum 鼓 → bass 贝斯 → arp 琶音 → oct 主旋律八度 → top 二声部与大鼓
+// 分层（由局势驱动，见 audio.js 的 read）：base 主旋律+和声+轻伴奏 → drum 鼓 → bass 贝斯 → arp 琶音 → oct 主旋律八度 → top 二声部与大鼓
+// 另有两层不看强度：sus 悬念（属音长弓 + 越走越密的秒针），beat 心跳
 import { clamp01 } from './util.js';
 import { hz } from './sfx.js';
 
@@ -207,6 +208,15 @@ export const SONGS = {
     perc: { base: { rim: 'x..o..x.x..o.oo.', taiko: 'o...............' }, drum: { kick: 'x...x...x...x...', snare: '....x..-....x.o-', hat: 'x.o.x.o.x.o.x.o.' }, top: { taiko: 'x..xx..x..x.x.x.', ohat: '..x...x...x...x.', zill: 'x...............' } },
     fill: { snare: 'x.xxx.xxx.xxxxxx', taiko: 'x...x...x..x..x.' },
   },
+  // 渡口：F 宫船歌，八六拍一摇一晃。主题终于唱成了完整的一句
+  ferry: {
+    bpm: 68, beat: 6, steps: 12, key: 65, fix: 0.3, lead: ['guzheng', 'xiao'], oct: 'xiao', octs: 0, pad: 'strings', comp: 'ruan', arp: 'guzheng', bass: 'bass', form: 'AB', wet: 0.5,
+    mix: { lead: 1.25, pad: 0.9, comp: 1.1, bass: 0.8, arp: 0.8, oct: 1, harm: 1, drum: 0.6 },
+    A: { m: '5, - 1 2 - 3 | ~5 - 3 2 - - | 5, - 1 2 - 5 | 3 - - - - 0 | 6 - 5 3 - 5 | ~6 - 1\' 5 - 3 | 2 - 3 5 - 2 | 1 - - - - 0', c: '1 5s 4 1 4 6 5s 1' },
+    B: { m: '1\' - 6 5 - 6 | 1\' - 2\' 6 - - | 5 - 6 3 - 5 | 2 - - - 3 5 | 6 - 1\' 2\' - 1\' | ~3\' - 2\' 1\' - 6 | 5 - 3 2 - 3 | 1 - - - - 0', c: '4 2 1 5s 4 6 5s 1' },
+    compP: '0...1.2...1.', arpP: '3.4.5.6.5.4.', bassP: 'r_____f_____',
+    perc: { base: { shaker: 'o..-..o..-..', woodlo: '......-.....' }, drum: { dum: 'o.........-.', zill: 'x...........' } }, fill: { wood: '......-.-.o.' },
+  },
   // Boss：E 羽，琵琶轮指催命，大鼓十六分
   boss: {
     bpm: 148, key: 67, floor: 0.32, lead: ['pipa', 'brass', 'pipa', 'reed'], leadO: [0, 0, 0, 0], oct: 'brass', octs: -12, pad: 'strings', comp: 'oud', arp: 'synth', bass: 'growl', form: 'ABACAB', wet: 0.22, crash: 1,
@@ -229,8 +239,8 @@ export const SONGS = {
     perc: { base: { taiko: 'x.....o.x.o.....', shaker: 'x-o-x-o-x-o-x-o-' }, drum: { kick: 'x..x..x.x..x..x.', snare: '....x..-....x.-o', hat: 'x.x.x.x.x.x.x.x.' }, top: { taiko: 'x.oxx.ox.xoxx.xx', ohat: '..x...x...x...x.', clap: '....x.......x...', gong: 'x...............' } },
     fill: { taiko: 'xxx.xxx.xxx.xxxx', snare: 'x...x...x.x.xxxx' },
   },
-  // 无尽：升 F 羽，四踩电子国风，回声里一路向前
-  endless: {
+  // 夜曲：升 F 羽，四踩电子国风，回声里一路向前。天象「月黑」罩住哪座岛，哪座岛就换成它
+  night: {
     bpm: 126, key: 69, lead: ['guzheng', 'dizi', 'pipa', 'synth'], leadO: [0, 0, 0, 0], oct: 'synth', octs: 12, pad: 'choir', comp: 'synth', arp: 'synth', bass: 'growl', form: 'ABACAB', wet: 0.35, echo: 0.42, pump: 0.55,
     mix: { lead: 1, pad: 0.61, comp: 1.2, bass: 1.1, arp: 1.1, oct: 1.3, harm: 1.6, drum: 0.82 },
     A: { m: '6, 1 2 3 - 2 3 5 | 3 - 2 1 2 - - 0 | 6, 1 2 3 - 5 6 5 | 3 - 5 3 2 - 1 2 | 6, 1 2 3 - 2 3 5 | ~6 - 5 3 5 - 3 2 | 1 2 3 5 3 2 1 2 | 6, - - - - - 0 0', c: '4 5s 6 1 4 5s 1/5s 6' },
@@ -259,16 +269,19 @@ export function parse(str, bar = 16) {
   return { notes: out, steps: s };
 }
 const VEL = { x: 1, o: 0.62, '-': 0.34 };
-const LAYER = { lead: 'base', pad: 'base', comp: 'base', bass: 'bass', arp: 'arp', oct: 'oct', harm: 'top' };
-/** 层的开启区间：强度到 a 开始进、b 全开。对应剑阶 3/5/8/12/17 米 */
+const LAYER = { lead: 'base', pad: 'base', comp: 'base', bass: 'bass', arp: 'arp', oct: 'oct', harm: 'top', sus: 'sus' };
+const instOf = (S, part) => (part === 'harm' ? S.oct : part === 'sus' ? 'strings' : S[part]);
+/** 层的开启区间：强度到 a 开始进、b 全开 */
 export const GATE = { base: [-2, -1], drum: [0.02, 0.08], bass: [0.09, 0.14], arp: [0.2, 0.27], oct: [0.36, 0.43], top: [0.56, 0.66] };
+const SIDE = ['sus', 'beat']; // 不看强度、由局势直接给音量的层
+const TICK = ['x...o...x...o...', 'x.-.o.-.x-o-xoxx'], THUMP = { 0: 1.6, 2: 0.9 }; // 秒针两小节一轮；心跳"咚哒"
 const cache = new Map();
 /** 把 do=key 的和弦按 lo 为下限排成升序音列，取第 i 个（超出向上翻八度） */
 const chordTone = (ch, key, lo, i) => { const a = ch.map((c) => lo + ((key + c - lo) % 12 + 12) % 12).sort((x, y) => x - y); return a[i % 3] + 12 * Math.floor(i / 3); };
 
 export function compile(name) {
   if (cache.has(name)) return cache.get(name);
-  const S = SONGS[name], bar = S.steps ?? 16, sec = {};
+  const S = SONGS[name], bar = S.steps ?? 16, sec = {}, dom = 74 + ((S.key + 7 - 74) % 12 + 12) % 12;
   for (const id of new Set(S.form)) {
     const { notes, steps } = parse(S[id].m, bar), bars = steps / bar, ev = Array.from({ length: steps }, () => []);
     const chords = S[id].c.split(' ').map((c) => c.split('/').map((x) => CH[x])), at = (s) => { const c = chords[(s / bar) | 0]; return c[c.length > 1 && s % bar >= bar / 2 ? 1 : 0]; };
@@ -282,10 +295,12 @@ export function compile(name) {
     for (let b = 0; b < bars; b++) {
       const cs = chords[b], last = b === bars - 1;
       cs.forEach((c, i) => { const s = b * bar + i * bar / 2, d = bar / cs.length; for (let k = 0; k < 3; k++) add(s, 'pad', chordTone(c, S.key, 53, k), d, k ? 0.8 : 1); });
+      add(b * bar, 'sus', dom, bar, 1);
       for (let i = 0; i < bar; i++) {
         const s = b * bar + i, c = at(s), lo = 33 + ((S.key + c[0] - 33) % 12 + 12) % 12, root = lo > 42 ? lo - 12 : lo, put = (p, part, base, d) => { const ch = p[i]; if (ch !== '.') add(s, part, chordTone(c, S.key, base, +ch), d, i % 4 ? 0.75 : 1); };
         put(S.compP, 'comp', 48, 3); put(S.arpP, 'arp', 53, 2);
         const B = S.bassP[i]; if ('rfo'.includes(B)) { let d = 1; while (S.bassP[i + d] === '_') d++; const r = root + (B === 'f' ? 7 : B === 'o' ? 12 : 0); add(s, 'bass', r > 47 ? r - 12 : r, d, i ? 0.85 : 1); }
+        const tick = VEL[TICK[b & 1][i]], thump = THUMP[i % (bar / 2)]; if (tick) ev[s].push({ drum: 'rim', layer: 'sus', v: tick * 1.7 }); if (thump) ev[s].push({ drum: 'kick', layer: 'beat', v: thump });
         for (const L of ['base', 'drum', 'top']) for (const k in S.perc[L] ?? {}) { const v = VEL[S.perc[L][k][i]]; if (v && !(last && L === 'drum' && i >= bar / 2 && k !== 'kick' && k !== 'hat')) ev[s].push({ drum: k, layer: L, v }); }
         if (last) for (const k in S.fill) { const v = VEL[S.fill[k][i]]; if (v) ev[s].push({ drum: k, layer: 'drum', v: v * (0.7 + 0.3 * i / bar) }); }
         if (!i && !b) ev[s].push({ drum: 'crash', layer: S.crash ? 'drum' : 'arp', v: 0.8 });
@@ -323,7 +338,7 @@ export class Bank {
   need(name) {
     if (this.needs.has(name)) return this.needs.get(name); const { S, sec } = compile(name), out = new Set(); this.needs.set(name, out);
     for (const id in sec) for (const ev of sec[id]) for (const e of ev) {
-      if (e.drum) out.add(e.drum); else if (e.part === 'lead') S.lead.forEach((l, i) => out.add(this.key(l, e.midi + (S.leadO?.[i] ?? 0)))); else out.add(this.key(e.part === 'harm' ? S.oct : S[e.part], e.midi));
+      if (e.drum) out.add(e.drum); else if (e.part === 'lead') S.lead.forEach((l, i) => out.add(this.key(l, e.midi + (S.leadO?.[i] ?? 0)))); else out.add(this.key(instOf(S, e.part), e.midi));
     }
     return out;
   }
@@ -341,19 +356,20 @@ export class Bank {
 }
 
 // ———————————————————————— 演奏 ————————————————————————
-const PAN = { lead: 0, pad: 0, comp: -0.28, arp: 0.32, bass: 0, oct: 0.14, harm: -0.2 }, DPAN = { hat: 0.22, ohat: 0.22, shaker: -0.3, wood: 0.35, woodlo: -0.35, tek: 0.25, zill: -0.4, sleigh: 0.3, rim: 0.3, tom: -0.2 };
-const PART = { lead: 0.8, pad: 0.34, comp: 0.4, bass: 0.72, arp: 0.32, oct: 0.32, harm: 0.27, drum: 0.42 }; // 各声部基准音量
+const PAN = { lead: 0, pad: 0, comp: -0.28, arp: 0.32, bass: 0, oct: 0.14, harm: -0.2, sus: 0 }, DPAN = { hat: 0.22, ohat: 0.22, shaker: -0.3, wood: 0.35, woodlo: -0.35, tek: 0.25, zill: -0.4, sleigh: 0.3, rim: 0.3, tom: -0.2 };
+const PART = { lead: 0.8, pad: 0.34, comp: 0.4, bass: 0.72, arp: 0.32, oct: 0.32, harm: 0.27, sus: 0.38, drum: 0.42 }; // 各声部基准音量
 export class Player {
-  /** out 为干声输出，wet 为混响发送。t0 起拍时刻 */
-  constructor(ctx, bank, name, out, wet, t0 = 0) {
-    this.c = ctx; this.bank = bank; this.name = name; this.P = compile(name); this.t0 = t0; this.i = 0; this.live = []; this.x = 0; this.done = false;
+  /** out 为干声输出，wet 为混响发送。t0 起拍时刻；o.calm 只留旋律、和声与心跳，o.k 起始速度倍率 */
+  constructor(ctx, bank, name, out, wet, t0 = 0, o = {}) {
+    this.c = ctx; this.bank = bank; this.name = name; this.P = compile(name); this.at = t0; this.i = 0; this.live = []; this.x = 0; this.done = false; // at：第 i 步的时刻
+    this.calm = !!o.calm; this.k = this.kTo = o.k ?? 1; this.up = this.upTo = 0; this.stab = false; // 速度与目标速度；移调半音数（换小节时才变）；下一小节头上砸一记镲
     const S = this.P.S, g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
     this.amp = S.gain ?? 1; this.out = g(this.amp, out); this.send = g(this.amp * (S.wet ?? 0.3), wet); this.nodes = [this.out, this.send]; this.layers = {}; this.lv = {}; this.parts = {}; this.pans = {};
     this.pumped = g(1, this.out); this.nodes.push(this.pumped);
     if (S.echo) { const d = ctx.createDelay(1), f = g(S.echo), l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 3200; d.delayTime.value = this.P.step * 3; d.connect(l).connect(f).connect(d); f.connect(this.out); this.echo = d; this.nodes.push(d, f, l); }
-    for (const L in GATE) { const n = this.layers[L] = g(L === 'base' ? 1 : 0, this.out); this.lv[L] = L === 'base' ? 1 : 0; this.nodes.push(n); }
+    for (const L of [...Object.keys(GATE), ...SIDE]) { const n = this.layers[L] = g(L === 'base' ? 1 : 0, this.out); this.lv[L] = L === 'base' ? 1 : 0; this.nodes.push(n); }
     for (const p in LAYER) {
-      const n = this.parts[p] = g(PART[p] * (S.mix[p])), pan = this.pan(PAN[p]); n.connect(pan); this.nodes.push(n, pan);
+      const n = this.parts[p] = g(PART[p] * (S.mix[p] ?? 1)), pan = this.pan(PAN[p]); n.connect(pan); this.nodes.push(n, pan);
       // 铺底单独走一条可被底鼓"压呼吸"的总线，其余进所属层
       if (p === 'pad') pan.connect(this.pumped); else pan.connect(this.layers[LAYER[p]]);
       if (p !== 'bass') { const L = g(LAYER[p] === 'base' ? 1 : 0, this.send); pan.connect(L); this.nodes.push(L); (this.sends ??= {})[p] = L; }
@@ -361,49 +377,63 @@ export class Player {
     }
   }
   pan(v) { const c = this.c; if (!c.createStereoPanner) return c.createGain(); const p = c.createStereoPanner(); p.pan.value = v; return p; }
-  /** 剑长强度 → 各层音量。snap 立即到位 */
-  level(x, t, snap) {
-    const S = this.P.S; x = S.fix ?? Math.max(S.floor ?? 0, x); if (!snap && Math.abs(x - this.x) < 0.004) return; this.x = x;
-    for (const L in GATE) {
-      const [a, b] = GATE[L], v = clamp01((x - a) / (b - a)); if (v === this.lv[L] && !snap) continue;
+  /** 当前的调（do 的 MIDI 音高）与一步的秒数 */
+  get key() { return this.P.S.key + this.up; }
+  get dt() { return this.P.step / this.k; }
+  /** 一拍几步 */
+  get beat() { return this.P.S.beat ?? 4; }
+  /** t 之后最近的一个格子：every 为 1 是十六分，S.beat 是一拍。音效靠它踩在点上 */
+  grid(t, every = 1) { const d = this.dt; let { at, i } = this; while (at - d >= t && i > 0) { at -= d; i--; } while (at < t || i % every) { at += d; i++; } return at; }
+  /** 强度 → 各层音量；side 给 SIDE 里各层的音量。snap 立即到位 */
+  level(x, t, snap, side = {}) {
+    const S = this.P.S; this.x = x = S.fix ?? Math.max(S.floor ?? 0, x);
+    for (const L in this.lv) {
+      const [a, b] = GATE[L] ?? [], v = GATE[L] ? clamp01((x - a) / (b - a)) : side[L] ?? 0; if (Math.abs(v - this.lv[L]) < (v > 0 && v < 1 ? 0.02 : 1e-6) && !snap) continue;
       const up = v > this.lv[L], ps = [this.layers[L].gain]; this.lv[L] = v; for (const p in this.sends) if (LAYER[p] === L) ps.push(this.sends[p].gain);
-      for (const g of ps) if (snap) g.setValueAtTime(v, t); else { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, up ? 0.25 : 0.9); }
+      for (const g of ps) if (snap) g.setValueAtTime(v, t); else { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, up ? 0.25 : GATE[L] ? 0.9 : 0.2); }
       if (!v) this['off' + L] = t + 4; // 淡完之后就不再排这一层的音，省节点
     }
   }
   /** 调度到 until 为止的所有步 */
   advance(until, now = -1) {
     const { P } = this, S = P.S; if (this.done) return;
-    for (;;) {
-      const secs = P.order.length, k = Math.floor(this.i / P.bar / 8), id = P.order[k % secs], s = this.i - k * 8 * P.bar, t = this.t0 + this.i * P.step + ((this.i & 1) && S.swing ? P.step * S.swing : 0);
-      if (t >= until) return;
-      if (t > now - 0.03) for (const e of P.sec[id][s]) if (this.lv[e.layer] > 0 || t < (this['off' + e.layer] ?? 0)) this.event(e, Math.max(t, now), k % secs, this.i);
-      this.i++;
+    while (this.at < until) {
+      const secs = P.order.length, k = Math.floor(this.i / P.bar / 8), id = P.order[k % secs], s = this.i - k * 8 * P.bar, t = this.at + ((this.i & 1) && S.swing ? this.dt * S.swing : 0);
+      if (this.i % P.bar === 0) { this.up = this.upTo; if (this.stab) { this.stab = false; for (const [d, v] of [['crash', 1.3], ['kick', 1.3]]) this.event({ drum: d, layer: 'base', v }, Math.max(t, now), 0, 0); } }
+      if (t > now - 0.03) for (const e of P.sec[id][s]) if ((this.lv[e.layer] > 0 || t < (this['off' + e.layer] ?? 0)) && !(this.calm && (e.drum ? e.layer !== 'beat' : e.part !== 'lead' && e.part !== 'pad'))) this.event(e, Math.max(t, now), k % secs, this.i);
+      this.step();
     }
   }
+  /** 走一步。速度变化摊到一两个小节里，听着是越跑越急，不是跳了一下 */
+  step() { this.i++; this.at += this.dt; if (this.k === this.kTo) return; this.k = Math.abs(this.kTo - this.k) < 0.001 ? this.kTo : this.k + (this.kTo - this.k) * 0.09; this.echo?.delayTime.setTargetAtTime(this.dt * 3, this.at, 0.2); }
   /** 不出声地走拍子 */
-  skip(until) { this.i = Math.max(this.i, Math.ceil((until - this.t0) / this.P.step)); }
+  skip(until) { while (this.at < until) this.step(); }
   event(e, t, k, i) {
     const S = this.P.S, hum = ((i * 7919 % 13) / 13 - 0.5) * 0.12; // 微小的力度起伏，避免机器味
     if (e.drum) {
       const b = this.bank.get(e.drum), g = DG[e.drum] * PART.drum * S.mix.drum * e.v * (1 + hum); this.fire(b.b, t, 1 + hum * 0.1, g, b.b.duration, 0.02, this.drumBus(e.drum, e.layer));
-      if (e.drum === 'kick' && S.pump && this.lv.drum > 0.5) { const p = this.pumped.gain; p.setValueAtTime(1 - S.pump, t); p.linearRampToValueAtTime(1, t + this.P.step * 3.4); }
+      if (e.drum === 'kick' && e.layer !== 'beat' && S.pump && this.lv.drum > 0.5) { const p = this.pumped.gain; p.setValueAtTime(1 - S.pump, t); p.linearRampToValueAtTime(1, t + this.dt * 3.4); }
       return;
     }
-    const lead = e.part === 'lead', id = lead ? S.lead[k % S.lead.length] : e.part === 'harm' ? S.oct : S[e.part], midi = e.midi + (lead ? S.leadO?.[k % S.lead.length] ?? 0 : 0);
-    const I = INST[id], b = this.bank.get(id, midi), rate = 2 ** ((midi - b.z) / 12), dur = e.d * this.P.step, v = I.g * e.v * (1 + hum), out = this.parts[e.part];
-    if (e.trem && !I.sus) { const st = this.P.step / 2, n = Math.round(e.d * 2); for (let j = 0; j < n; j++) this.fire(b.b, t + j * st, rate, v * (j ? 0.5 + 0.2 * (j & 1 ? 0 : 1) + 0.15 * j / n : 1), j === n - 1 ? 0.5 : st * 1.6, 0.05, out); return; }
+    const lead = e.part === 'lead', j = this.calm ? 1 : k % S.lead.length, id = lead ? S.lead[j] : instOf(S, e.part), midi = e.midi + (lead ? S.leadO?.[j] ?? 0 : 0); // 低声哼的时候用吹的那件，不用弹的
+    const I = INST[id], b = this.bank.get(id, midi), rate = 2 ** ((midi + this.up - b.z) / 12), dur = e.d * this.dt, v = I.g * e.v * (1 + hum), out = this.parts[e.part];
+    if (e.trem && !I.sus) { const st = this.dt / 2, n = Math.round(e.d * 2); for (let j = 0; j < n; j++) this.fire(b.b, t + j * st, rate, v * (j ? 0.5 + 0.2 * (j & 1 ? 0 : 1) + 0.15 * j / n : 1), j === n - 1 ? 0.5 : st * 1.6, 0.05, out); return; }
     this.fire(b.b, t, rate, v, I.sus ? dur * 0.97 : lead ? Math.max(dur, 0.35) + 0.25 : Math.min(I.ring, dur + 0.35), I.rel ?? 0.12, out, e.slide ? 2 ** (-2 / 12) : 0);
   }
   drumBus(d, L) { const k = L + (DPAN[d] ?? 0); if (this.pans[k]) return this.pans[k]; const p = this.pans[k] = this.pan(DPAN[d] ?? 0); p.connect(this.layers[L]); this.nodes.push(p); return p; }
   fire(buf, t, rate, v, dur, rel, out, slide) {
     const c = this.c, s = c.createBufferSource(), g = c.createGain(), max = buf.duration / rate, end = Math.min(t + dur + rel * 4, t + max);
     s.buffer = buf; if (slide) { s.playbackRate.setValueAtTime(rate * slide, t); s.playbackRate.exponentialRampToValueAtTime(rate, t + 0.075); } else s.playbackRate.value = rate;
-    g.gain.setValueAtTime(v, t); if (dur < max) g.gain.setTargetAtTime(0, t + dur, rel); s.connect(g).connect(out); s.start(t); s.stop(end); this.live.push({ s, g, end });
+    g.gain.setValueAtTime(v, t); if (dur < max) g.gain.setTargetAtTime(0, t + dur, rel); s.connect(g).connect(out); s.start(t); s.stop(end); this.live.push({ s, g, t, end });
   }
   /** 回收放完的音 */
   sweep(now) { const L = this.live; let j = 0; for (let i = 0; i < L.length; i++) { const v = L[i]; if (v.end < now - 0.05) { v.s.disconnect(); v.g.disconnect(); } else L[j++] = v; } L.length = j; }
   /** 淡出；到 dieAt 之后由外部 dispose */
   stop(t, sec) { this.done = true; for (const n of [this.out, this.send]) n.gain.setTargetAtTime(0, t, sec / 4); this.dieAt = t + sec * 1.3 + 0.05; }
+  /** 断气：像唱盘被人按住，还响着的音一路往下塌 */
+  wilt(t) {
+    this.done = true; this.dieAt = t + 1.8; for (const n of [this.out, this.send]) n.gain.setTargetAtTime(0, t + 0.2, 0.32);
+    for (const v of this.live) if (v.end > t) { const r = v.s.playbackRate; r.setTargetAtTime(r.value * 0.4, Math.max(t, v.t), 0.5); }
+  }
   dispose() { for (const v of this.live) { try { v.s.stop(); } catch { /* 已停 */ } v.s.disconnect(); v.g.disconnect(); } this.live.length = 0; for (const n of this.nodes) n.disconnect(); }
 }

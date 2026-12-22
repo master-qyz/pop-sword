@@ -11,10 +11,8 @@ export default {
   ground: { style: 'sand', top: 0xf7b466, top2: 0xec9c50, top3: 0xffcf8a, edge: 0xd87a40, rim: 0xffe4ac, side: 0xcc6a3c, side2: 0x96443a, deep: 0xeaa060, path: 0xffdfa6, path2: 0xd08a4a, water: 0x3fd8cc, water2: 0x1fa8b8, foam: 0xeafff4, tile: 0xffe2b0, tile2: 0xf0bc80, accent: 0x2fbfae },
   grass: { n: 900, c0: 0xc07a30, c1: 0xf4d468, c2: 0x7fd8a0, h: 0.95 },
   finisher: { pitch: 0.24 },
-  music: 'desert', growL0: 5.4, xpK: 3.61, killK: 0.25, coinK: 0.55, ultK: 0.8, hpMul: 2.8, bossHpMul: 3.2, coinMul: 1.5, goalLen: 36,
-  quota: 790, alive: [21, 63], rate: [5.2, 7.6], regrow: 15,
-  table: [{ id: 'skeleton', w: 4, from: 0, n: [5, 8], form: 'line' }, { id: 'scorpion', w: 3, from: 0.08, n: [4, 7] }, { id: 'mummy', w: 3.2, from: 0.24, n: [5, 9], form: 'arc' }, { id: 'cactus', w: 1.5, from: 0.3, n: [2, 4], max: 8 }, { id: 'slime', w: 1.2, from: 0, to: 0.3, n: [6, 9] }],
-  elites: [0.28, 0.54, 0.8],
+  music: 'desert', home: 2, coinK: 0.55,
+  table: [{ id: 'skeleton', w: 4, from: 0, n: [5, 8], form: 'line' }, { id: 'scorpion', w: 3, from: 0, n: [4, 7] }, { id: 'mummy', w: 3.2, from: 0.15, n: [5, 9], form: 'arc' }, { id: 'cactus', w: 1.5, from: 0.22, n: [2, 4], max: 8 }, { id: 'slime', w: 1.2, from: 0, to: 0.3, n: [6, 9] }],
   boss: 'sandworm',
   build(w) {
     const g = w.rng, up = () => ({ lean: g.range(0, 0.07), leanDir: g.range(0, 6) });
@@ -24,9 +22,9 @@ export default {
     // 绿洲
     w.pool(-32, 23, 6); w.pool(-37, 19, 4.4); w.pool(-28, 27.5, 3.6); w.ring('cact', -33, 22, 9.5, 8, { a0: 1.4, arc: 4.6 }); w.grove('cactb', -31, 21, 10, 8); w.grove('pot', -24.5, 21.5, 2, 4);
     // 地标
-    w.addProp('sphinx', 0, -43, { rot: 0, scale: 1.12 }); w.addProp('obelisk', 41, -7, { rot: 0.5, scale: 1 }); w.addProp('obelisk', -40, -17, { rot: -0.2, scale: 1 });
+    w.addProp('sphinx', 0, -43, { rot: 0, scale: 1.12, grade: 1 }); w.addProp('obelisk', 41, -7, { rot: 0.5, scale: 1 }); w.addProp('obelisk', -40, -17, { rot: -0.2, scale: 1 });
     // 圆场立柱（断续一圈）与神道双排柱
-    w.ring('pillar', 0, 0, 13.4, 8, { a0: Math.PI / 8, scale: 0.95, force: true }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) w.put('pillar', s * 5.4, -18 - i * 6.2, { rot: 0, scale: 1, force: true, ...up() });
+    w.ring('pillar', 0, 0, 13.4, 8, { a0: Math.PI / 8, scale: 0.95, force: true, grade: 0 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) w.put('pillar', s * 5.4, -18 - i * 6.2, { rot: 0, scale: 1, force: true, ...up() });
     w.ring('pillar', 41, -7, 6.6, 3, { a0: 2.2, arc: 2.2, force: true }); w.ring('pillar', -40, -17, 6.6, 3, { a0: 4.2, arc: 2.2, force: true });
     // 断墙：几处坍塌的院落
     for (const [x, z, a, n] of [[19, 24, 0.2, 3], [27, 31, 1.5, 3], [-18, -29, 0.4, 3], [-24, -36, 1.8, 2], [21, -26, -0.5, 3], [30, -30, 1.2, 2], [-20, 10, 1.4, 2], [14, 45, 0.1, 3], [-45, 4, 1.5, 2]]) w.row('wall', x - Math.cos(a) * 2 * (n - 1), z + Math.sin(a) * 2 * (n - 1), x + Math.cos(a) * 2 * (n - 1), z - Math.sin(a) * 2 * (n - 1), n, { scale: 1.05, pad: -0.4 });

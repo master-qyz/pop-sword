@@ -1,13 +1,14 @@
 // 游戏主状态机。一局 = 五座岛：标题 → 岛（猎、Boss、终结斩）→ 渡口选岛 → … → 天城；死了挑一颗带走，立刻再来。
 import { STAGES } from '../content/stages/index.js';
-import { SWORDS } from '../content/swords.js';
+import { SWORDS, canBuy } from '../content/swords.js';
 import { ENEMIES } from '../content/enemies/index.js';
-import { TIERS } from '../content/tiers.js';
-import { KINDS, RANK, MAX_LV } from '../content/kinds.js';
+import { TIERS, tierOf } from '../content/tiers.js';
+import { KINDS, RANK } from '../content/kinds.js';
 import { DEPTH, ferry, guest, island, openOmen } from '../content/islands.js';
 import { MAX_PRESS, pressIsland } from '../content/press.js';
 import { foeId, foeName } from '../content/foes.js';
 import { computeStats } from './stats.js';
+import { MAX_SLOTS } from './beads.js';
 import { TAU, clamp, clamp01 } from '../core/util.js';
 
 const newRun = () => ({
@@ -54,8 +55,9 @@ export class Game {
     for (const k of ['coin', 'shot', 'p_bit', 'slotring', 'sleeve', 'kring', 'kmark', 'tipblade', 'beadcrown']) if (G.arch.has(k)) G.arch.get(k);
     G.fx.decals.get(); G.view.renderer.compile(G.view.scene, G.view.camera); G.fx.decals.clear();
   }
+  /** 回标题。没打完的这局留着，标题上能接着打 */
   toTitle() {
-    const G = this.G; this.bank(); G.audio.duck(false);
+    const G = this.G; this.bank(); G.kept?.save(); this.at = null; G.audio.duck(false);
     G.run = newRun(); G.beads.reset();
     this.loadStage(STAGES[clamp((G.save.data.best.depth ?? 1) - 1, 0, STAGES.length - 1)]);
     this.refreshStats(); G.hero.reset(0, 2); G.sword.reset(); G.powers.reset();
@@ -66,14 +68,27 @@ export class Game {
 
   // ———————————— 一局 ————————————
   /** 开新局。carry: { k, lv, id } 带走的那颗（降一级，最低 1 级）；press 剑压层数 */
-  begin({ carry = this.G.save.data.carry, press = this.G.save.data.pressNow } = {}) {
-    const G = this.G, d = G.save.data; this.bank(); G.audio.duck(false);
+  begin({ carry = this.G.save.data.carry ?? this.G.kept.best(), press = this.G.save.data.pressNow } = {}) {
+    const G = this.G, d = G.save.data; this.bank(); G.kept.clear(); G.audio.duck(false);
     G.run = newRun(); G.run.press = clamp(press ?? 0, 0, d.press); G.beads.reset(); G.sword.tierBest = 0;
     d.carry = null; d.totals.runs++; for (const f of d.foes) f.left--; d.foes = d.foes.filter((f) => f.left > 0); G.save.write();
     this.refreshStats(); G.sword.reset(); G.hero.reset(0, 0); G.powers.reset();
     if (carry && KINDS[carry.k]) G.run.carry = { k: carry.k, id: carry.id, lv: Math.max(1, (carry.lv ?? 1) - 1) };
     this.enter(STAGES[0], { omen: openOmen(d.totals.runs) });
     if (G.run.carry) { const c = G.run.carry; G.beads.push(G.beads.make(c.k, c.lv, c.id, { pop: 1.5 })); }
+  }
+  /** 接着打没打完的那一局：岛上重新刷怪，剑、怪、讨伐分、凶度都照旧；停在 Boss 前的，Boss 重新登场 */
+  pickUp() {
+    const G = this.G, q = G.kept.data, S = G.sword; if (!q) return false; G.audio.duck(false);
+    const at = q.at, depth = q.run.depth; G.run = { ...newRun(), ...q.run, lands: q.run.lands.slice(0, -1), depth: depth - (q.isles ? 1 : 0) }; G.beads.reset();
+    this.refreshStats(); S.reset(); G.hero.reset(0, 0); G.powers.reset();
+    Object.assign(S, { len: q.sword.len, shown: q.sword.len, best: q.sword.best, peak: q.sword.peak, ult: q.sword.ult, tierBest: q.sword.top }); S.tier = tierOf(S.len); S.mesh.setTier(S.tier);
+    for (const b of q.beads) G.beads.slot(G.beads.make(b.k, b.lv, b.id)); G.beads.sync(); const L = q.isles && G.kept.isles(); // 先挂好怪再上岛：导演要看剑上有谁来定刷什么
+    this.enter(STAGES.find((s) => s.id === at.land), { omen: at.omen, guest: at.guest }); G.hero.maxHp = G.stats.maxHp; G.hero.hp = Math.min(q.hp, G.hero.maxHp);
+    if (L) { G.run.depth = depth; this.dock(L); return true; }
+    const D = G.director; D.t = q.hunt.t; D.heat = Math.floor(D.t / G.stage.def.heat); D.eliteI = q.hunt.elite; if (D.heat) G.bus.emit('heat', D.heat);
+    if (q.hunt.goal) { G.run.goal = q.hunt.goal; G.bus.emit('goal', { now: G.run.goal, max: G.stage.def.goal, add: G.run.goal }); }
+    G.kept.save(); return true;
   }
   /** 上岸 */
   enter(base, o = {}) {
@@ -86,11 +101,15 @@ export class Game {
     G.ui.show(null); G.ui.hud(true); this.setState('play'); this.overT = 0;
     G.audio.music(def.music ?? 'meadow');
     G.bus.emit('stageStart', def);
+    this.at = { land: base.id, omen: o.omen ?? null, guest: o.guest ?? null }; if (r.depth) G.kept.save();
   }
   /** 到渡口：摆出三座岛 */
   cross() {
-    const G = this.G; G.beads.settle(); G.run.depth++; G.sword.hold = 99;
-    this.isles = ferry(G); this.setState('cross'); G.ui.hud(false); G.ui.show('ferry', { isles: this.isles });
+    const G = this.G; G.beads.settle(); G.run.depth++;
+    this.dock(ferry(G));
+  }
+  dock(isles) {
+    const G = this.G; G.sword.hold = 99; this.isles = isles; this.setState('cross'); G.kept.save(); G.ui.hud(false); G.ui.show('ferry', { isles: this.isles });
   }
   /** 选定下一座岛（isles 的下标） */
   land(i) {
@@ -107,8 +126,8 @@ export class Game {
 
   // ———————————— 结束 ————————————
   onHeroDeath() {
-    const G = this.G; G.sword.swing = G.sword.thrust = G.sword.raise = null; G.sword.queue = 0; for (const w of G.powers.waves) w.on = false;
-    this.setState('over'); this.overT = 1.5; G.time.slow(0.2, 1); G.audio.play('death'); G.audio.music(null); G.fx.pop(G.hero.x, 1, G.hero.z, 0xff3b4e, 3); G.hero.visible(false); G.sword.visible(false);
+    const G = this.G; G.kept.clear(); G.sword.swing = G.sword.thrust = G.sword.raise = null; G.sword.queue = 0; for (const w of G.powers.waves) w.on = false;
+    this.setState('over'); this.overT = 1.1; G.time.slow(0.2, 1); G.audio.play('death'); G.audio.music(null); G.fx.pop(G.hero.x, 1, G.hero.z, 0xff3b4e, 3); G.hero.visible(false); G.sword.visible(false);
   }
   onBossDown() {
     const G = this.G; this.bank();
@@ -125,7 +144,7 @@ export class Game {
     return res;
   }
   finish(win) {
-    const G = this.G, d = G.save.data, res = this.record(win), S = STAGES[G.stage.i];
+    const G = this.G, d = G.save.data; G.kept.clear(); const res = this.record(win), S = STAGES[G.stage.i];
     G.beads.settle(); // 地上和贼手里的也算你的
     res.beads = G.beads.list.map((b) => ({ k: b.k, lv: b.lv, id: b.id })); res.almost = win ? [] : this.almost(); res.land = S;
     if (!win) {
@@ -138,18 +157,18 @@ export class Game {
   }
   /** "差一步"：按真实状态算，最多两条，从最馋人的排起 */
   almost() {
-    const G = this.G, D = G.director, L = G.beads.list, out = [], nx = TIERS[G.sword.tierBest + 1];
+    const G = this.G, D = G.director, L = G.beads.list, out = [], nx = TIERS[G.sword.tierBest + 1], per = G.stats.perSlot, up = per ? per - (G.sword.best % per) : nx ? nx.min - G.sword.best : 9; // 还差多长多一个孔，节节高的孔按剑长数
     if (D.phase === 'boss' && D.boss) out.push([D.boss.frac < 0.4 ? 9 : 4, `${D.boss.name}只剩 ${Math.max(1, Math.ceil(D.boss.frac * 100))}% 的血`]);
-    const pair = [...L].sort((a, b) => b.lv - a.lv).find((b) => b.lv < MAX_LV && G.beads.kin(b) === 2);
+    const pair = [...L].sort((a, b) => b.lv - a.lv).find((b) => b.lv < G.stats.topLv && G.beads.kin(b) === G.stats.fuse - 1);
     if (pair) { const n = ENEMIES[pair.id].name; out.push([3 + pair.lv * 2, `再来一只${RANK[pair.lv]}${n}，就合出${RANK[pair.lv + 1]}${n}`]); }
     if (D.phase === 'hunt' && D.def.goal - G.run.goal <= 3) out.push([5, `再攒 ${D.def.goal - G.run.goal} 分，${D.def.name}的老大就出来了`]);
-    if (nx && nx.min - G.sword.best < 2.5) out.push([4, `再长 ${(nx.min - G.sword.best).toFixed(1)} 米，就多一个孔`]);
+    if (up < 2.5 && G.beads.slots < MAX_SLOTS) out.push([4, `再长 ${up.toFixed(1)} 米，就多一个孔`]);
     const best = G.save.data.best.len; if (best > G.sword.peak && best - G.sword.peak < 3) out.push([6, `离你的最长纪录只差 ${(best - G.sword.peak).toFixed(1)} 米`]);
     return out.sort((a, b) => b[0] - a[0]).slice(0, 2).map((q) => q[1]);
   }
 
   // ———————————— 局外 ————————————
-  buySword(id) { const G = this.G, s = SWORDS[id], d = G.save.data; if (d.swords.includes(id)) return this.equip(id); if (d.coins < s.price || (s.unlock && !s.unlock(d))) { G.audio.play('deny'); return false; } d.coins -= s.price; d.swords.push(id); G.audio.play('forge'); return this.equip(id); }
+  buySword(id) { const G = this.G, s = SWORDS[id], d = G.save.data; if (d.swords.includes(id)) return this.equip(id); if (d.coins < s.price || !canBuy(s, d)) { G.audio.play('deny'); return false; } d.coins -= s.price; d.swords.push(id); G.audio.play('forge'); return this.equip(id); }
   equip(id) { const G = this.G; G.save.data.sword = id; G.save.write(); G.sword.setSkin(id); this.refreshStats(); G.audio.play('pick'); return true; }
   setPress(n) { const d = this.G.save.data; d.pressNow = clamp(n, 0, d.press); this.G.save.write(); }
 
@@ -182,7 +201,7 @@ export class Game {
 
   sim(dt, real) {
     const G = this.G;
-    G.hero.update(dt); G.sword.update(dt); G.beads.update(dt);
+    if (!G.ferry.step(real)) G.hero.update(dt); G.sword.update(dt); G.beads.update(dt);
     G.enemies.update(dt);
     if (this.state === 'play') G.director.update(dt); G.omen.update(dt);
     G.shots.update(dt); G.pickups.update(dt); G.powers.update(dt); G.finisher.update(dt, real);
@@ -190,7 +209,7 @@ export class Game {
   }
   draw(dt, real) {
     const G = this.G;
-    G.arch.begin();
+    G.arch.begin(); G.ferry.render();
     G.enemies.render(); G.beads.render(); G.omen.render(); G.shots.render(); G.pickups.render(); G.powers.render(); G.arch.mark(); G.debris.update(dt);
     G.arch.end();
     G.fx.update(dt); G.view.update(real); G.fx.texts.draw(dt); G.ui.update(real);

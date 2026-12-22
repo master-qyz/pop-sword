@@ -163,8 +163,8 @@ export class Sword {
     this.swing = this.thrust = null; this.queue = 0; this.raise = { t: 0, real: 0, phase: 'up', p0: this.pitch, hits: new Set() };
     G.audio.play('raise', { len: this.shown }); return true;
   }
-  /** 甩多远：鼠标按光标距离，其余按剑长 */
-  throwDist() { const G = this.G, I = G.input, h = G.hero, far = this.reach + 11; if (I.mode === 'mouse' && I.mouse.seen && !I.kbAim) { const p = I.groundPoint(I.mouse.x, I.mouse.y); if (p) return clamp(Math.hypot(p.x - h.x, p.z - h.z), 3, far); } const t = G.enemies.autoAim(h, far - 3.5); return clamp(t ? Math.hypot(t.x - h.x, t.z - h.z) : this.reach + 4, 3, far); }
+  /** 甩多远：鼠标按光标距离，触屏按拖了多远，其余按最近的怪 */
+  throwDist() { const G = this.G, I = G.input, h = G.hero, far = this.reach + 11; if (I.mode === 'touch' && I.drag.a !== null) return 3 + I.drag.k * (far - 3); if (I.mode === 'mouse' && I.mouse.seen && !I.kbAim) { const p = I.groundPoint(I.mouse.x, I.mouse.y); if (p) return clamp(Math.hypot(p.x - h.x, p.z - h.z), 3, far); } const t = G.enemies.autoAim(h, far - 3.5); return clamp(t ? Math.hypot(t.x - h.x, t.z - h.z) : this.reach + 4, 3, far); }
 
   /** 奥义「万丈」：剑暴涨并横扫数周 */
   tryUlt() {

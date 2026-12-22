@@ -8,6 +8,8 @@ import { gradientMap, outlineMat, shared } from '../render/toon.js';
 import { RNG, TAU, angOf, clamp, dist2, ease, lerp, rand } from '../core/util.js';
 
 const CELL = 4, M = new THREE.Matrix4(), K = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+/** 一段坐标跨哪些格。剑比岛还长时只走岛上那些格 */
+const cells = (v, r, R) => { const m = Math.ceil(R * 1.2 / CELL); return [Math.max(-m, Math.floor((v - r) / CELL)), Math.min(m, Math.floor((v + r) / CELL))]; };
 const key = (x, z) => ((Math.floor(x / CELL) + 512) << 10) | (Math.floor(z / CELL) + 512);
 
 // ———————————— 遮挡透视：高大物体挡住主角时，在主角周围开一个网点孔；贴脸的东西直接淡掉 ————————————
@@ -30,10 +32,12 @@ function patchSee(b) {
   b.out.material = seeOut;
 }
 
+const REGROW = [34, 20, 14, 9, 8]; // 每一站：砍掉的风景几秒后长回来。剑越长一刀扫得越多，得回得越快
+
 export class World {
   constructor(G) {
     this.G = G; this.group = new THREE.Group(); G.view.scene.add(this.group);
-    this.props = []; this.grid = new Map(); this.statics = new Map(); this.grass = null; this.flora = []; this.R = 60; this.wob = []; this.tick = [];
+    this.found = []; this.tag = 0; this.puddles = []; this.props = []; this.grid = new Map(); this.statics = new Map(); this.grass = null; this.flora = []; this.R = 60; this.wob = []; this.tick = [];
     this.lanes = []; this.popping = []; this.dead = []; this.decor = null; this.moon = null; this.wave = null; this.growT = 0;
     // 突破剑阶：新能砍的东西从脚下向外依次闪一下，"现在能砍它们了"
     G.bus.on('tier', (e) => { if (!e.down && e.first && G.hero) this.wave = { tier: e.tier, x: G.hero.x, z: G.hero.z, r: 0, n: 0 }; });
@@ -42,7 +46,7 @@ export class World {
 
   clear() {
     for (const b of this.statics.values()) b.dispose();
-    this.statics.clear(); this.props.length = 0; this.grid.clear(); this.tick.length = 0; this.grass = null; this.flora.length = 0; this.lanes.length = 0; this.popping.length = 0; this.dead.length = 0; this.wave = null; this.moon = null;
+    this.statics.clear(); this.props.length = 0; this.grid.clear(); this.tick.length = 0; this.grass = null; this.flora.length = 0; this.lanes.length = 0; this.popping.length = 0; this.dead.length = 0; this.puddles.length = 0; this.wave = null; this.moon = null;
     if (this.G.finisher) this.G.finisher.camLock = false; // 演出中途切关时兜底还原
     this.decor?.dispose(); this.decor = null; this.mask?.dispose(); this.mask = null;
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); // 不要 dispose 材质：three 会删掉着色器程序，下次进关得重编
@@ -51,7 +55,7 @@ export class World {
 
   load(def) {
     this.clear();
-    this.def = def;
+    this.def = def; this.fits = new Map();
     const rng = this.rng = new RNG(def.seed ?? 7);
     this.R = def.radius ?? 56;
     this.wob = def.shape ?? [[2, 0.05, rng.range(0, TAU)], [3, 0.045, rng.range(0, TAU)], [5, 0.025, rng.range(0, TAU)]];
@@ -165,15 +169,25 @@ export class World {
   }
 
   // ———————————— 可斩物 ————————————
-  /** o: { rot, scale(在 def.size 之上的随机倍率), lean(歪斜弧度), leanDir, tint(颜色倍乘), ghost(附属件：不参与命中与碰撞) } */
-  addProp(id, x, z, { rot = this.rng.range(0, TAU), scale = this.rng.range(0.88, 1.15), lean = 0, leanDir = 0, tint, ghost } = {}) {
-    const def = PROPS[id]; if (!def) throw new Error(`未知道具: ${id}`);
+  /**
+   * 任何一座岛都可能出现在任何一站，可斩物得跟着这一站的剑长走：剑还短时，太大的缩一圈、降到再长一阶就够得着；剑长了，风景也跟着长个儿。
+   * grade 直接指定：0 一上岛就能斩，1 得先长一阶；地标是这一站的盼头，一律按它来。标题背景没有站数，原样摆
+   */
+  fit(id, grade) {
+    const b = PROPS[id], d = this.def.depth; if (!b) throw new Error(`未知道具: ${id}`); if (d === undefined) return b;
+    const key = id + grade; let q = this.fits.get(key); if (q) return q;
+    const lv = d + 1 + (grade ?? (b.landmark ? 0 : 1)), tier = b.landmark ? Math.min(6, lv) : Math.min(b.tier, lv), n = tier - b.tier, k = n < 0 ? 0.86 ** -n : b.landmark ? 1.12 ** n : b.big ? 1 + 0.12 * Math.max(0, d - this.def.home) : 1;
+    q = k === 1 && !n ? b : { ...b, tier, r: b.r * k, size: (b.size ?? 1) * k, glow: b.glow && { c: b.glow.c, r: b.glow.r * k } }; this.fits.set(key, q); return q;
+  }
+  /** o: { rot, scale(在 def.size 之上的随机倍率), lean(歪斜弧度), leanDir, tint(颜色倍乘), ghost(附属件：不参与命中与碰撞), grade(见 fit) } */
+  addProp(id, x, z, { rot = this.rng.range(0, TAU), scale = this.rng.range(0.88, 1.15), lean = 0, leanDir = 0, tint, ghost, grade } = {}) {
+    const def = this.fit(id, grade);
     const a = this.G.arch.get(def.arch), size = scale * (def.size ?? 1), h = a.h * size;
     let b = this.statics.get(def.arch);
     if (!b) { this.statics.set(def.arch, (b = new SliceBatch(this.group, a.geo, { ...a.opts, max: def.max ?? 420 }))); patchSee(b); }
     Q.setFromAxisAngle(UP, rot); if (lean) Q.premultiply(Q2.setFromAxisAngle(AX.set(Math.cos(leanDir), 0, -Math.sin(leanDir)), lean));
     const m = new THREE.Matrix4().compose(P.set(x, 0, z), Q, S.setScalar(size)), color = tint === undefined ? undefined : new THREE.Color(tint);
-    const p = { id, def, arch: a, x, z, r: def.r * scale, h, m, batch: b, i: b.add(m, color), alive: true, flash: 0, scale: size, color, glow: -1, deadT: 0, pop: 1 };
+    const p = { id, def, arch: a, x, z, r: def.r * scale, h, m, batch: b, i: b.add(m, color), alive: true, flash: 0, scale: size, color, glow: -1, deadT: 0, pop: 1, tag: 0, ghost };
     if (p.i < 0) return null;
     if (def.glow) p.glow = this.decor?.glow(x, z, def.glow.r * scale, def.glow.c) ?? -1;
     this.props.push(p);
@@ -184,7 +198,7 @@ export class World {
   }
   /** 随机散布，避开已有物体与道路。o: { r0, r1, pad, clump(每簇数量), spread, a0, a1(方位范围) } */
   scatter(id, n, o = {}) {
-    const rng = this.rng, def = PROPS[id];
+    const rng = this.rng, def = this.fit(id);
     for (let i = 0; i < n; i++) {
       let cx = 0, cz = 0;
       for (let t = 0; t < 12; t++) {
@@ -198,7 +212,7 @@ export class World {
     }
   }
   /** 定点放置：位置被占 / 出岛 / 压路则跳过。o.force 忽略道路 */
-  put(id, x, z, o = {}) { const r = PROPS[id].r; if (this.outside(x, z, r + 0.8) || this.taken(x, z, r + (o.pad ?? 0.15)) || (!o.force && this.onLane(x, z, r * 0.6))) return null; return this.addProp(id, x, z, o); }
+  put(id, x, z, o = {}) { const r = this.fit(id, o.grade).r; if (this.outside(x, z, r + 0.8) || this.taken(x, z, r + (o.pad ?? 0.15)) || (!o.force && this.onLane(x, z, r * 0.6))) return null; return this.addProp(id, x, z, o); }
   /** 一片林子：以 (cx, cz) 为心、半径 r 内放 n 个，中心密外围疏 */
   grove(id, cx, cz, r, n, o = {}) { const rng = this.rng; for (let i = 0, t = 0; i < n && t < n * 6; t++) { const a = rng.range(0, TAU), d = r * rng.next() ** 0.75; if (this.put(id, cx + Math.sin(a) * d, cz + Math.cos(a) * d, o)) i++; } }
   /** 沿线等距摆放；朝向默认沿线。o.jit 随机偏移 */
@@ -210,8 +224,9 @@ export class World {
 
   taken(x, z, r) { for (const p of this.near(x, z, r + 3)) if (dist2(x, z, p.x, p.z) < (p.r + r) ** 2) return true; return false; }
   near(x, z, r) {
-    const out = this._near ??= new Set(); out.clear();
-    for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++) for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) { const c = this.grid.get(((gx + 512) << 10) | (gz + 512)); if (c) for (const p of c) if (p.alive) out.add(p); }
+    const out = this.found, tag = ++this.tag; out.length = 0; // 大家伙占好几格，盖个戳免得重复
+    const [x0, x1] = cells(x, r, this.R), [z0, z1] = cells(z, r, this.R);
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const c = this.grid.get(((gx + 512) << 10) | (gz + 512)); if (c) for (const p of c) if (p.alive && p.tag !== tag) { p.tag = tag; out.push(p); } }
     return out;
   }
 
@@ -234,7 +249,7 @@ export class World {
 
   cutProp(p, dir, o = {}) {
     const G = this.G, def = p.def;
-    p.alive = false; p.batch.hide(p.i); p.deadT = 0; if (this.def?.regrow && (!def.landmark || this.def.endless)) this.dead.push(p);
+    p.alive = false; p.batch.hide(p.i); p.deadT = 0; if (!def.landmark && !p.ghost) this.dead.push(p);
     if (p.glow >= 0) this.decor?.glowOff(p.glow);
     const vertical = o.kind === 'thrust';
     const y = clamp(p.h * rand(0.22, 0.42), 0.35, 2.4 + p.h * 0.12);
@@ -277,13 +292,13 @@ export class World {
 
   /** 让被砍掉的东西重新冒出来 */
   revive(p) { p.alive = true; p.again = true; p.flash = 0; p.pop = 0; this.popping.push(p); if (p.glow >= 0) this.decor?.glowOn(p.glow); }
-  /** 每 0.4 秒检查一次：砍掉超过 def.regrow 秒、且附近没人的就长回来 */
+  /** 每 0.4 秒检查一次：砍掉够久、且附近没人的就长回来 */
   regrow(dt) {
     const G = this.G, D = this.dead; for (const p of D) p.deadT += dt;
     if ((this.growT -= dt) > 0) return; this.growT = 0.4;
-    const far = Math.min(9, G.sword.reach * 0.35); // 别在脚边冒，留到前方去砍
+    const far = Math.min(9, G.sword.reach * 0.35), T = REGROW[Math.min(this.def.depth, REGROW.length - 1)]; // 别在脚边冒，留到前方去砍
     for (let i = 0, n = 0; i < D.length && n < 9; i++) {
-      const p = D[i]; if (p.deadT < this.def.regrow * (1 + p.def.tier * 0.15)) continue;
+      const p = D[i]; if (p.deadT < T * (1 + p.def.tier * 0.15)) continue;
       if (dist2(p.x, p.z, G.hero.x, G.hero.z) < (p.r + 3.5 + far) ** 2 || G.enemies.targets.some((t) => dist2(p.x, p.z, t.x, t.z) < (p.r + t.r + 0.4) ** 2)) continue;
       D.splice(i--, 1); this.revive(p); G.fx.dust(p.x, 0.2, p.z, 5, p.r); n++;
     }
@@ -309,7 +324,7 @@ export class World {
     }
     for (const p of this.props) if (p.flash > 0) { p.flash = Math.max(0, p.flash - dt * 5); p.batch.setFlash(p.i, Math.min(1, p.flash)); }
     for (let i = this.popping.length - 1; i >= 0; i--) { const p = this.popping[i]; p.pop += dt * 2.4; if (!p.alive || p.pop >= 1) { if (p.alive) p.batch.setMatrix(p.i, p.m); this.popping.splice(i, 1); continue; } p.batch.setMatrix(p.i, M.multiplyMatrices(p.m, K.makeScale(ease.outBack(p.pop), ease.outBack(Math.min(1, p.pop * 1.15)), ease.outBack(p.pop)))); }
-    if (this.def?.regrow && G.game.state === 'play') this.regrow(dt);
+    if (this.def?.depth !== undefined && G.game.state === 'play') this.regrow(dt);
     for (const b of this.statics.values()) b.flush();
     this.grass?.update(dt); for (const f of this.flora) f.update(dt);
     this.see();
@@ -430,8 +445,8 @@ class Grass {
     this.col = flower ? g.colors : [g.c1, g.c0, g.c2 ?? g.c1]; this.dirty = false; this.T = { x: 0, z: 0 }; this.ri = 0;
   }
   cut(x, z, R, test) {
-    const G = this.w.G, T = this.T; let fx = 0, cut = 0;
-    for (let gx = Math.floor((x - R) / CELL); gx <= Math.floor((x + R) / CELL); gx++) for (let gz = Math.floor((z - R) / CELL); gz <= Math.floor((z + R) / CELL); gz++) {
+    const G = this.w.G, T = this.T, [x0, x1] = cells(x, R, this.w.R), [z0, z1] = cells(z, R, this.w.R); let fx = 0, cut = 0;
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
       const b = this.cell.get(((gx + 512) << 10) | (gz + 512)); if (!b) continue;
       for (const i of b) {
         if (!this.up[i]) continue;
@@ -439,7 +454,7 @@ class Grass {
         if (test(T, 0.15) < 0) continue;
         this.up[i] = 0; this.a.array[i * 4 + 2] *= 0.22; cut++;
         if (fx < 7 && Math.random() < 0.5) { fx++; G.fx.leaves(T.x, 0.4, T.z, 2, this.col); }
-        if (Math.random() < 0.008) G.pickups.add('coin', T.x, T.z, 1);
+        if (Math.random() < 0.008) G.pickups.add('coin', T.x, T.z, G.stage?.def.coinMul ?? 1);
       }
     }
     if (cut) { this.dirty = true; G.sword.grow(BAL.grassGrow * Math.min(cut, 25)); G.audio.play('grass', { n: cut }); }
