@@ -4,7 +4,7 @@ import { SWORDS } from '../content/swords.js';
 import { ENEMIES } from '../content/enemies/index.js';
 import { TIERS } from '../content/tiers.js';
 import { KINDS, RANK, MAX_LV } from '../content/kinds.js';
-import { DEPTH, ferry, guest, island } from '../content/islands.js';
+import { DEPTH, ferry, guest, island, openOmen } from '../content/islands.js';
 import { MAX_PRESS, pressIsland } from '../content/press.js';
 import { foeId, foeName } from '../content/foes.js';
 import { computeStats } from './stats.js';
@@ -40,7 +40,7 @@ export class Game {
   /** 载入关卡场景（标题背景也用它）。def 为 STAGES 里的原始定义，或 island() 调过强度的 */
   loadStage(def) {
     const G = this.G;
-    G.finisher.abort(); G.director.boss?.dispose?.(); G.director.boss = null; G.beads.clearField();
+    G.finisher.abort(); G.director.boss?.dispose?.(); G.director.boss = null; G.beads.clearField(); G.omen?.clear();
     G.enemies.clear(); G.shots.clear(); G.pickups.clear(); G.debris.clear(); G.splits.clear(); G.fx.clear(); G.time.reset();
     G.world.clear(); G.arch.clear();
     G.stage = { def, i: STAGES.indexOf(def.base ?? def) };
@@ -72,17 +72,17 @@ export class Game {
     d.carry = null; d.totals.runs++; for (const f of d.foes) f.left--; d.foes = d.foes.filter((f) => f.left > 0); G.save.write();
     this.refreshStats(); G.sword.reset(); G.hero.reset(0, 0); G.powers.reset();
     if (carry && KINDS[carry.k]) G.run.carry = { k: carry.k, id: carry.id, lv: Math.max(1, (carry.lv ?? 1) - 1) };
-    this.enter(STAGES[0]);
+    this.enter(STAGES[0], { omen: openOmen(d.totals.runs) });
     if (G.run.carry) { const c = G.run.carry; G.beads.push(G.beads.make(c.k, c.lv, c.id, { pop: 1.5 })); }
   }
   /** 上岸 */
   enter(base, o = {}) {
-    const G = this.G, r = G.run, def = pressIsland(island(base, r.depth, { guests: o.guest ? [guest(o.guest, 2.2)] : [] }), r.press);
+    const G = this.G, r = G.run, def = pressIsland(island(base, r.depth, { omen: o.omen, guests: o.guest ? [guest(o.guest, 2.2)] : [] }), r.press);
     r.lands.push(base.id); this.loadStage(def); this.refreshStats();
     const h = G.hero, keep = { hp: h.hp, maxHp: h.maxHp }; h.reset(0, 0); if (r.depth) Object.assign(h, keep); h.iframe = 1.2;
     Object.assign(G.sword, { swing: null, thrust: null, raise: null, ultState: null, forced: null, overrideLen: null, queue: 0, cool: 0 }); G.sword.visible(true); G.sword.trail.clear(); G.sword.trail2.clear(); G.powers.clearFx();
     G.input.flush(); G.view.focus.set(0, 0.8, 0); G.view.dist = 40;
-    G.director.start(def);
+    G.director.start(def); G.omen.start(def);
     G.ui.show(null); G.ui.hud(true); this.setState('play'); this.overT = 0;
     G.audio.music(def.music ?? 'meadow');
     G.bus.emit('stageStart', def);
@@ -96,7 +96,7 @@ export class Game {
   land(i) {
     const G = this.G, q = this.isles?.[i]; if (this.state !== 'cross' || !q?.ok) return false;
     G.ui.show(null);
-    q.gift.apply(G, q.gift); this.enter(q.def, { guest: q.guest }); return true;
+    q.gift.apply(G, q.gift); this.enter(q.def, { guest: q.guest, omen: q.omen }); return true;
   }
   /** 放弃本局重来 */
   restart() { const b = this.G.beads.best(); this.begin({ carry: b && { k: b.k, lv: b.lv, id: b.id } }); }
@@ -127,7 +127,7 @@ export class Game {
   finish(win) {
     const G = this.G, d = G.save.data, res = this.record(win), S = STAGES[G.stage.i];
     G.beads.settle(); // 地上和贼手里的也算你的
-    res.beads = G.beads.list.map((b) => ({ k: b.k, lv: b.lv, id: b.id })); res.almost = this.almost(); res.land = S;
+    res.beads = G.beads.list.map((b) => ({ k: b.k, lv: b.lv, id: b.id })); res.almost = win ? [] : this.almost(); res.land = S;
     if (!win) {
       const top = res.beads.reduce((m, b) => (!m || b.lv >= m.lv ? b : m), null), id = foeId(G.run.killer, G.stage.def.table);
       if (top && top.lv >= 2) { const f = { id, name: foeName(id), land: S.id, bead: top, left: 4 }; d.foes = [...d.foes.filter((q) => q.land !== S.id), f].slice(-2); res.foe = f; }
@@ -140,7 +140,8 @@ export class Game {
   almost() {
     const G = this.G, D = G.director, L = G.beads.list, out = [], nx = TIERS[G.sword.tierBest + 1];
     if (D.phase === 'boss' && D.boss) out.push([D.boss.frac < 0.4 ? 9 : 4, `${D.boss.name}只剩 ${Math.max(1, Math.ceil(D.boss.frac * 100))}% 的血`]);
-    for (let i = 0; i + 1 < L.length; i++) { const a = L[i], b = L[i + 1]; if (a.k === b.k && a.lv === b.lv && a.lv < MAX_LV) { out.push([3 + a.lv * 2, `再来一只${RANK[a.lv]}${ENEMIES[b.id].name}，就合出${RANK[a.lv + 1]}${ENEMIES[b.id].name}`]); break; } }
+    const pair = [...L].sort((a, b) => b.lv - a.lv).find((b) => b.lv < MAX_LV && G.beads.kin(b) === 2);
+    if (pair) { const n = ENEMIES[pair.id].name; out.push([3 + pair.lv * 2, `再来一只${RANK[pair.lv]}${n}，就合出${RANK[pair.lv + 1]}${n}`]); }
     if (D.phase === 'hunt' && D.def.goal - G.run.goal <= 3) out.push([5, `再攒 ${D.def.goal - G.run.goal} 分，${D.def.name}的老大就出来了`]);
     if (nx && nx.min - G.sword.best < 2.5) out.push([4, `再长 ${(nx.min - G.sword.best).toFixed(1)} 米，就多一个孔`]);
     const best = G.save.data.best.len; if (best > G.sword.peak && best - G.sword.peak < 3) out.push([6, `离你的最长纪录只差 ${(best - G.sword.peak).toFixed(1)} 米`]);
@@ -183,14 +184,14 @@ export class Game {
     const G = this.G;
     G.hero.update(dt); G.sword.update(dt); G.beads.update(dt);
     G.enemies.update(dt);
-    if (this.state === 'play') G.director.update(dt);
+    if (this.state === 'play') G.director.update(dt); G.omen.update(dt);
     G.shots.update(dt); G.pickups.update(dt); G.powers.update(dt); G.finisher.update(dt, real);
     G.world.update(dt); G.splits.update(dt);
   }
   draw(dt, real) {
     const G = this.G;
     G.arch.begin();
-    G.enemies.render(); G.beads.render(); G.shots.render(); G.pickups.render(); G.powers.render(); G.arch.mark(); G.debris.update(dt);
+    G.enemies.render(); G.beads.render(); G.omen.render(); G.shots.render(); G.pickups.render(); G.powers.render(); G.arch.mark(); G.debris.update(dt);
     G.arch.end();
     G.fx.update(dt); G.view.update(real); G.fx.texts.draw(dt); G.ui.update(real);
     G.audio.setIntensity(clamp01((G.sword.len - 2) / 24));

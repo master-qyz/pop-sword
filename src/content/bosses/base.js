@@ -14,10 +14,17 @@ export class Boss {
     this.dying = false;
     this.warns = [];
   }
+  /** 露破绽：大招放空、撞晕之类的时候调用。sec 秒内挨一下右键（串），会被扯下一块，变成一颗大级的怪挂到剑上。每次破绽只扯一块 */
+  expose(sec) { if (this.dying) return; this.openT = sec; this.G.bus.emit('bossOpen', { boss: this, sec }); }
+  /** 右键捅中时由剑调用：破绽期内返回 { k, lv, id }，否则 null。子类设 o.kind（种）、o.food（长相用的敌人 id） */
+  tear(t) {
+    if (!(this.openT > 0) || !this.o.kind) return null; this.openT = 0; const G = this.G;
+    G.time.slow(0.3, 0.25); G.view.shake(0.5); G.audio.play('bite', { x: this.x }); this.onTear?.(t); G.bus.emit('bossTear', { boss: this }); return { k: this.o.kind, lv: 2, id: this.o.food };
+  }
   /** 注册一个可命中部位。p: { r, h, x, z, onHit(hit)->{blocked}?, mul(伤害倍率) } */
   part(p) {
     const boss = this;
-    const t = { x: this.x, z: this.z, r: 1, h: 2, alive: true, boss: true, growMul: 1.6, ultMul: 1, mul: 1, ...p };
+    const t = { x: this.x, z: this.z, r: 1, h: 2, alive: true, boss: true, owner: this, growMul: 1.6, ultMul: 1, mul: 1, ...p };
     t.takeHit = (hit) => boss.hit(t, hit);
     this.parts.push(t); this.G.enemies.addTarget(t);
     return t;
@@ -65,7 +72,7 @@ export class Boss {
 
   /** 子类实现 think(dt)（AI）与 pose(dt)（动画）；基类处理公共计时 */
   update(dt) {
-    this.t += dt; this.st += dt; this.flash = Math.max(0, this.flash - dt * 7);
+    this.t += dt; this.st += dt; if (this.openT > 0) this.openT -= dt; this.flash = Math.max(0, this.flash - dt * 7);
     if (!this.dying) this.think(dt);
     this.pose(dt);
     this.mat.userData.flash.value = this.flash * 0.75;

@@ -18,7 +18,10 @@ export function pressIsland(def, p) {
   if (p >= 2) def.rate = def.rate.map((v) => v * 1.2);
   if (p >= 3) def.wind *= 0.85;
   if (p >= 4) def.goal = Math.round(def.goal * 1.25);
+  if (p >= 5) def.loseN = 2;
   if (p >= 7) def.bossHpMul *= 1.35;
+  if (p >= 8) def.stealT = 1;
   if (p >= 9) def.heat *= 0.5;
+  if (p >= 10) def.extraHurt = 1;
   return def;
 }

@@ -27,11 +27,11 @@ export class Director {
   get progress() { return clamp01(this.G.run.goal / this.def.goal); }
   /** 合体、奇招得分。猎的阶段才算 */
   score(n) {
-    const G = this.G; if (!n || this.phase !== 'hunt' || G.game.state !== 'play') return;
+    const G = this.G; if (!n || this.phase !== 'hunt' || G.game.state !== 'play') return; n += this.def.omen?.score ?? 0;
     G.run.goal = Math.min(this.def.goal, G.run.goal + n); G.bus.emit('goal', { now: G.run.goal, max: this.def.goal, add: n });
   }
   /** 挨一下额外掉几颗心（剑压） */
-  get rage() { return this.G.run?.extraHurt ?? 0; }
+  get rage() { return this.def?.extraHurt ?? 0; }
 
   update(dt) {
     const G = this.G, d = this.def;
@@ -62,7 +62,7 @@ export class Director {
   // ———————————— 突袭 ————————————
   /** 剑再长也挡不住从天上来的：隔几秒点几只小怪扑过来。越往后、待得越久，扑得越勤越多 */
   raid() {
-    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.5, 3, 2.6, 2.3][d] * 0.9 ** k) * rand(0.85, 1.15);
+    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.5, 3, 2.6, 2.3][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
     const R = Math.max(14, G.sword.reach + 6), pool = E.list.filter((e) => E.canLeap(e) && Math.hypot(e.x - h.x, e.z - h.z) < R && Math.hypot(e.x - h.x, e.z - h.z) > 3); if (!pool.length) { this.raidT = 0.8; return; }
     const n = Math.min(pool.length, 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.5 ? 'lead' : 'chase', a0 = rand(TAU);
     for (let i = 0; i < n; i++) {
@@ -74,12 +74,12 @@ export class Director {
   // ———————————— 魂潮 ————————————
   soulTide() {
     const G = this.G; if (this.souls.some((e) => e.alive)) { this.soulT = 3; return; }
-    this.soulT = SOUL_GAP;
+    const om = this.def.omen, N = om?.souls ?? 3; this.soulT = SOUL_GAP * (om?.tideK ?? 1);
     // 一只当地的、一只剑上已有的、一只外来的：总有一只能接上构筑
     const own = kindsOf(this.def), mine = [...new Set(G.beads.list.map((b) => b.k))], ks = new Set(); if (mine.length) ks.add(pick(mine)); ks.add(pick(own));
-    while (ks.size < 3) ks.add(pick(KIND_IDS));
+    while (ks.size < N) ks.add(pick(KIND_IDS));
     const a0 = rand(TAU), R = Math.min(G.sword.reach * 0.8 + 3, 12); this.souls = [...ks].map((k, i) => {
-      const a = a0 + i / 3 * TAU, o = { x: G.hero.x + Math.sin(a) * R, z: G.hero.z + Math.cos(a) * R }; G.world.clampIn(o, 2);
+      const a = a0 + i / N * TAU, o = { x: G.hero.x + Math.sin(a) * R, z: G.hero.z + Math.cos(a) * R }; G.world.clampIn(o, 2);
       const e = G.enemies.spawn(KINDS[k].food, o.x, o.z, { scale: 1.5, soul: true, lv: 2 }); G.fx.ring(o.x, o.z, 3, { color: KINDS[k].color, life: 0.5 }); G.fx.stars(o.x, 1, o.z, 12, KINDS[k].color); return e;
     });
     G.audio.play('soul'); G.bus.emit('soul', { list: this.souls });
@@ -146,7 +146,7 @@ export class Director {
       else if (form === 'line') { const row = i % 2, u = (i - (n - 1) / 2) * 1.05, q = r + row * 1.5; o.x = h.x + Math.sin(a) * q + Math.cos(a) * u; o.z = h.z + Math.cos(a) * q - Math.sin(a) * u; }
       else { const b = rand(TAU), q = rand(0.3, form === 'flock' ? 0.8 + n * 0.17 : 1.2 + n * 0.26); o.x = cx + Math.sin(b) * q; o.z = cz + Math.cos(b) * q; }
       w.clampIn(o, 2); if (w.blocked(o.x, o.z, 0.3)) { const f = w.randomNear(o.x, o.z, 0.5, 3.5, 6); o.x = f.x; o.z = f.z; }
-      G.enemies.spawn(e.id, o.x, o.z, { scale: e.scale, hpMul: this.hpK });
+      G.enemies.spawn(e.id, o.x, o.z, { scale: (e.scale ?? 1) * (this.def.omen?.scale ?? 1), lv: this.def.omen?.lv, hpMul: this.hpK });
     }
   }
 
@@ -156,7 +156,7 @@ export class Director {
   elite() {
     const G = this.G, p = this.prog, pool = this.table.filter((e) => p >= (e.from ?? 0) && !ENEMIES[e.id].noElite).map((e) => [e, e.w]);
     const e = pickWeighted(pool), o = G.world.randomNear(G.hero.x, G.hero.z, 9, 14);
-    G.enemies.spawn(e.id, o.x, o.z, { elite: true, scale: e.scale, hpMul: this.hpK * 0.7 });
+    G.enemies.spawn(e.id, o.x, o.z, { elite: true, scale: (e.scale ?? 1) * Math.min(1, this.def.omen?.scale ?? 1), hpMul: this.hpK * 0.7 });
     // 精英带一圈小弟，砍它顺手扫一片
     const esc = this.table.find((q) => q.id !== e.id && p >= (q.from ?? 0) && !q.max) ?? e; this.pack({ ...esc, form: 'arc' }, 5, Math.atan2(o.x - G.hero.x, o.z - G.hero.z));
     G.bus.emit('elite', ENEMIES[e.id]); G.audio.play('elite');

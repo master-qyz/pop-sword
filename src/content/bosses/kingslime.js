@@ -7,7 +7,7 @@ import { TAU, clamp, ease, rand } from '../../core/util.js';
 
 export class KingSlime extends Boss {
   constructor(G, x, z) {
-    super(G, x, z, { id: 'kingslime', name: '史莱姆大王', hp: 1500, color: 0x6fc4ff });
+    super(G, x, z, { kind: 'slime', food: 'slime', id: 'kingslime', name: '史莱姆大王', hp: 1500, color: 0x6fc4ff });
     const body = toonMesh(merge([
       { g: dome(1, 26, 14, 0.64), c: 0x2a78e8, ct: 0x9fe6ff, p: [0, 0.34, 0] },
       { g: sph(0.13, 10, 8), c: 0x24123f, p: [-0.3, 0.62, 0.86], s: [0.9, 1.5, 0.5] }, { g: sph(0.13, 10, 8), c: 0x24123f, p: [0.3, 0.62, 0.86], s: [0.9, 1.5, 0.5] },

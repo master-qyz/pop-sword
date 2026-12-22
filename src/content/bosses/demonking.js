@@ -120,7 +120,7 @@ export class DemonKing extends Boss {
     return true;
   }
   constructor(G, x, z) {
-    super(G, x, z, { id: 'demonking', name: '噬月魔王', hp: 6500, color: 0xc46bff, cut: 0xff5ab0 });
+    super(G, x, z, { kind: 'fire', food: 'imp', id: 'demonking', name: '噬月魔王', hp: 6500, color: 0xc46bff, cut: 0xff5ab0 });
     defineArch(G);
     // 站到场地偏北侧
     this.x = clamp(x, -8, 8); this.z = Math.min(z, G.hero.z - 9, -5); G.world.clampIn(this, 8);

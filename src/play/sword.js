@@ -8,6 +8,7 @@ import { TAU, angDiff, angOf, clamp, damp, dampAng, ease, rand } from '../core/u
 
 export const HAND = 0.5;   // 剑身起点离主角中心的距离
 const C = new THREE.Color();
+const D0 = (t, h) => Math.max(0, Math.hypot(t.x - h.x, t.z - h.z) - HAND);
 
 export class Sword {
   constructor(G) {
@@ -147,6 +148,8 @@ export class Sword {
     if (got) { h.iframe = Math.max(h.iframe, 0.28); G.time.hitstop(0.045); G.view.shake(0.12); }
     if (hard?.alive) {
       T.hits.add(hard); G.combat.strike(hard, { kind: 'thrust', dmg: full ? 1.8 : 3, ang: T.ang, dir: T.ang, sign: 1, tip: true, knock: 1.6 });
+      const piece = hard.owner?.tear?.(hard); // Boss 露破绽时一戳，扯下一块
+      if (piece) { if (B.want(piece.k, piece.lv) === 'full') G.bus.emit('beadfull', { e: null }); else { B.push(B.make(piece.k, piece.lv, piece.id, { z: D0(hard, h), size: 1.4 })); G.audio.play('skewer', { x: hard.x, lv: 2, n: 1 }); G.bus.emit('skewer', { bead: B.list.at(-1), e: null }); h.iframe = Math.max(h.iframe, 0.5); } }
       if (full) { G.bus.emit('beadfull', { e: full }); G.fx.text(h.x, 2.8, h.z, '孔满了', { size: 24, color: '#ffd1d9', life: 0.8 }); }
     }
     const len = HAND + this.shown * T.mul; G.world.arc(h.x, h.z, len, (q, r) => { const dx = q.x - h.x, dz = q.z - h.z, s = Math.sin(T.ang), c = Math.cos(T.ang), f = dx * s + dz * c; return f > -r && f < len + r && Math.abs(dx * c - dz * s) < 0.5 + r ? f : -1; }, T.hits, { kind: 'thrust', sign: 1, ang: T.ang });

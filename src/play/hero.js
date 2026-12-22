@@ -150,11 +150,11 @@ export class Hero {
     const ev = { dmg: dmg + G.director.rage, cancel: false, x: fx, z: fz };
     G.bus.emit('prehurt', ev);
     if (ev.cancel) { this.iframe = 0.5; return false; }
-    this.hp -= ev.dmg; this.iframe = (o.iframe ?? 1.1) * (1 + 0.25 * (G.run?.gift ?? 0)); this.flash = 1;
+    this.hp -= ev.dmg; this.iframe = o.iframe ?? 1.1; this.flash = 1;
     const a = angOf(this.x - fx, this.z - fz);
     const kick = Math.max(11, ((o.push ?? 0) - Math.hypot(this.x - fx, this.z - fz)) * 13);
     this.vx += Math.sin(a) * kick; this.vz += Math.cos(a) * kick;
-    const lost = G.sword.chip(G.stats.chipFrac); G.beads.knock(fx, fz, lost);
+    const lost = G.sword.chip(G.stats.chipFrac); for (let i = 0; i < (G.stage.def.loseN ?? 1); i++) G.beads.knock(fx, fz, i ? 0 : lost);
     G.sword.swing = G.sword.raise = null; G.run.killer = G.enemies.acting?.id ?? G.director.boss?.id ?? null;
     G.run.hurts++;
     G.time.hitstop(0.1); G.view.shake(0.55); G.audio.play('hurt');

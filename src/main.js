@@ -21,6 +21,7 @@ import { Director } from './play/director.js';
 import { Finisher } from './play/finisher.js';
 import { Powers } from './play/powers.js';
 import { Beads } from './play/beads.js';
+import { Omen } from './play/omen.js';
 import { Game } from './play/game.js';
 import { computeStats } from './play/stats.js';
 import { registerEnemies } from './content/enemies/index.js';
@@ -44,7 +45,7 @@ G.shots = new Shots(G); G.pickups = new Pickups(G);
 G.hero = new Hero(G); G.sword = new Sword(G);
 G.director = new Director(G); G.finisher = new Finisher(G); G.powers = new Powers(G); G.beads = new Beads(G);
 G.game = new Game(G);
-G.ui = new UI(G);
+G.ui = new UI(G); G.omen = new Omen(G);
 window.G = G;
 
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => G.audio.unlock(), { passive: true });

@@ -158,7 +158,7 @@ export class SwordSaint extends Boss {
     return true;
   }
   constructor(G, x, z) {
-    super(G, x, z, { id: 'swordsaint', name: '无锋剑圣', hp: 4600, color: 0xff5a78, cut: 0xff5a78 });
+    super(G, x, z, { kind: 'wave', food: 'swordling', id: 'swordsaint', name: '无锋剑圣', hp: 4600, color: 0xff5a78, cut: 0xff5a78 });
     defineArch(G);
     const mk = (geo, mat = this.mat) => toonMesh(geo, { mat });
     this.rig = new THREE.Group(); this.rig.scale.setScalar(S); this.group.add(this.rig);

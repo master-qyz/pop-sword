@@ -204,8 +204,8 @@ export class Enemies {
       if (h.alive && dist2(e.x, e.z, h.x, h.z) < (q.r + h.r * h.scale * 0.5) ** 2) h.hurt(1, e.x, e.z);
       return true;
     }
-    if (q.t > 0.7) { e.leap = null; e.state = 'idle'; e.st = 0; e.cd = rand(0.5, 1.2); return false; }
-    e.tiltZ = Math.sin(q.t * 22) * 0.16 * (1 - q.t); e.x += e.vx * dt; e.z += e.vz * dt; const f = Math.exp(-6.5 * dt); e.vx *= f; e.vz *= f;
+    if (q.t > 0.7 + (G.stage.def.omen?.daze ?? 0)) { e.leap = null; e.state = 'idle'; e.st = 0; e.cd = rand(0.5, 1.2); return false; }
+    e.tiltZ = Math.sin(q.t * 22) * 0.16 * Math.max(0.3, 1 - q.t); e.x += e.vx * dt; e.z += e.vz * dt; const f = Math.exp(-6.5 * dt); e.vx *= f; e.vz *= f;
     return true;
   }
   /** 魂潮里的发光怪：在主角身边绕，不伤人；有一只被串走，其余拔腿就跑 */

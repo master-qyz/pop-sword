@@ -528,3 +528,4 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .dmenu{flex-direction:row}
 .port .isles{flex-direction:column}
 .dexg{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}.dk{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;background:var(--paper);border:.22rem solid var(--ink);padding:.6rem}.dk em{font-size:1.1rem;width:100%}.dexl{display:grid;grid-template-columns:repeat(5,1fr);gap:.6rem}.dexl div{background:var(--paper);border:.22rem solid var(--ink);padding:.4rem;font-size:1.6rem}.dexl .no{opacity:.6}.dexl em{font-size:1rem}
+.dusk{position:absolute;inset:0;display:none;pointer-events:none}

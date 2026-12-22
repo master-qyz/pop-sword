@@ -1,6 +1,7 @@
 // 一局五座岛：每一站的强度（与去哪座岛无关）、各岛自己的修正、渡口的选项。
 import { STAGES } from './stages/index.js';
 import { KIND_OF, KINDS } from './kinds.js';
+import { OMENS, omensOf } from './omens.js';
 import { pick, rand } from '../core/util.js';
 
 /**
@@ -21,10 +22,10 @@ const HP_K = { s1: 1, s2: 0.95, s3: 0.75, s4: 0.62, s5: 0.55 };
 
 /** 把一座岛放到第 depth 站：返回给世界、导演、敌人用的关卡定义（不改动原始定义） */
 export function island(base, depth, o = {}) {
-  const d = DEPTH[Math.min(depth, DEPTH.length - 1)];
+  const d = DEPTH[Math.min(depth, DEPTH.length - 1)], q = OMENS[o.omen] ?? {}, nK = q.nK ?? 1;
   return {
-    ...base, base, depth, hpMul: d.hp * HP_K[base.id], bossHpMul: d.bossHp / BOSS_BASE[base.boss], goal: d.goal, cap: d.cap, alive: d.alive, rate: d.rate, wind: d.wind, haste: d.haste, tough: d.tough, swarm: d.swarm, heat: d.heat,
-    killK: d.killK, coinMul: d.coinMul, elites: [0.4, 0.8], table: [...base.table, ...(o.guests ?? [])], guests: o.guests ?? [], ultK: 1,
+    ...base, base, depth, omen: OMENS[o.omen] ?? null, mutate: q.mutate, hpMul: d.hp * HP_K[base.id] * (q.hpK ?? 1), bossHpMul: d.bossHp / BOSS_BASE[base.boss], goal: Math.round(d.goal * (q.goalK ?? 1)), cap: d.cap, alive: d.alive.map((v) => v * nK), rate: d.rate.map((v) => v * nK), wind: d.wind, haste: d.haste, tough: d.tough, swarm: d.swarm, heat: d.heat * (q.heatK ?? 1),
+    killK: d.killK, coinMul: d.coinMul, elites: q.elites ?? [0.4, 0.8], table: [...base.table, ...(o.guests ?? [])], guests: o.guests ?? [], ultK: 1,
   };
 }
 
@@ -47,15 +48,17 @@ export const GIFTS = {
 const REACH = [0, 0.82, 1.12]; // 近、中、远：需要的剑长相对"这一站大概该有的剑长"
 const TYPICAL = [0, 7.5, 12, 17.5, 25];
 
-/** 渡口摆出三座岛。返回 [{ def, need, gift, guest, kinds, ok }]，从近到远 */
+/** 第一座岛永远是青草岛，打过几把以后它也会带上天象，免得每把开头都一样 */
+export const openOmen = (runs) => (runs < 3 ? null : Math.random() < 0.3 ? null : pick(omensOf(Math.random() < 0.7 ? 1 : 2)));
+/** 渡口摆出三座岛。返回 [{ def, need, gift, guest, omen, kinds, ok }]，从近到远：越远天象越凶，礼也越厚 */
 export function ferry(G) {
   const run = G.run, next = run.depth; // cross() 已经把站数加过了
   if (next >= DEPTH.length - 1) return [{ def: STAGES[STAGES.length - 1], need: 0, gift: GIFTS.heal, guest: null, kinds: kindsOf(STAGES[STAGES.length - 1]), ok: true, final: true }];
   const mid = STAGES.slice(0, -1), cur = G.stage.def.base, fresh = mid.filter((s) => s !== cur && !run.lands.includes(s.id)), seen = mid.filter((s) => s !== cur && run.lands.includes(s.id)), out = [];
-  const bag = [...shuffle(fresh), ...shuffle(seen)], gifts = [0, 1, 2].map((far) => Object.values(GIFTS).filter((g) => g.far === far && !(g.id === 'heal' && G.hero.hp >= G.hero.maxHp) && !(g.id === 'slot' && G.beads.slots >= 9)));
+  const bag = shuffle([...shuffle(fresh), ...shuffle(seen)].slice(0, 3)), used = new Set(G.stage.def.omen ? [G.stage.def.omen.id] : []), gifts = [0, 1, 2].map((far) => Object.values(GIFTS).filter((g) => g.far === far && !(g.id === 'heal' && G.hero.hp >= G.hero.maxHp) && !(g.id === 'slot' && G.beads.slots >= 9)));
   for (let i = 0; i < 3; i++) {
-    const def = bag[i % bag.length], own = kindsOf(def), foreign = Object.keys(KINDS).filter((k) => !own.includes(k)), need = Math.round(TYPICAL[next] * REACH[i] * 2) / 2, k = i ? pick(foreign) : null;
-    out.push({ def, need, gift: { ...pick(gifts[i]), kind: k ?? pick(own) }, guest: k, kinds: own, ok: G.sword.best >= need });
+    const def = bag[i % bag.length], own = kindsOf(def), foreign = Object.keys(KINDS).filter((k) => !own.includes(k)), need = Math.round(TYPICAL[next] * REACH[i] * 2) / 2, k = i ? pick(foreign) : null, sky = i === 0 && Math.random() < 0.5 ? null : pick(omensOf(i === 2 ? 2 : 1).filter((q) => !used.has(q))); used.add(sky);
+    out.push({ def, need, gift: { ...pick(gifts[i]), kind: k ?? pick(own) }, guest: k, omen: sky, kinds: own, ok: G.sword.best >= need });
   }
   return out;
 }

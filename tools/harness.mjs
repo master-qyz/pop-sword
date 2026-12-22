@@ -1,7 +1,7 @@
 // 自动化试玩/截图工具。用法见 docs/DESIGN.md。
 //   import { open } from './harness.mjs'
 //   const t = await open({ w: 1280, h: 720 });  // 手动步进模式
-//   await t.ev(() => G.game.startStage(0)); await t.step(60); await t.shot('/path/a.png'); await t.close();
+//   await jump(t, { land: 's3', depth: 2, len: 14, beads: [['slime', 3], ['frost', 2]] }); await t.step(60); await t.shot('/path/a.png'); await t.close();
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { serve } from './serve.mjs';
@@ -27,6 +27,20 @@ export async function open({ w = 1280, h = 720, dpr = 1, port = 0, touch = false
     close: async () => { await browser.close(); srv.close(); if (errors.length) console.log('ERRORS:\n' + [...new Set(errors)].slice(0, 12).join('\n')); },
   };
 }
+
+/**
+ * 直接跳到某一站：land 岛 id（s1..s5）、depth 第几站（0..4）、len 剑长、beads 剑上的怪 [[种, 级]…]（靠柄在前）、omen 天象 id、boss 直接打 Boss、press 剑压、hp 血
+ * 不给 len 时用这一站该有的剑长
+ */
+export const jump = (t, o = {}) => t.page.evaluate(async (o) => {
+  const { STAGES } = await import(new URL('src/content/stages/index.js', location.href).href), { KINDS } = await import(new URL('src/content/kinds.js', location.href).href), S = G.sword, d = o.depth ?? 0;
+  G.save.data.press = Math.max(G.save.data.press, o.press ?? 0); G.game.begin({ carry: null, press: o.press ?? 0 }); G.run.depth = d; G.run.lands.length = 0;
+  S.len = S.shown = S.best = S.peak = o.len ?? [3, 9, 14, 22, 32][d]; S.vel = 0; S.checkTier();
+  G.game.enter(STAGES.find((s) => s.id === (o.land ?? 's1')), { omen: o.omen, guest: o.guest });
+  for (const [k, lv] of o.beads ?? []) { const b = G.beads.make(k, lv, KINDS[k].food); G.beads.list.push(b); } G.beads.sync();
+  if (o.hp) G.hero.hp = o.hp;
+  if (o.boss) { G.step(30, 1 / 60, false); G.run.goal = G.stage.def.goal; G.step(200, 1 / 60, false); }
+}, o);
 
 /**
  * 注入机器人，会打完整局：斩、串、甩、捡断剑、追魂怪、躲预警、渡口选岛、死后带一颗再开。

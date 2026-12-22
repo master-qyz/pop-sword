@@ -160,7 +160,7 @@ export class Treant extends Boss {
   static prewarm() { for (const k in PARTS) if (!cache[k]) { geo(k); return false; } return true; }
 
   constructor(G, x, z) {
-    super(G, x, z, { id: 'treant', name: '千年古树', hp: 2600, color: 0xffc27a, cut: CREAM });
+    super(G, x, z, { kind: 'rock', food: 'sprout', id: 'treant', name: '千年古树', hp: 2600, color: 0xffc27a, cut: CREAM });
     for (const v of [0, 1]) if (!G.arch.has('treantlog' + v)) G.arch.define('treantlog' + v, () => geo('log' + v).clone(), { max: 6, cut: CREAM });
     if (!G.arch.has('treantleaf0')) { G.arch.define('treantleaf0', () => buildLeaf(0x2fb83a, 0xc8ff4a, 0xf6ffd0), { max: 160 }); G.arch.define('treantleaf1', () => buildLeaf(0xff5a2e, 0xffd95a, 0xfff6d0), { max: 160 }); }
     const m = (k, o) => toonMesh(geo(k), { mat: this.mat, ...o });

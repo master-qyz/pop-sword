@@ -93,7 +93,7 @@ export class Sandworm extends Boss {
   static prewarm() { for (const k in PARTS) if (!cache[k]) { geo(k); return false; } return true; }
 
   constructor(G, x, z) {
-    super(G, x, z, { id: 'sandworm', name: '吞沙长虫', hp: 3600, color: 0x7ff0cf, cut: 0xffb59a });
+    super(G, x, z, { kind: 'bolt', food: 'scorpion', id: 'sandworm', name: '吞沙长虫', hp: 3600, color: 0x7ff0cf, cut: 0xffb59a });
     SKIN.forEach((k, i) => { if (!G.arch.has('wormseg' + i)) G.arch.define('wormseg' + i, () => geo('seg' + i).clone(), { max: 34, cut: 0xffb59a }); });
     while (!Sandworm.prewarm()); // 三套甲色一次备齐，变色时不卡
     if (!G.arch.has('wormspit')) G.arch.define('wormspit', () => merge([{ g: ico(0.5, 1), c: 0xf0a030, ct: 0xfff6b0, flat: true }, { g: ico(0.2, 0), c: 0xffffff, p: [0.2, 0.36, 0.12] }]), { max: 160 });

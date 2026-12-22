@@ -18,7 +18,7 @@ export const POINTS = [0, 0, 1, 3, 8];   // 合出各级值几分
 const LINK_POINTS = 2;
 const THROW = [2.6, 7, 17, 42];          // 甩出去砸中的伤害倍率
 const BURST_R = [0, 0, 5.2, 8, 12];      // 合体爆发的半径
-const SPURT = [0, 0, 0.3, 0.8, 2.2];     // 合体时剑窜长的力度
+const SPURT = [0, 0, 0.6, 1.5, 3.6];     // 合体时剑窜长的力度
 export const MAX_SLOTS = 9;
 const STEAL_AT = 3, DROP_LIFE = 9;
 
@@ -247,6 +247,11 @@ export class Beads {
     e.state = 'idle'; e.st = 0; e.cd = 0.5; e.scale *= 1.4; e.r *= 1.3; e.h *= 1.4; e.hp = e.maxHp = Math.max(e.maxHp * 4, G.powers.base * 7); e.squash = 0.5; e.shield = e.ward = false;
     G.fx.ring(e.x, e.z, 4, { color: 0xff3b4e, life: 0.5 }); G.fx.text(e.x, e.h + 1.2, e.z, '你的剑，我的了', { size: 26, color: '#ff8a9a', life: 1.6 }); G.audio.play('thief', { x: e.x }); G.bus.emit('thief', { e });
   }
+  /** 路过的贼：剑上挂着 b，砍死就归你 */
+  bandit(id, x, z, b) {
+    const G = this.G, e = G.enemies.spawn(id, x, z, { scale: 1.4 }); e.thief = { bead: b, len: 0.12, reach: 3.2 + e.r, ang: e.ang, stray: true }; this.thief = e; e.shield = e.ward = false; e.cd = 1;
+    e.hp = e.maxHp = Math.max(e.maxHp * 3, G.powers.base * 7); G.fx.ring(x, z, 4, { color: 0xff3b4e, life: 0.5 }); G.audio.play('thief', { x }); G.bus.emit('thief', { e, stray: true }); return e;
+  }
   /** 仇人登场：扛着你上一把的断剑，剑上挂着上把最好的那颗 */
   nemesis(f, x, z) {
     const G = this.G, e = G.enemies.spawn(f.id, x, z, { scale: 1.9, name: f.name }), b = this.make(f.bead.k, f.bead.lv, f.bead.id);
@@ -257,7 +262,7 @@ export class Beads {
   thiefDown(e) {
     const G = this.G, q = e.thief; e.thief = null; this.thief = null; if (!q) return;
     let b = q.bead; if (q.foe) { const d = G.save.data; d.foes = d.foes.filter((o) => o !== q.foe); G.save.write(); G.run.foe = q.foe; G.bus.emit('foeDown', { foe: q.foe }); }
-    else if (b && b.lv < 3) b = this.make(b.k, b.lv + 1, b.id);
+    else if (b && b.lv < 3 && !q.stray) b = this.make(b.k, b.lv + 1, b.id);
     this.drops.push({ bead: b, len: q.len * 2, x: e.x, z: e.z, x0: e.x, z0: e.z, x1: e.x, z1: e.z, y: 1, t: 0, air: 0.3, life: 20, thief: null, home: true });
     G.fx.ring(e.x, e.z, 6, { color: 0xffe14a, life: 0.5 }); G.time.slow(0.35, 0.2);
   }
@@ -295,7 +300,7 @@ export class Beads {
       if (!play || !h.alive) continue;
       if (p >= 1 && dist2(d.x, d.z, h.x, h.z) < (1.5 * h.scale + (d.home ? 0.6 : 0.4)) ** 2) { if (this.take(d, { thief: d.home })) { this.drops.splice(i, 1); continue; } if (d.home) d.home = false; }
       if (d.t > d.life) { this.drops.splice(i, 1); G.fx.puff(d.x, 0.6, d.z, 8, 0xffffff, 0.6); continue; }
-      if (!d.home && !d.thief && !this.thief && d.t > STEAL_AT && !this.drops.some((o) => o.thief)) this.tempt(d);
+      if (!d.home && !d.thief && !this.thief && d.t > (G.stage.def.stealT ?? STEAL_AT) && !this.drops.some((o) => o.thief)) this.tempt(d);
     }
     // 空中的
     for (let i = this.fly.length - 1; i >= 0; i--) { const f = this.fly[i]; f.t += dt; if (f.t >= f.dur) { this.fly.splice(i, 1); this.landed(f); } }
