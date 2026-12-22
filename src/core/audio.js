@@ -1,10 +1,185 @@
-// 音频（占位实现，接口固定）
+// 音频总管：WebAudio 上下文、混音总线、音效调度（限流 / 排队 / 复音 / 声像 / 波形缓存）、音乐切换与压低。
+// 声音本身见 sfx.js（音效合成）与 music.js（乐器与曲谱）。没有 WebAudio 或被浏览器拦下时全部静默降级，绝不抛错。
+import { RNG, clamp, clamp01 } from './util.js';
+import { SFX, lengthOf, resolve, synth } from './sfx.js';
+import { Bank, Player, SONGS } from './music.js';
+
+const MAX = 40;              // 同时发声上限
+const AHEAD = 0.16;          // 音乐前瞻秒数：大于一次掉帧，小于能察觉的延迟
+const vol = (v) => clamp01(v ?? 1) ** 1.5; // 滑杆 → 增益，低段更细腻
+// 各种场合下音乐的 [音量, 低通 Hz]
+const MOOD = { pause: [0.38, 650], levelup: [0.6, 1500], warn: [0.2, 700], finisher: [0.2, 480], hold: [0, 300], result: [0.7, 5000] };
+
+/** 混音总线：音乐与音效 → 胶水压缩 → 限幅 → 软削波。返回各输入节点；离线渲染测试也用它 */
+export function mixer(ctx, dest = ctx.destination) {
+  const g = (v, to) => { const n = ctx.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
+  const clip = ctx.createWaveShaper(), curve = new Float32Array(2049);
+  for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.5, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26)); } // 0.7 以下完全线性，最高 0.96
+  clip.curve = curve; clip.connect(dest);
+  const comp = (th, ratio, atk, rel, knee) => { const c = ctx.createDynamicsCompressor(); c.threshold.value = th; c.ratio.value = ratio; c.attack.value = atk; c.release.value = rel; c.knee.value = knee; return c; };
+  const pre = g(1 / 1.5, clip), limit = comp(-5, 20, 0.001, 0.07, 2); limit.connect(pre);
+  const trim = g(0.72, limit), glue = comp(-15, 3, 0.006, 0.16, 10); glue.connect(trim);
+  const sfx = g(1, glue), music = g(1, glue);
+  // 混响：自制 1.5 秒的明亮小厅
+  const rev = ctx.createConvolver(), n = (ctx.sampleRate * 1.5) | 0, ir = ctx.createBuffer(2, n, ctx.sampleRate); let s = 3;
+  for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const p = i / n; s = Math.imul(s, 1664525) + 1013904223 | 0; lp += ((s >>> 0) / 2147483648 - 1 - lp) * (0.75 - 0.6 * p); x[i] = lp * (1 - p) ** 1.5 * Math.exp(-4.2 * p) * Math.min(1, i / 300); } }
+  rev.buffer = ir;
+  const revS = g(1, rev), revM = g(1, rev), ret = g(0.8, glue); rev.connect(ret); // 音效与音乐各有发送口，共用一个混响
+  return { sfx, music, revS, revM };
+}
+
 export class AudioSys {
-  constructor(G) { this.G = G; }
-  unlock() {}
-  play() {}
-  music() {}
-  setIntensity() {}
-  setVolumes() {}
-  duck() {}
+  constructor(G) {
+    this.G = G; this.ctx = null; this.dead = false; this.want = null; this.x = 0; this.paused = false; this.mood = null; this.alert = false;
+    this.lanes = {}; this.voices = []; this.cache = new Map(); this.jobs = []; this.rendering = false;
+    this.players = []; this.cur = null; this.pending = null; this.chain = -1; this.runs = {}; this.hitT = 0;
+    const on = (e, f) => G.bus.on(e, f);
+    // —— 连斩滑奏：每次出招从最低音重新爬 ——
+    for (const e of ['swing', 'thrust', 'ult']) on(e, () => { this.chain = -1; });
+    // —— 局势 → 音乐 ——
+    on('state', ({ state, prev }) => {
+      if (state !== 'pause') this.paused = false;
+      this.mood = state === 'levelup' || state === 'result' ? state : state === 'finisher' ? 'finisher' : this.alert && (state === 'play' || state === 'pause') ? 'warn' : null; this.duckNow(); // 预警期间暂停/升级，回来继续屏息
+      if (prev === 'finisher') this.drone?.kill();
+      if (state === 'result' && !this.want) this.music('title');               // 结算时别太冷清
+      if (state === 'play' && !this.want && prev !== 'title') this.music(G.stage?.def.music ?? 'meadow'); // 无尽模式 Boss 战后接着放
+    });
+    on('stageStart', () => { this.alert = false; this.mood = null; this.duckNow(); });
+    on('bossWarn', () => { this.alert = true; this.mood = 'warn'; this.duckNow(); this.bank?.prepare(this.bossSong(), false); });
+    on('boss', () => { this.alert = false; this.mood = null; this.music(this.bossSong(), 0.15); this.duckNow(); });
+    on('finisher', ({ phase }) => {
+      if (phase === 'start') { this.mood = 'finisher'; this.duckNow(); }
+      else if (phase === 'mash') this.startDrone();
+      else if (phase === 'hold') { this.mood = 'hold'; this.duckNow(0.02); this.drone?.kill(); this.hush(0.06); }
+      else if (phase === 'impact') this.music(null, 0.05);
+    });
+    // —— 核心没有主动播放、但值得有声音的时刻 ——
+    on('ultReady', () => this.play('ultReady')); on('multikill', (n) => this.play('multikill', { n })); on('landmark', (p) => this.play('landmark', { x: p?.x }));
+    on('tier', (e) => { if (G.game?.state === 'play' && !(e.first && !e.down)) this.play(e.down ? 'tierDown' : 'tierBack'); });
+    globalThis.document?.addEventListener?.('visibilitychange', () => this.visible(!document.hidden));
+  }
+
+  // ———————————— 生命周期 ————————————
+  /** 任何用户手势都会调用；首次创建上下文，之后只负责唤醒 */
+  unlock() {
+    if (this.dead) return;
+    if (!this.ctx) {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // 触屏 pointerdown 还不算手势，等 touchend
+      try { this.build(); } catch (e) { this.dead = true; this.ctx = null; return; }
+    }
+    if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume?.()?.catch?.(() => {});
+  }
+  build() {
+    const C = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!C) throw new Error('no WebAudio');
+    const c = this.ctx = new C({ latencyHint: 'interactive' }), M = this.mix = mixer(c), g = (to) => { const n = c.createGain(); n.connect(to); return n; };
+    // 音乐：曲子 → 低通(闷化) → 压低 → 瞬时避让 → 音量 → 总线；混响发送走同样的增益
+    this.mVol = g(M.music); this.mHit = g(this.mVol); this.mDuck = g(this.mHit); this.mLP = c.createBiquadFilter(); this.mLP.type = 'lowpass'; this.mLP.frequency.value = 19000; this.mLP.Q.value = 0.3; this.mLP.connect(this.mDuck);
+    this.mWetVol = g(M.revM); this.mWet = g(this.mWetVol);
+    this.sVol = g(M.sfx); this.sWet = g(M.revS);
+    this.bank = new Bank(c, true); this.setVolumes(true); this.duckNow(0.01);
+    if (this.want) this.pending = { name: this.want, at: 0 }, this.bank.prepare(this.want);
+    this.timer = setInterval(() => { try { this.tick(); } catch { /* 音频出错绝不影响游戏 */ } }, 25);
+  }
+  visible(on) { const c = this.ctx; if (!c) return; try { (on ? c.resume() : c.suspend())?.catch?.(() => {}); } catch { /* 忽略 */ } }
+  setVolumes(now) {
+    if (!this.ctx) return; const s = this.G.save.data.settings, t = this.ctx.currentTime, set = (n, v) => (now ? (n.gain.value = v) : n.gain.setTargetAtTime(v, t, 0.03));
+    this.mv = vol(s.music); this.sv = vol(s.sfx); set(this.mVol, this.mv); set(this.mWetVol, this.mv); set(this.sVol, this.sv); set(this.sWet, this.sv);
+  }
+
+  // ———————————— 音效 ————————————
+  play(name, o) {
+    const c = this.ctx; if (!c || c.state !== 'running' || !(this.sv > 0)) return;
+    try { this.fire(resolve(String(name)), o ?? {}); } catch (e) { if (!this.warned) { this.warned = true; console.debug('音效异常', name, e); } }
+  }
+  fire(name, o) {
+    const c = this.ctx, d = SFX[name], now = c.currentTime, L = (this.lanes[name] ??= { next: 0, n: 0, v: 0 });
+    const song = SONGS[this.cur?.name ?? this.want] ?? SONGS.title, q = { ...o, pitch: 1, root: song.key % 12, scale: song.scale }, pitch = clamp(o.pitch ?? 1, 0.4, 2.5);
+    // —— 音阶位置：斩击按同一招递增；拾取类在短时间内连续触发就往上爬 ——
+    if (name === 'slice' || name === 'hit') { this.chain = Math.max(this.chain + 1, o.n ?? 0); q.n = this.chain; if (q.n > 22) q.n = 18 - [0, 7, 6, 7][q.n % 4]; }
+    else if (name === 'parry' || name === 'xp' || name === 'coin' || name === 'shard') { const r = (this.runs[name] ??= { t: -9, n: 0 }); r.n = now - r.t < 0.5 ? r.n + 1 : 0; r.t = now; q.n = name === 'xp' && r.n > 14 ? 14 - (r.n % 5) : r.n; }
+    // —— 限流：同名太密就往后错开排队，错不开就丢 ——
+    const t = Math.max(now, L.next); if (t - now > (d.lag ?? 0)) return; L.next = t + d.gap;
+    // —— 复音：同名超限、总数超限时让位给更重要/更新的 ——
+    this.sweep(now); const V = this.voices; let all = 0, same = 0, old = null, low = null;
+    for (const v of V) { if (v.dying) continue; all++; if (v.name === name && (same++, !old)) old = v; if (!low || v.pr < low.pr) low = v; }
+    if (same >= d.poly) this.release(old, now); else if (all >= MAX) { if (low.pr > d.pr) return; this.release(low, now); }
+    // —— 相对主角的声像与距离 ——
+    let pan = 0, amp = d.v * (o.vol !== undefined && name !== 'thud' ? o.vol : 1) / Math.sqrt(1 + 0.25 * same); // 叠得越多每个越轻，连斩不炸耳
+    if (o.x !== undefined && this.G.hero) { const w = Math.max(16, (this.G.sword?.shown ?? 0) * 1.1), dx = o.x - this.G.hero.x; pan = clamp(dx / w, -1, 1) * 0.6; amp *= 1 / (1 + (dx / (w * 1.7)) ** 2); }
+    const out = c.createGain(), v = { name, pr: d.pr, out, nodes: [out], srcs: null, end: 0 }; out.gain.value = amp;
+    let tail = out; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; out.connect(p); v.nodes.push(tail = p); }
+    tail.connect(this.sVol); if (d.rev) { const s = c.createGain(); s.gain.value = d.rev; tail.connect(s).connect(this.sWet); v.nodes.push(s); }
+    // —— 高频音效离线渲成波形反复用（1 个声源代替十几个节点），没渲好之前现场合成 ——
+    const key = d.key && name + '|' + d.key(q), hit = key && this.cache.get(key);
+    if (hit) { const s = c.createBufferSource(); s.buffer = hit; s.playbackRate.value = pitch * (/slice|xp|coin|shard|parry|freeze|magic/.test(name) ? 1 : 0.97 + Math.random() * 0.06); s.connect(out); s.start(t); v.srcs = [s]; v.end = t + hit.duration / s.playbackRate.value; }
+    else { const k = synth(c, out, name, t, pitch === 1 ? q : { ...q, pitch }); v.srcs = k.srcs; v.end = k.end; if (key && hit === undefined) { this.cache.set(key, null); this.jobs.push([key, name, q]); } }
+    V.push(v);
+    if (d.duck) this.dodge(d.duck[0], d.duck[1], t);
+  }
+  /** 掐掉一个声音（10 毫秒淡出防爆音） */
+  release(v, now) { if (v.dying) return; v.dying = true; v.name = ''; v.pr = -1; v.out.gain.setTargetAtTime(0, now, 0.006); for (const s of v.srcs) try { s.stop(now + 0.04); } catch { /* 已停 */ } v.end = Math.min(v.end, now + 0.04); }
+  hush(sec) { const c = this.ctx; if (!c) return; const t = c.currentTime; for (const v of this.voices) if (v.name !== 'finisherHold' && !v.dying) { v.out.gain.setTargetAtTime(0, t, sec / 3); v.end = Math.min(v.end, t + sec * 2); for (const s of v.srcs) try { s.stop(v.end); } catch { /* 已停 */ } } }
+  sweep(now) { const V = this.voices; let j = 0; for (let i = 0; i < V.length; i++) { const v = V[i]; if (v.end < now - 0.03) { for (const s of v.srcs) s.disconnect(); for (const n of v.nodes) n.disconnect(); } else V[j++] = v; } V.length = j; }
+  /** 离线渲染排队中的音效波形，一次一个 */
+  bake() {
+    if (this.rendering || !this.jobs.length) return;
+    const [key, name, q] = this.jobs.shift(), O = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext, sr = this.ctx.sampleRate; this.rendering = true;
+    const done = (b) => { this.rendering = false; if (b) { this.cache.set(key, b); if (this.cache.size > 260) for (const k of this.cache.keys()) { if (this.cache.size <= 200) break; this.cache.delete(k); } } };
+    try {
+      const seed = Math.random() * 1e9, dice = () => { const r = new RNG(seed); return () => r.next(); }; // 量时长与正式渲染用同一串随机数
+      const oc = new O(1, Math.ceil(lengthOf(name, q, dice(), sr) * sr), sr); synth(oc, oc.destination, name, 0, q, dice()); oc.startRendering().then(done, () => done(null));
+    } catch { done(null); }
+  }
+  /** 换曲后按新调预热最常用的音效 */
+  warm() {
+    const S = SONGS[this.want]; if (!S) return; const q = { root: S.key % 12, scale: S.scale }, put = (name, o) => { const p = { ...q, ...o }, key = name + '|' + SFX[name].key(p); if (!this.cache.has(key)) { this.cache.set(key, null); this.jobs.push([key, name, p]); } };
+    for (let n = 0; n <= 14; n++) { put('slice', { n }); if (n < 11) put('hit', { n }); put('slice', { n, tip: true }); }
+    for (let i = 0; i <= 5; i++) put('swing', { len: 2 * 2 ** (i * 4.4 / 9) }); for (let n = 0; n < 8; n++) put('xp', { n });
+  }
+
+  // ———————————— 音乐 ————————————
+  bossSong() { const G = this.G, d = G.stage?.def; return G.stage?.i === 4 || d?.boss === 'demonking' || d?.final ? 'final' : 'boss'; }
+  /** 切曲；null 淡出。gap 为新曲进来前的留白 */
+  music(track, gap = 0.35) {
+    const name = track == null ? null : Object.hasOwn(SONGS, track) ? track : 'meadow'; if (name === this.want) return; this.want = name; if (!this.ctx) return;
+    const t = this.ctx.currentTime; if (this.cur) { this.cur.stop(t, name ? 0.5 : gap < 0.1 ? 0.12 : 1.4); this.cur = null; }
+    this.pending = null; if (name) { this.pending = { name, at: t + gap }; this.bank.prepare(name); if (name !== 'title') this.warm(); }
+  }
+  setIntensity(v) { this.x = clamp01(v || 0); }
+  duck(on) { this.paused = !!on; this.duckNow(); }
+  duckNow(tc = 0.12) {
+    const c = this.ctx; if (!c) return; const [v, f] = this.paused ? MOOD.pause : MOOD[this.mood] ?? [1, 19000], t = c.currentTime;
+    this.mDuck.gain.setTargetAtTime(v, t, tc); this.mWet.gain.setTargetAtTime(v, t, tc); this.mLP.frequency.setTargetAtTime(f, t, tc);
+  }
+  /** 重击瞬间音乐让位：压低 amt，sec 秒内弹回 */
+  dodge(amt, sec, t) { if (t < this.hitT) return; this.hitT = t + sec * 0.6; const g = this.mHit.gain; g.setTargetAtTime(1 - amt, t, 0.012); g.setTargetAtTime(1, t + sec * 0.35, sec * 0.3); }
+
+  /** 每 25 毫秒一次：排音符、回收节点、合成采样与波形 */
+  tick() {
+    const c = this.ctx; if (c.state !== 'running') return; const now = c.currentTime;
+    this.sweep(now); this.drone?.update(now);
+    for (let i = this.players.length - 1; i >= 0; i--) { const p = this.players[i]; p.sweep(now); if (p.done && now > p.dieAt) { p.dispose(); this.players.splice(i, 1); } }
+    const w = this.pending;
+    if (w && this.mv > 0) {
+      this.bank.work(7);
+      if (now >= w.at && this.bank.ready(w.name)) { this.pending = null; const p = this.cur = new Player(c, this.bank, w.name, this.mLP, this.mWet, now + 0.06); p.level(this.x, now, true); this.players.push(p); }
+      return;
+    }
+    if (this.cur) {
+      this.cur.level(this.x, now);
+      if (this.mv > 0) this.cur.advance(now + AHEAD, now); else this.cur.skip(now + AHEAD); // 音乐关掉时只走拍子不出声
+    }
+    if (this.jobs.length) this.bake(); else if (this.bank.q.length) this.bank.work(3);
+  }
+
+  // ———————————— 终结斩蓄力的持续嗡鸣：音高跟着剑长走 ————————————
+  startDrone() {
+    const c = this.ctx; if (!c || c.state !== 'running') return; this.drone?.kill();
+    const G = this.G, g = c.createGain(), f = c.createBiquadFilter(), os = [[1, 'sawtooth'], [1.006, 'sawtooth'], [0.5, 'square'], [1.498, 'sawtooth']].map(([r, type]) => { const o = c.createOscillator(); o.type = type; o.frequency.value = 55 * r; o.connect(f); o.start(); return [o, r]; });
+    f.type = 'lowpass'; f.Q.value = 4; f.frequency.value = 180; g.gain.value = 0; f.connect(g).connect(this.sVol); const L0 = Math.max(3, G.finisher?.len ?? 10); let dead = false;
+    this.drone = {
+      update: (t) => { if (dead) return; if (!G.finisher?.on) return this.drone.kill(); const k = Math.log2(Math.max(1, G.finisher.len / L0)), hot = clamp01(k / 5); g.gain.setTargetAtTime(0.05 + 0.1 * hot, t, 0.08); f.frequency.setTargetAtTime(220 + 2600 * hot, t, 0.06); for (const [o, r] of os) o.frequency.setTargetAtTime(55 * r * 2 ** (Math.min(k, 7) * 0.42), t, 0.05); },
+      kill: () => { if (dead) return; dead = true; const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.015); os[0][0].onended = () => { for (const [o] of os) o.disconnect(); f.disconnect(); g.disconnect(); }; for (const [o] of os) o.stop(t + 0.12); this.drone = null; },
+    };
+  }
 }
