@@ -11,7 +11,7 @@ export default {
   ground: { style: 'sand', top: 0xf7b466, top2: 0xec9c50, top3: 0xffcf8a, edge: 0xd87a40, rim: 0xffe4ac, side: 0xcc6a3c, side2: 0x96443a, deep: 0xeaa060, path: 0xffdfa6, path2: 0xd08a4a, water: 0x3fd8cc, water2: 0x1fa8b8, foam: 0xeafff4, tile: 0xffe2b0, tile2: 0xf0bc80, accent: 0x2fbfae },
   grass: { n: 900, c0: 0xc07a30, c1: 0xf4d468, c2: 0x7fd8a0, h: 0.95 },
   finisher: { pitch: 0.24 },
-  music: 'desert', growL0: 5.4, xpK: 3.61, killK: 0.25, coinK: 0.55, hpMul: 2.8, bossHpMul: 3.2, coinMul: 1.5, goalLen: 36,
+  music: 'desert', growL0: 5.4, xpK: 3.61, killK: 0.25, coinK: 0.55, ultK: 0.8, hpMul: 2.8, bossHpMul: 3.2, coinMul: 1.5, goalLen: 36,
   quota: 790, alive: [21, 63], rate: [5.2, 7.6], regrow: 15,
   table: [{ id: 'skeleton', w: 4, from: 0, n: [5, 8], form: 'line' }, { id: 'scorpion', w: 3, from: 0.08, n: [4, 7] }, { id: 'mummy', w: 3.2, from: 0.24, n: [5, 9], form: 'arc' }, { id: 'cactus', w: 1.5, from: 0.3, n: [2, 4], max: 8 }, { id: 'slime', w: 1.2, from: 0, to: 0.3, n: [6, 9] }],
   elites: [0.28, 0.54, 0.8],

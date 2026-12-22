@@ -47,7 +47,7 @@ export class Show {
     on('landmark', (p) => { if (inPlay()) ui.after(0.9, () => { if (!inPlay()) return; const left = G.world.landmarks.filter((q) => q.alive).length; ui.toast(left > 0 ? `${p.def.landmark}拿下，还剩 ${left} 座` : `${p.def.landmark}全拆了，干净`); }, true); });
     on('hurt', () => { const n = this.r.hurt; n.getAnimations?.().forEach((a) => a.cancel()); anim(n, [{ opacity: 1 }, { opacity: 0.75, offset: 0.3 }, { opacity: 0 }], 620, { fade: true, easing: 'ease-out' }); });
     on('stageStart', (d) => { this.clear(); this.banner({ title: d.name, sub: d.sub ?? '', color: d.look?.accent ?? '#ffd21f', life: 2.2 }); });
-    on('state', ({ state }) => { if (state === 'title' || state === 'over') this.clear(); });
+    on('state', ({ state }) => { if (state === 'title' || state === 'over') this.clear(); if (state === 'levelup') { this.toastT = 0; setCls(this.r.toast, 'on', false); } });
   }
   clear() { for (const k of ['ban', 'multi', 'warn', 'card', 'mash']) setCls(this.r[k], 'on', false); this.banT = this.multiT = this.warnT = this.cardT = 0; this.mashOn = false; }
   /** 有大动作占着屏幕，小提示该让开 */
@@ -61,9 +61,9 @@ export class Show {
     setText(r.bt, title); setText(r.bs, sub); setVar(r.ban, '--bc', css(color)); setVar(r.ban, '--life', `${life}s`);
     this.fire(r.ban); this.banT = life; setCls(r.multi, 'on', false);
   }
-  toast(text) { const r = this.r; setText(r.tt, String(text)); this.fire(r.toast); this.toastT = 1.9; }
+  toast(text) { const r = this.r; setText(r.tt, String(text)); this.fire(r.toast); this.toastT = 1.9; setCls(r.multi, 'on', false); }
   multi(n) {
-    const m = MULTI[n]; if (!m || this.G.game.state !== 'play' || this.banT > 0) return;
+    const m = MULTI[n]; if (!m || this.G.game.state !== 'play' || this.banT > 0 || this.toastT > 0) return;
     const r = this.r; setText(r.mt, m[0]); setVar(r.multi, '--mc', m[1]); this.fire(r.multi); this.multiT = 1.1;
   }
   warn(b) { this.banT = 0; setCls(this.r.ban, 'on', false); setText(this.r.wn, b?.name ?? ''); this.fire(this.r.warn); this.warnT = 2.5; }

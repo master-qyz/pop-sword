@@ -13,11 +13,11 @@ export class Marks {
   /** 量一遍 HUD 各块的位置（低频），箭头停在它们外面 */
   measure() {
     const H = this.ui.hudView, r = H.r; this.els ??= [H.el.querySelector('.tl'), H.el.querySelector('.tr'), H.el.querySelector('.tc'), r.combo, r.lnum, r.tname, r.flag, H.el.querySelector('.tin'), ...Object.values(H.sk).map((s) => s.el)];
-    this.boxN = 0;
+    this.boxN = 0; this.cb = null;
     for (const el of this.els) {
       if (el === r.combo && !el.classList.contains('on')) continue;
       const q = el.getBoundingClientRect(); if (!q.width) continue;
-      const b = this.box[this.boxN] ??= {}; this.boxN++; const mx = 36 * this.z, my = 30 * this.z; b.l = q.left - mx; b.r = q.right + mx; b.t = q.top - my; b.b = q.bottom + my;
+      const b = this.box[this.boxN] ??= {}; this.boxN++; const mx = 36 * this.z, my = 30 * this.z; b.l = q.left - mx; b.r = q.right + mx; b.t = q.top - my; b.b = q.bottom + my; b.cb = el === r.combo; if (b.cb) this.cb = b;
     }
   }
 
@@ -30,10 +30,11 @@ export class Marks {
     for (let i = 0; i < this.boxN; i++) { // 射线碰到 HUD 就提前停下
       const b = this.box[i], x1 = (b.l - cx) / (ux || 1e-6), x2 = (b.r - cx) / (ux || 1e-6), y1 = (b.t - cy) / (uy || 1e-6), y2 = (b.b - cy) / (uy || 1e-6);
       const near = Math.max(Math.min(x1, x2), Math.min(y1, y2)), far = Math.min(Math.max(x1, x2), Math.max(y1, y2));
-      if (near > 40 && near < far && near < t) t = near;
+      if (near > (b.cb ? 110 : 40) && near < far && near < t) t = near;
     }
     t = Math.max(30, t);
-    return { x: cx + ux * t, y: cy + uy * t, a: Math.atan2(uy, ux) };
+    const x = cx + ux * t, c2 = this.cb; let y = cy + uy * t; if (c2 && x > c2.l + 1 && x < c2.r && y > c2.t && y < c2.b - 1) y = c2.b + 16; // 不停在主角身边，也不压连击数
+    return { x, y, a: Math.atan2(uy, ux) };
   }
   /** 屏内牌子被上半屏的 HUD 压住时，往下挪到露出来 */
   clear(x, y) { for (let i = 0; i < this.boxN; i++) { const b = this.box[i]; if (b.t < innerHeight * 0.35 && x > b.l && x < b.r && y - 16 < b.b && y > b.t) y = b.b + 16; } return y; }

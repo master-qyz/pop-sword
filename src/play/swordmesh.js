@@ -39,7 +39,7 @@ export class SwordMesh {
     }
     for (let i = 0; i < N - 1; i++) for (let f = 0; f < 4; f++) {
       const a = i * V + f * 2, b = a + 1, c = a + V, d = c + 1;
-      idx.push(a, b, c, b, d, c);
+      idx.push(a, c, b, b, c, d); // 法线朝外，描边的背面壳才不会画到正面
     }
     g.setAttribute('position', this.pos); g.setAttribute('aUZ', this.uvz);
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aSmooth', new THREE.BufferAttribute(smo, 3));

@@ -35,7 +35,7 @@ export class Finisher {
       b.x = this.bfrom.x + (this.to.x - this.bfrom.x) * k; b.z = this.bfrom.z + (this.bz - this.bfrom.z) * k;
       h.face = h.aimAng = Math.PI;
       sw.forced = { ang: Math.PI, pitch: -1.42 * k }; sw.overrideLen = L;
-      this.cam(0.5, 24, 0.4);
+      this.lift(L, k); // 边举剑边退，别等剑举起来才追
       if (p >= 1) {
         this.phase = 'mash'; this.t = 0; this.taps0 = G.input.taps; G.ui.mash(true, L); this.emit('mash');
         // 举剑的气浪清开镜头与主角附近的遮挡
@@ -55,10 +55,7 @@ export class Finisher {
       this.len = Math.min(c.cap, L * Math.exp(g) + g * 6);
       sw.overrideLen = Math.min(this.len, 150);
       sw.forced.pitch = -1.42 + Math.sin(this.t * 40) * 0.006;
-      if (!this.camLock) { // 镜头随剑长抬高后退：剑尖约 40 米才冲出画面，看得出在疯长
-        const m = Math.min(this.len, 45);
-        G.view.override = { x: this.to.x, y: 2.2 + m * 0.26, z: this.to.z - this.D * 0.62, dist: 24 + m * 1.5, pitch: 0.36 - 0.2 * m / 45, yaw: 0.42, k: 6 };
-      }
+      this.lift(this.len, 1);
       G.ui.mash(true, this.len, clamp(this.t / c.time, 0, 1));
       if (Math.random() < real * 30) G.fx.burst(h.x + rand(-4, 4), 0.2, h.z + rand(-4, 4), { n: 1, color: 0xffffff, speed: [0, 0.5], up: [8, 18], size: [0.15, 0.3], shape: 6, g: -6, life: [0.3, 0.6] });
       if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); G.audio.play('finisherHold'); this.emit('hold'); }
@@ -78,6 +75,8 @@ export class Finisher {
     if (!b.dead) b.update(dt);
   }
   clear(test) { const G = this.G; for (const p of G.world.props) if (p.alive && test(p)) G.world.cutProp(p, Math.atan2(p.x - G.hero.x, p.z - G.hero.z), { kind: 'sweep', quiet: true }); }
+  /** 举剑到狂点的镜头：随剑长抬高后退，剑尖约 40 米才冲出画面，看得出在疯长。p 为 0..1 的过渡 */
+  lift(len, p) { if (this.camLock) return; const m = Math.min(len, 45); this.G.view.override = { x: this.to.x, y: 2.2 + (0.4 + m * 0.33) * p, z: this.to.z - this.D * 0.62, dist: 24 + (6 + m * 1.75) * p, pitch: 0.5 - (0.14 + 0.2 * m / 45) * p, yaw: 0.42, k: 6 }; }
   cam(pitch, dist, yaw) { if (this.camLock) return; this.G.view.override = { x: this.to.x, y: 2.2, z: this.to.z - this.D * 0.62, dist, pitch, yaw, k: yaw ? 4.5 : 9 }; }
 
   impact() {

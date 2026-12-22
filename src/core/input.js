@@ -58,22 +58,30 @@ export class Input {
       if (this.kbAim && (this.mdx += Math.hypot(e.clientX - this.mouse.x, e.clientY - this.mouse.y)) > 6) this.kbAim = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
       this.setMode('mouse');
+      if (e.button >= 0) this.mouseBtn(e); // 已按着一个键时，其余键的按下和松开只会发 pointermove
     });
     this.el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') { this.setMode('touch'); return this.stickDown(e); }
       this.setMode('mouse'); this.kbAim = false;
       try { this.el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } // 拖出窗口松手也能收到
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
-      if (e.button === 0) { this.mouse.down = true; this.taps++; this.edges.add('attack'); }
-      if (e.button === 2) this.edges.add('thrust');
-      if (e.button === 1) { e.preventDefault(); this.edges.add('ult'); }
+      if (e.button === 1) e.preventDefault();
+      this.mouseBtn(e);
     });
     const up = (e) => {
       if (e.pointerType === 'touch') return this.stickUp(e);
-      if (e.button === 0) this.mouse.down = false;
+      this.mouse.down = false; // 鼠标的 pointerup 只在所有键都松开时才发
     };
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
+  }
+
+  /** 左键斩（按住）、右键刺、中键万丈 */
+  mouseBtn(e) {
+    const on = e.buttons & [1, 4, 2][e.button];
+    if (e.button === 0) this.mouse.down = !!on && e.target === this.el;
+    if (!on || e.target !== this.el) return;
+    if (e.button === 0) { this.taps++; this.edges.add('attack'); } else if (e.button === 2) this.edges.add('thrust'); else if (e.button === 1) this.edges.add('ult');
   }
 
   setMode(m) {

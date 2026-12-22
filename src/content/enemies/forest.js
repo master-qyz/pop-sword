@@ -162,7 +162,7 @@ function boom(G, x, z, k, n) {
   if (!n) return; // 自爆不算玩家的功劳
   // 连锁越长，剑吃得越饱
   G.sword.grow(0.03 + 0.012 * Math.min(n, 8)); G.sword.addCombo();
-  if (n >= 3) G.fx.text(x, 1.8, z, `连爆 ×${n}`, { size: 20 + Math.min(n, 10) * 2, color: n >= 6 ? '#ff7a4a' : '#ffe14a', pop: 1.9, life: 0.9 });
+  if (n >= 3) G.fx.text(x, 1.8, z, `连爆 ×${n}`, { key: '连爆', size: 20 + Math.min(n, 10) * 2, color: n >= 6 ? '#ff7a4a' : '#ffe14a', pop: 1.9, life: 0.9 });
 }
 /** 点燃引信：原地留一颗孢子核，0.35 秒后爆炸（切关、清场时随弹丸一起消失） */
 function fuse(G, e, n) {
@@ -239,7 +239,7 @@ export const defs = {
       const w = hit.swing ?? (hit.kind === 'thrust' ? G.sword.thrust : hit.kind === 'ult' ? G.sword.ultState : null);
       if (!w) return;
       w.bats = (w.bats ?? 0) + 1;
-      if (w.bats % 4 === 0) { G.sword.grow(0.08); G.fx.text(e.x, y + 0.6, e.z, `一串 ${w.bats} 只`, { size: 22 + Math.min(w.bats, 12), color: '#ff9ad5', pop: 1.9, life: 0.85 }); G.fx.stars(e.x, y, e.z, 5, 0xff9ad5); }
+      if (w.bats % 4 === 0) { G.sword.grow(0.08); G.fx.text(e.x, y + 0.6, e.z, `一串 ${w.bats} 只`, { key: '一串', size: 22 + Math.min(w.bats, 12), color: '#ff9ad5', pop: 1.9, life: 0.85 }); G.fx.stars(e.x, y, e.z, 5, 0xff9ad5); }
     },
   },
 

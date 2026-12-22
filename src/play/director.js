@@ -122,6 +122,7 @@ export class Director {
     this.table = fresh; this.seasonAt = k + 60;
     // 数值曲线：生命按杀敌数指数上涨，剑的生长与金币只缓慢抬高，迟早有砍不动的一轮
     const r = k / SPAN; this.hpK = 1.8 ** (r * (1 + 0.11 * r)); this.def.coinMul = Math.min(2.4, 1 + k / 1300); this.def.growL0 = Math.min(18, 8 + k / 160);
+    this.def.ultK = Math.max(0.15, 0.6 - r * 0.055); // 怪越硬，一刀命中越多却砍不死，剑意要跟着压
   }
   /**
    * Boss 倒下且终结斩演出结束时由 game.onBossDown() 调用。

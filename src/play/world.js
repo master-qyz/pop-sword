@@ -45,7 +45,7 @@ export class World {
     this.statics.clear(); this.props.length = 0; this.grid.clear(); this.tick.length = 0; this.grass = null; this.flora.length = 0; this.lanes.length = 0; this.popping.length = 0; this.dead.length = 0; this.wave = null; this.moon = null;
     if (this.G.finisher) this.G.finisher.camLock = false; // 演出中途切关时兜底还原
     this.decor?.dispose(); this.decor = null; this.mask?.dispose(); this.mask = null;
-    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material?.dispose) o.material.dispose(); });
+    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); // 不要 dispose 材质：three 会删掉着色器程序，下次进关得重编
     this.group.clear();
   }
 

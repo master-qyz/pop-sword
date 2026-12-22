@@ -67,10 +67,10 @@ Boss：`kingslime`（已完成）、`treant`、`sandworm`、`swordsaint`、`demo
 
 ## 5. 数值入口
 - 全局：`content/balance.js` 的 `BAL`（命中、击杀、道具的生长与掉落系数）。
-- 每关 `stages/*.js`：`quota` 召出 Boss 所需击杀、`alive [起,止]` 同场数量、`rate [起,止]` 每秒刷怪、`growL0` 剑长增长开始变慢的长度、`xpK` 升级所需经验倍率、`killK` 击杀生长倍率、`coinK` 小怪掉币概率倍率、`hpMul` / `bossHpMul` / `coinMul`、`goalLen` 第二颗星的剑长。怪多的关卡靠 `killK`、`coinK` 压住产出。
-- 连败保底：同一关连败两次起，每败一次 Boss 血量少一成，最多三成（`G.run.ease`）。
-- 无尽：`director.js` 的 `SPAN` 是一轮的基准杀敌数，血量、金币、剑长曲线都以它为尺；每两轮敌人伤害 +1（`rage`）。
-- 画质：`view.setQuality(0.55..1)`；`lod.low` 时碎块不描边不投影、上限降低。自动档由 `view.adapt` 逐档下调，降到底仍没好转就还原并锁定。
+- 每关 `stages/*.js`：`quota` 召出 Boss 所需击杀、`alive [起,止]` 同场数量、`rate [起,止]` 每秒刷怪、`growL0` 剑长增长开始变慢的长度、`xpK` 升级所需经验倍率、`killK` 击杀生长倍率、`coinK` 小怪掉币概率倍率、`ultK` 剑意积攒倍率、`hpMul` / `bossHpMul` / `coinMul`、`goalLen` 第二颗星的剑长。怪多的关卡靠 `killK`、`coinK`、`ultK` 压住产出。
+- 连败保底：同一关每连败一次，敌人和 Boss 血量少一成（`G.run.ease`）、多一颗心、受伤后无敌延长四分之一（`G.run.gift`），最多三档；赢了清零，无尽不生效。
+- 无尽：`director.js` 的 `SPAN` 是一轮的基准杀敌数，血量、金币、剑长曲线都以它为尺，剑意倍率也随杀敌数下降；每两轮敌人伤害 +1（`rage`）。
+- 画质：`view.setQuality(0.55..1)`；`lod.low` 时碎块不描边不投影、上限降低。自动档由 `view.adapt` 逐档下调，刚降到底时评判一次，没好转就退回起始档，以后再慢两成才重试。
 - 新 Boss 请实现静态方法 `prewarm(G)`：警告期间每帧调用一次、每次只备一个部件，全部备好返回 true。`base.js` 的 `shove()` 只推人不伤人，身体接触一律用它。
 
 ## 6. 测试

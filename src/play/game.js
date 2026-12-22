@@ -63,9 +63,9 @@ export class Game {
   startStage(i) { this.start(STAGES[i]); }
   start(def) {
     const G = this.G; this.bank(); G.audio.duck(false);
-    G.run = newRun(); G.run.ease = def.endless ? 1 : 1 - 0.1 * clamp((G.save.data.fails[def.id] ?? 0) - 1, 0, 3); // 连败两次起，每败一次 Boss 血少一成，最多三成
+    G.run = newRun(); G.run.gift = def.endless ? 0 : clamp(G.save.data.fails[def.id] ?? 0, 0, 3); G.run.ease = 1 - 0.1 * G.run.gift; // 连败保底：每败一次敌人血少一成、多一颗心、受伤后多无敌一会儿，最多三档
     this.loadStage(def); this.refreshStats();
-    G.hero.reset(0, 0); G.sword.reset(); G.powers.reset(); G.input.reset();
+    G.hero.reset(0, 0); G.sword.reset(); G.powers.reset(); G.input.flush();
     G.view.focus.set(0, 0.8, 0); G.view.dist = 40;
     G.director.start(def); G.save.data.totals.runs++;
     G.ui.show(null); G.ui.hud(true); this.setState('play'); this.overT = 0;
@@ -142,12 +142,13 @@ export class Game {
     if (inp.pressed('pause') && !G.ui.showView.wiping) { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.resume(); }
     const st = this.state;
     if (st === 'play') {
+      G.hero.takeAim();
       if (inp.pressed('ult')) G.sword.tryUlt();
       if (inp.pressed('dash')) G.hero.tryDash();
-      if (inp.pressed('thrust')) { if (inp.aim !== null) G.hero.aimAng = inp.aim; G.sword.tryThrust(); }
+      if (inp.pressed('thrust')) G.sword.tryThrust();
       if (inp.pressed('auto')) { inp.auto = !inp.auto; G.ui.toast(inp.auto ? '自动挥剑：开' : '自动挥剑：关'); }
       const autoGo = inp.auto && (G.enemies.autoAim(G.hero, G.sword.reach - 2.6) || (inp.mode === 'touch' && this.propAhead()));
-      if (autoGo && !inp.attack && inp.mode === 'mouse') inp.aim = null; // 自动挥剑时朝敌人，不朝光标
+      if (autoGo && !inp.attack && inp.mode === 'mouse') { inp.aim = null; G.hero.takeAim(); } // 自动挥剑时朝敌人，不朝光标
       if (inp.attack || autoGo || inp.pressed('attack')) G.sword.tryAttack();
     }
     const live = st === 'play' || st === 'finisher' || st === 'over' || st === 'win' || st === 'title' || st === 'result';

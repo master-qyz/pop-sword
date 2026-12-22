@@ -115,6 +115,12 @@ export class Hero {
     this.vx += Math.sin(ang) * v * k; this.vz += Math.cos(ang) * v * k;
   }
 
+  /** 该朝哪挥：光标或右摇杆 > 最近的敌人 > 移动方向 > 面朝。出招前也要先算一次，否则第一刀用的是上一帧的朝向 */
+  takeAim() {
+    const { input: inp, enemies, sword } = this.G, m = inp.move, t = inp.aim === null && enemies.autoAim(this, sword.reach);
+    this.aimAng = inp.aim ?? (t ? angOf(t.x - this.x, t.z - this.z) : Math.hypot(m.x, m.z) > 0.1 ? angOf(m.x, m.z) : this.face);
+  }
+
   tryDash() {
     if (this.dash || this.dashN <= 0 || this.G.sword.ultState) return false;
     const m = this.G.input.move;
@@ -144,7 +150,7 @@ export class Hero {
     const ev = { dmg: dmg + G.director.rage, cancel: false, x: fx, z: fz };
     G.bus.emit('prehurt', ev);
     if (ev.cancel) { this.iframe = 0.5; return false; }
-    this.hp -= ev.dmg; this.iframe = o.iframe ?? 1.1; this.flash = 1;
+    this.hp -= ev.dmg; this.iframe = (o.iframe ?? 1.1) * (1 + 0.25 * (G.run?.gift ?? 0)); this.flash = 1;
     const a = angOf(this.x - fx, this.z - fz);
     const kick = Math.max(11, ((o.push ?? 0) - Math.hypot(this.x - fx, this.z - fz)) * 13);
     this.vx += Math.sin(a) * kick; this.vz += Math.cos(a) * kick;
@@ -172,10 +178,7 @@ export class Hero {
     const ctl = this.alive && !this.frozen && (G.game.state === 'play' || G.game.state === 'win');
     const mx = ctl ? inp.move.x : 0, mz = ctl ? inp.move.z : 0, moving = Math.hypot(mx, mz);
 
-    if (ctl) {
-      if (inp.aim !== null) this.aimAng = inp.aim;
-      else { const t = G.enemies.autoAim(this, sw.reach); this.aimAng = t ? angOf(t.x - this.x, t.z - this.z) : moving > 0.1 ? angOf(mx, mz) : this.face; }
-    }
+    if (ctl) this.takeAim();
     const spd = s.speed * (1 + Math.min(sw.shown, 40) * 0.02) * (sw.swing ? 0.78 : sw.thrust ? 0.4 : 1);
     if (this.dash) {
       const d = this.dash; d.t += dt;

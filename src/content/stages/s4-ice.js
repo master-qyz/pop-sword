@@ -11,7 +11,7 @@ export default {
   ground: { style: 'snow', top: 0xcfdffa, top2: 0xb4ccf6, top3: 0xe6f0fe, edge: 0x92b2f0, rim: 0xffffff, side: 0x86a4ec, side2: 0x5c70c8, deep: 0x9cb6f2, path: 0xb4cbf4, path2: 0x86a4e4, ice: true, water: 0x7fd0f8, water2: 0x5ab4f0, foam: 0xf4ffff },
   grass: { n: 1700, shape: 'shard', c0: 0x7fb4f0, c1: 0xf4fcff, c2: 0xffb0dc, h: 0.9 },
   finisher: { pitch: 0.23 },
-  music: 'ice', growL0: 6, xpK: 4.56, killK: 0.25, coinK: 0.55, hpMul: 4.4, bossHpMul: 2.4, coinMul: 1.8, goalLen: 46,
+  music: 'ice', growL0: 6, xpK: 4.56, killK: 0.25, coinK: 0.55, ultK: 0.7, hpMul: 4.4, bossHpMul: 2.4, coinMul: 1.8, goalLen: 41,
   quota: 900, alive: [22, 69], rate: [5.6, 8.6], regrow: 9,
   table: [{ id: 'swordling', w: 3.4, from: 0, n: [6, 10], form: 'flock' }, { id: 'snowman', w: 3.4, from: 0, n: [4, 7], form: 'arc' }, { id: 'golem', w: 1.5, from: 0.2, n: [1, 3], max: 6 }, { id: 'icemage', w: 1.7, from: 0.38, n: [2, 3], max: 7 }, { id: 'goblin', w: 2, from: 0.1, n: [6, 9], form: 'line' }],
   elites: [0.24, 0.48, 0.7, 0.9],

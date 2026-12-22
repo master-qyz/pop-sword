@@ -45,7 +45,7 @@ export class SliceBatch {
     }
   }
 
-  begin() { this.n = this.live = 0; }
+  begin() { this.n = 0; this.live = -1; }
   /** 活体推完、碎块开始之前调用 */
   mark() { this.live = this.n; }
   push(matrix, plane, flash = 0, color = WHITE) {
@@ -63,6 +63,7 @@ export class SliceBatch {
     color.toArray(this.mesh.instanceColor.array, i * 3);
   }
   end() {
+    if (this.live < 0) this.live = this.n; // 没分过界（Boss 自带的批次）：全是活体
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
     if (this.out) { const c = lod.low ? this.live : this.n; this.out.count = c; this.out.visible = c > 0; }

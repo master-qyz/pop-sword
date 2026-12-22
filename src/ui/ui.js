@@ -102,9 +102,10 @@ export class UI {
   backBtn(fn = () => this.back()) { return this.btn('返回', fn, { cls: 'back', icon: 'back' }); }
   /** 需要点两次确认的按钮（沙盒里没有 confirm） */
   sure(label, ask, fn, o = {}) {
-    let armed = false; const b = this.btn(label, () => {
+    let armed = false, at = 0; const b = this.btn(label, () => {
       const s = b.querySelector('span');
-      if (!armed) { armed = true; s.textContent = ask; setCls(b, 'armed', true); this.after(3, () => { armed = false; s.textContent = label; setCls(b, 'armed', false); }); } else fn();
+      if (armed && performance.now() - at < 400) return; // 手快连点两下不算确认
+      if (!armed) { armed = true; at = performance.now(); s.textContent = ask; setCls(b, 'armed', true); this.after(3, () => { armed = false; s.textContent = label; setCls(b, 'armed', false); }); } else fn();
     }, o); return b;
   }
 
@@ -126,7 +127,7 @@ export class UI {
       if (n === this.focus) continue;
       const b = n.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, main = (hor ? dx : dy) * sg, side = Math.abs(hor ? dy : dx);
       const gap = hor ? Math.max(0, Math.abs(dy) - (a.height + b.height) / 2) : Math.max(0, Math.abs(dx) - (a.width + b.width) / 2);
-      if (main < 6) continue;
+      if (main < Math.max(6, hor ? side * 0.2 : (a.height + b.height) * 0.12)) continue; // 左右键不选几乎在正上方、正下方的；上下键不选同一排的
       const s = main + side * 0.35 + gap * 3; if (s < bs) { bs = s; best = n; }
     }
     if (best) this.setFocus(best);

@@ -225,13 +225,17 @@ class Texts {
     const k = this.G.view.dist / 26, num = /^\d+$/.test(str); let oy = 0;
     if (num) { // 数字挤在一起时往上错开
       let c = 0; for (const q of this.list) if (q.num && q.t < q.life * 0.5 && Math.abs(q.x - x) < 1.3 * k && Math.abs(q.z - z) < 1.5 * k) c++;
+      if (c > 7) return; // 再多也只是一坨黑边
       oy = (c % 4) * (o.size ?? 22) * 0.85;
-    } else { // 同一句话接连出现时合成「原文×n」
-      const q = this.list.find((q) => q.raw === str && q.age < 0.25 && Math.hypot(q.x - x, q.z - z) < 3 * k);
-      if (q) { q.str = `${str}×${++q.n}`; q.t = 0.04; return; }
+    } else { // 同一句话接连出现时合成「原文×n」；带 key 的计数句只留最新一句
+      const key = o.key ?? str, q = this.list.find((q) => q.key === key && (q.raw === str ? q.age < 0.25 : q.t < q.life * 0.7) && Math.hypot(q.x - x, q.z - z) < 3 * k);
+      if (q) {
+        if (q.raw === str) q.str = `${str}×${++q.n}`; else { q.raw = q.str = str; q.n = 1; q.age = 0; q.size = o.size ?? q.size; q.color = o.color ?? q.color; }
+        q.t = 0.04; return;
+      }
     }
     if (this.list.length > 70) this.list.shift();
-    this.list.push({ raw: str, num, n: 1, age: 0, oy, x, y, z, str, t: 0, life: o.life ?? 0.7, size: o.size ?? 22, color: o.color ?? '#fff', stroke: o.stroke ?? '#1d1238', vy: o.vy ?? 2.4, jx: rand(-0.4, 0.4), pop: o.pop ?? 1.6, rot: o.rot ?? rand(-0.12, 0.12) });
+    this.list.push({ raw: str, key: o.key ?? str, num, n: 1, age: 0, oy, x, y, z, str, t: 0, life: o.life ?? 0.7, size: o.size ?? 22, color: o.color ?? '#fff', stroke: o.stroke ?? '#1d1238', vy: o.vy ?? 2.4, jx: rand(-0.4, 0.4), pop: o.pop ?? 1.6, rot: o.rot ?? rand(-0.12, 0.12) });
   }
   draw(dt) {
     const { cv, cx, G } = this, dpr = Math.min(devicePixelRatio || 1, 2) * Math.max(0.6, G.view.quality);

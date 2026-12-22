@@ -3,6 +3,7 @@ import { Bus } from './core/util.js';
 import { Input } from './core/input.js';
 import { Time } from './core/time.js';
 import { Save } from './core/save.js';
+import { cloudSave } from './core/cloud.js';
 import { AudioSys } from './core/audio.js';
 import { View } from './render/view.js';
 import { Archetypes } from './render/batch.js';
@@ -47,6 +48,7 @@ window.G = G;
 
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => G.audio.unlock(), { passive: true });
 G.game.toTitle();
+cloudSave(G);
 
 let last = performance.now();
 /** 手动步进（自动化测试用）：n 帧，每帧 dt 秒 */

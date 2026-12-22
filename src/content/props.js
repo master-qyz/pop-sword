@@ -339,6 +339,10 @@ const castle = {
   ], { max: 3, cut: 0xffc24a, emissive: 0x0c0616 }],
 };
 
+// 半埋的圆石：把地下那截压平到地面，切开后看到的才是剖面色。只给这两种用：风车叶片以 y=0 为轴心，斜插的剑也要留地下部分
+const SUNK = new Set(['rock', 'p_moss']);
+function ground(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.03) p.setY(i, 0.03); return g; }
+
 export function registerProps(arch) {
-  for (const set of [meadow, forest, desert, ice, castle]) for (const name in set) { const [parts, opts] = set[name]; arch.define(name, () => merge(parts()), opts); }
+  for (const set of [meadow, forest, desert, ice, castle]) for (const name in set) { const [parts, opts] = set[name]; arch.define(name, () => { const g = merge(parts()); return SUNK.has(name) ? ground(g) : g; }, opts); }
 }

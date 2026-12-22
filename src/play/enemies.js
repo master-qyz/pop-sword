@@ -22,7 +22,7 @@ export class Enemies {
     const def = ENEMIES[id];
     if (!def) throw new Error(`未知敌人: ${id}`);
     const st = this.G.stage?.def ?? {}, scale = (o.scale ?? 1) * (def.scale ?? 1) * rand(0.94, 1.06);
-    const hp = def.hp * (st.hpMul ?? 1) * (o.hpMul ?? 1) * (o.elite ? 9 : 1);
+    const hp = def.hp * (st.hpMul ?? 1) * (o.hpMul ?? 1) * (this.G.run?.ease ?? 1) * (o.elite ? 9 : 1);
     const e = {
       id, def, G: this.G, arch: this.G.arch.get(def.arch ?? id), x, z, y: o.y ?? 0, vx: o.vx ?? 0, vz: o.vz ?? 0, vy: 0,
       ang: rand(TAU), hp, maxHp: hp, r: def.r * scale * (o.elite ? 1.5 : 1), h: def.h * scale * (o.elite ? 1.6 : 1),

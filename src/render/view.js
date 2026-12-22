@@ -35,7 +35,7 @@ export class View {
     this.override = null;     // { x,y,z, dist, pitch, yaw, k } 演出镜头
     this.fogK = [1.35, 3.4];
     this.quality = 1;
-    this.win = this.n = this.base = 0; this.lock = false; // 自适应画质的统计窗
+    this.win = this.n = this.base = this.floor = this.prev = 0; // 自适应画质的统计窗
     addEventListener('resize', () => this.resize());
     this.resize();
   }
@@ -126,18 +126,20 @@ export class View {
   }
 
   /**
-   * 自适应画质：帧率低就逐档降到底；降到底仍没好转（多半是系统锁帧或瓶颈不在像素），还原到最高并不再尝试。
-   * raw 为未夹紧的真实帧间隔，切后台回来的超长帧不计。
+   * 自适应画质：帧率低就逐档降到底；刚降到底时评判一次，没好转（多半是系统锁帧或瓶颈不在像素）就退回起点，除非以后又慢了两成。
+   * raw 为未夹紧的真实帧间隔。孤零零一帧超长是切后台或载入，不算；连着长才是真慢。
    */
   adapt(raw) {
-    if (raw > 0.25 || this.lock || this.G.save.data.settings.quality !== 'auto' || !['play', 'finisher'].includes(this.G.game.state)) return;
+    const lone = raw > 0.25 && this.prev <= 0.25; this.prev = raw;
+    if (lone || raw > 2 || this.G.save.data.settings.quality !== 'auto' || !['play', 'finisher'].includes(this.G.game.state)) return;
     this.win += raw; this.n++; if (this.win < 2.5) return;
-    const fps = this.n / this.win; this.win = this.n = 0; if (fps >= 46) return;
-    if (this.quality > 0.56) { this.base ||= fps; this.setQuality(Math.max(0.55, this.quality - 0.15)); }
-    else if (fps < this.base * 1.15) { this.setQuality(1); this.lock = true; }
+    const fps = this.n / this.win; this.win = this.n = 0;
+    if (fps >= (this.floor || 46)) { this.base = 0; return; }
+    if (this.quality > 0.56) { if (!this.base) { this.base = fps; this.q0 = this.quality; } this.setQuality(Math.max(0.55, this.quality - 0.15)); }
+    else if (this.base) { if (fps < this.base * 1.15) { this.setQuality(this.q0); this.floor = this.base * 0.8; } this.base = 0; }
   }
   /** 重新选画质时清掉自适应的判断 */
-  resetAdapt() { this.win = this.n = this.base = 0; this.lock = false; }
+  resetAdapt() { this.win = this.n = this.base = this.floor = 0; }
   setQuality(q) {
     this.quality = q; lod.low = q <= 0.71; lod.q = q;
     const size = q > 0.9 ? 2048 : q > 0.6 ? 1024 : 512;

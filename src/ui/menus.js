@@ -123,7 +123,7 @@ export function stages(ui, el) {
   };
   view.layout(); pick(all ? 0 : n - 1); ui.setFocus(nodes[sel]);
   // 焦点移到岛上即选中
-  el.addEventListener('focusin', (e) => { const i = nodes.indexOf(e.target); if (i >= 0) pick(i); });
+  el.addEventListener('focusin', (e) => { const i = nodes.indexOf(e.target); if (i >= 0 && ui.root.classList.contains('kbd')) pick(i); }); // 只跟键盘和手柄的焦点；点按走 click，头一下只看信息
   return view;
 }
 
@@ -207,8 +207,8 @@ export function settings(ui, el) {
     const draw = () => { const v = get(); fill.style.transform = `scaleX(${v})`; kn.style.left = `calc((100% - 5rem) * ${v})`; em.textContent = v <= 0.001 ? '关' : Math.round(v * 100); };
     const put = (v) => { v = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20; if (v !== get()) { set(v); draw(); } };
     const at = (e) => { const r = n.querySelector('.rail').getBoundingClientRect(); put((e.clientX - r.left) / r.width); };
-    n.addEventListener('pointerdown', (e) => { n.setPointerCapture(e.pointerId); n.drag = true; ui.setFocus(n); at(e); }); n.addEventListener('pointermove', (e) => { if (n.drag) at(e); });
-    for (const t of ['pointerup', 'pointercancel']) n.addEventListener(t, () => { if (n.drag) { n.drag = false; save(); G.audio.play('click'); } });
+    let v0 = 0; n.addEventListener('pointerdown', (e) => { n.setPointerCapture(e.pointerId); n.drag = true; v0 = get(); ui.setFocus(n); at(e); }); n.addEventListener('pointermove', (e) => { if (n.drag) at(e); });
+    n.addEventListener('pointerup', () => { if (n.drag) { n.drag = false; save(); G.audio.play('click'); } }); n.addEventListener('pointercancel', () => { if (n.drag) { n.drag = false; put(v0); } }); // 其实是在滑页面：还原
     n._adj = (k) => { put(get() + k * 0.1); save(); G.audio.play('click'); }; draw(); return n;
   };
   const seg = (opts, get, set) => { const n = h('<div class="seg"></div>'); const bs = opts.map(([v, t]) => { const b = h(`<button data-n tabindex="-1"><span>${t}</span></button>`); ui.tap(b, () => { set(v); save(); bs.forEach((x) => setCls(x.b, 'sel', x.v === get())); }); n.append(b); return { b, v }; }); bs.forEach((x) => setCls(x.b, 'sel', x.v === get())); return n; };

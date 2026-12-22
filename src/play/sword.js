@@ -259,7 +259,7 @@ export class Sword {
     this.G.bus.emit('combo', this.combo);
   }
   addUlt(v) {
-    const was = this.ult; this.ult = clamp(this.ult + v * this.G.stats.ultGain, 0, 1);
+    const was = this.ult; this.ult = clamp(this.ult + v * this.G.stats.ultGain * (this.G.stage?.def.ultK ?? 1) * (this.ultState ? 0.25 : 1), 0, 1); // 万丈期间命中只算四分之一，免得自己喂满自己
     if (was < 1 && this.ult >= 1) this.G.bus.emit('ultReady');
   }
 }

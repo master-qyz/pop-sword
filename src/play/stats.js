@@ -32,6 +32,7 @@ export function computeStats(G) {
   for (const f of FORGE) { const lv = save.forge[f.id] ?? 0; if (lv) f.apply(s, lv); }
   (SWORDS[save.sword] ?? SWORDS.iron).apply(s);
   for (const id in G.run?.perks ?? {}) PERKS[id]?.apply(s, G.run.perks[id]);
+  s.maxHp += G.run?.gift ?? 0; // 连败送心
   G.stage?.def.mutate?.(s);
   return s;
 }

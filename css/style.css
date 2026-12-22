@@ -171,7 +171,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .port .tr{right:calc(.8rem + var(--sr));top:calc(.7rem + var(--st));display:grid;grid-template-columns:auto auto;gap:.1rem .8rem}.port .cnt{font-size:1.4rem;gap:.3rem;grid-column:1}.port .pz{grid-area:1/2/3/3}
 .port .tc{left:1.4rem;right:1.4rem;width:auto;margin:0;top:calc(6.4rem + var(--hr,0)*2.15rem + var(--st))}.port .boss .bname span{font-size:1.05rem}.port .boss .bname b{font-size:1.8rem}
 .port .learnt{position:absolute;top:calc(10.6rem + var(--hr,0)*2.15rem);left:0;width:8.6rem;max-width:none}.port .learnt span{font-size:1.5rem}
-.port .combo{top:31%;right:1.2rem}.port .cin b{font-size:calc(3rem*var(--cs))}
+.port .combo{top:29%;right:.9rem}.port .cin b{font-size:calc(2.2rem*var(--cs))}.port .cin span{font-size:1.1rem}.port .ctime{width:6.4rem;height:.5rem}.port .combo em{font-size:1.45rem}
 .port .sbar{left:calc(.7rem + var(--sl));right:calc(.7rem + var(--sr));bottom:calc(.8rem + var(--sb));height:3.6rem}
 .port .hilt{width:4rem;height:3.6rem}.port .track{left:3.4rem;height:3.6rem}.port .blade{top:.4rem;height:2.8rem}.port .groove{top:1.3rem;height:1rem}.port .ticks i{top:.65rem;height:2.25rem}.port .ticks b{font-size:1rem;top:-1.25rem}
 .port .nextflag{bottom:3.05rem;font-size:1.1rem}.port .nextflag b{font-size:1.2rem}
@@ -242,7 +242,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .mnum{position:absolute;left:0;width:47%;top:26%;display:flex;justify-content:center;align-items:baseline;white-space:nowrap;will-change:transform}
 .mnum b{font-size:7rem;line-height:1;color:var(--yel);-webkit-text-stroke-width:.17em}.mnum span{font-size:3rem;margin-left:.6rem}
 .msay{position:absolute;left:0;width:47%;top:calc(26% + 11rem);text-align:center;font-size:2.7rem;color:#7ff0ff}
-.mkey{position:absolute;left:50%;bottom:16%;display:flex;align-items:center;gap:.8rem;font-size:3.4rem;translate:-50% 0;white-space:nowrap;animation:none}
+.mkey{position:absolute;left:60%;bottom:16%;display:flex;align-items:center;gap:.8rem;font-size:3.4rem;translate:-50% 0;white-space:nowrap;animation:none}
 .mkey .ic{font-size:1.5em;animation:tapit .22s infinite alternate}.mkey kbd{font-size:.8em;animation:tapit .22s infinite alternate}
 @keyframes tapit{to{transform:translateY(-.22em) scale(1.08)}}
 .mbar{position:absolute;left:50%;bottom:calc(16% - 2.2rem);width:26rem;margin-left:-13rem;height:1.2rem;background:var(--ink);border:.22rem solid var(--ink);transform:skewX(-12deg)}
@@ -411,7 +411,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 
 /* —— 升级三选一 —— */
 .rays{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:repeating-conic-gradient(rgba(255,210,31,.2) 0 9deg,transparent 9deg 18deg);animation:spin 40s linear infinite;pointer-events:none}
-.p-levelup{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem}
+.p-levelup{overflow:clip;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem}
 .luh{position:relative;text-align:center;animation:luh .35s var(--back)}@keyframes luh{0%{transform:scale(2) rotate(-6deg);opacity:0}}
 .luh h1{font-size:4.6rem;line-height:1.05;color:var(--yel);-webkit-text-stroke-width:.17em;transform:rotate(-2deg)}.luh p{font-size:1.5rem;color:#fff}
 .cards{position:relative;display:flex;gap:2.1rem}
@@ -491,4 +491,11 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 @media(max-height:820px){.port .rstars{flex-direction:row}.port .rstars li{flex:1;flex-direction:column;gap:.1rem;font-size:1.05rem;text-align:center}}
 .m-touch.short .seg button{min-height:40px;min-width:56px}
 .port .p-title .btn.big{padding-left:.8em;padding-right:.8em}.port .p-title .btn.big small{font-size:.54em}
+.port .isle{pointer-events:none}.port .isle::before{content:"";position:absolute;inset:16% 0 14%;pointer-events:auto}
+.port .p-title:has(.nosave+span) .menu{bottom:calc(5.2rem + var(--sb))}
+.port .slide{touch-action:pan-y}
+@media(max-width:740px){.narrow .tc{width:21rem;margin-left:-10.5rem}}
+.rcells span,.rcells b{white-space:nowrap}.rcells div{position:relative}.port .rcells .rec{position:absolute;right:-.3rem;top:-.9rem;margin:0}
+.port .p-pause .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem .6rem}.port .p-pause .menu .big{grid-column:1/-1}.port .p-pause .menu .btn:not(.big){font-size:1.45rem;padding-left:.7em;padding-right:.4em;gap:.3em}
+.port:not(.m-touch) .tut{top:62%}
 @media (prefers-reduced-motion:reduce){#ui *,#ui *::before,#ui *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.ban.on .btx b,.ban.on .btx span,.ban.on .strip,.card.on,.toast.on span,.multi.on b,.warnb.on{animation:none!important}}
