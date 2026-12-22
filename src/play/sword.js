@@ -22,7 +22,7 @@ export class Sword {
     const s = this.G.stats;
     this.len = this.shown = s?.baseLen ?? 2.6;
     this.vel = 0;
-    this.best = this.len;
+    this.best = this.peak = this.len; // best 决定缩短下限，挨打会降；peak 是本局纪录，只增不减
     this.hold = 0;
     this.tier = tierOf(this.len);
     this.tierBest = this.tier;
@@ -54,21 +54,25 @@ export class Sword {
    */
   grow(amount, x, z) {
     const s = this.G.stats, L0 = this.G.stage?.def.growL0 ?? 8;
-    const g = amount * s.growth * this.comboK / (1 + (this.len / L0) ** 1.35);
+    const g = amount * s.growth * this.comboK / (1 + (this.len / L0) ** 1.35) * (this.tierBest === 0 ? 1.3 : 1); // 第一次升阶前长得快些
     this.len += g;
     this.vel += Math.min(amount * 40, 1.6) * (1 + this.len * 0.06); // 每次命中都"窜"一下，肉眼可见
     this.hold = s.hold;
     this.pulse = 0; this.flash = Math.max(this.flash, 0.35);
-    if (this.len > this.best) this.best = this.len;
+    this.record();
     this.checkTier();
     return g;
   }
+
+  record() { if (this.len > this.best) this.best = this.len; if (this.len > this.peak) this.peak = this.len; }
+  /** 首次升阶：剑猛地窜出一截再弹回 */
+  surge() { this.len += this.len * 0.06; this.record(); this.vel += this.len * 7; this.pulse = 0; this.flash = 1; }
 
   get comboK() { return 1 + Math.min(this.combo, 100) * 0.004; }
 
   /** 被击中：断掉一截。返回失去的长度 */
   chip(frac) {
-    const lost = Math.max(0, this.len - this.base) * frac;
+    const room = Math.max(0, this.len - this.base), lost = Math.min(room, Math.max(room * frac, 0.3));
     this.len -= lost; this.heat = 1; this.vel -= lost * 4;
     this.best = Math.max(this.len, this.best * (1 - frac * 0.5));
     this.checkTier();

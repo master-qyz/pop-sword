@@ -14,8 +14,8 @@ const key = (x, z) => ((Math.floor(x / CELL) + 512) << 10) | (Math.floor(z / CEL
 const uSee = { value: new THREE.Vector4(0, 0, 0, 0) }, uNear = { value: 5 }; // xy 屏幕像素、z 半径、w 主角视深；uNear 近于此视深即隐去
 const SEE_DECL = `uniform vec4 uSee; uniform float uNear;
   float bay(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-  void seeThrough() {
-    float z = 1.0 / gl_FragCoord.w; if (z > uSee.w) return;
+  void seeThrough(float more) {
+    float z = 1.0 / gl_FragCoord.w; if (z > uSee.w + more) return;
     float b = bay(gl_FragCoord.xy * 0.5) * 0.25 + bay(gl_FragCoord.xy) + 0.03; if (b > (z - uNear) / 3.0) discard;
     float k = distance(gl_FragCoord.xy, uSee.xy) / max(uSee.z, 1.0); if (k > 1.0) return;
     if (b > 0.14 + 0.9 * smoothstep(0.62, 1.0, k)) discard;
@@ -23,10 +23,10 @@ const SEE_DECL = `uniform vec4 uSee; uniform float uNear;
 let seeOut = null;
 function patchSee(b) {
   const m = b.mat, base = m.onBeforeCompile;
-  m.onBeforeCompile = (s) => { base(s); s.uniforms.uSee = uSee; s.uniforms.uNear = uNear; s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'seeThrough();\n#include <map_fragment>').replace('void main() {', SEE_DECL + '\nvoid main() {'); };
+  m.onBeforeCompile = (s) => { base(s); s.uniforms.uSee = uSee; s.uniforms.uNear = uNear; s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'seeThrough(gl_FrontFacing ? 0.0 : 3.0);\n#include <map_fragment>').replace('void main() {', SEE_DECL + '\nvoid main() {'); };
   m.customProgramCacheKey = () => 'sliceToonSee';
   if (!b.out) return;
-  if (!seeOut) { seeOut = outlineMat({ sliced: true }); seeOut.uniforms.uSee = uSee; seeOut.uniforms.uNear = uNear; seeOut.fragmentShader = seeOut.fragmentShader.replace('void main() {', SEE_DECL + '\nvoid main() { seeThrough();'); }
+  if (!seeOut) { seeOut = outlineMat({ sliced: true }); seeOut.uniforms.uSee = uSee; seeOut.uniforms.uNear = uNear; seeOut.fragmentShader = seeOut.fragmentShader.replace('void main() {', SEE_DECL + '\nvoid main() { seeThrough(3.0);'); }
   b.out.material = seeOut;
 }
 
@@ -260,10 +260,15 @@ export class World {
     // 奥义一招扫半座岛：风景只给四分之一生长，否则会自己滚雪球；复生的东西奖励打折，不能刷
     const again = p.again ? 0.4 : 1;
     G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.addUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
-    G.pickups.drop(p.x, p.z, { xp: (def.xp ?? 0) * BAL.propXp * again, coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? (Math.random() < 0.012 * (1 + def.tier) ? 1 : 0) });
+    G.pickups.drop(p.x, p.z, { xp: (def.xp ?? 0) * BAL.propXp * again, coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? G.pickups.luck(0.012 + def.tier * 0.006) });
     G.run.cuts++;
     if (def.landmark) {
-      G.run.landmarks++; if (!o.quiet) { G.time.slow(0.3, 0.35); G.view.zoomPunch(0.12); }
+      G.run.landmarks++;
+      if (!p.again && G.game.state === 'play') { // 拆掉一座大目标，剑明显长一截。除掉天赋与连击倍率，保证飘字就是实际数值
+        const s = G.sword, g = s.grow((0.4 + 0.1 * def.tier) * (1 + (s.len / (this.def.growL0 ?? 8)) ** 1.35) / (G.stats.growth * s.comboK));
+        G.fx.text(p.x, 3.5, p.z, `剑长 +${g.toFixed(1)} 米`, { size: 32, color: '#ffe14a', life: 1.4 });
+      }
+      if (!o.quiet) { G.time.slow(0.3, 0.35); G.view.zoomPunch(0.12); }
       G.fx.ring(p.x, p.z, p.r * 4, { color: 0xffe14a, life: 0.6, width: 0.3 }); G.fx.stars(p.x, H, p.z, 18); G.bus.emit('landmark', p);
     }
     def.onCut?.(p, G); p.onCut?.(p, dir, o);
@@ -315,7 +320,7 @@ export class World {
   see() {
     const { view, hero } = this.G, cam = view.camera, v = uSee.value, h = innerHeight * view.dpr, w = innerWidth * view.dpr;
     P.set(hero.x, 0.9 * hero.scale, hero.z).applyMatrix4(cam.matrixWorldInverse); const d = -P.z; P.applyMatrix4(cam.projectionMatrix);
-    v.set((P.x * 0.5 + 0.5) * w, (P.y * 0.5 + 0.5) * h, 3.3 * hero.scale * h * 0.5 * cam.projectionMatrix.elements[5] / Math.max(d, 1), d - 2.2 * hero.scale);
+    v.set((P.x * 0.5 + 0.5) * w, (P.y * 0.5 + 0.5) * h, 4 * hero.scale * h * 0.5 * cam.projectionMatrix.elements[5] / Math.max(d, 1), d - hero.scale);
     uNear.value = this.G.finisher?.on ? Math.max(5, d - 9) : 5; // 演出低机位：镜头与主角之间不留遮挡
   }
 
@@ -349,7 +354,7 @@ const GROUND_MAIN = (style, icy) => /* glsl */`{
   // 广场：同心石环，边缘残破
   for (int i = 0; i < 4; i++) { vec4 pl = uPl[i]; if (pl.z < 0.1) continue; vec2 e = vW - pl.xy; float r = length(e); if (r > pl.z + 1.0) continue;
     float ri = floor(r / 1.55), an = atan(e.x, e.y) / 6.2831853 + 0.5, cn = max(1.0, floor(ri * 5.0 + 1.0)), cx = an * cn + ri * 0.37, id = h2(vec2(floor(cx), ri + 41.0 * float(i + 1)));
-    float fr = fract(r / 1.55), fc = fract(cx), gr = min(min(fr, 1.0 - fr) * 1.55, min(fc, 1.0 - fc) * r * 6.2831853 / cn);
+    float fr = fract(r / 1.55), fc = fract(cx), gr = ri < 0.5 ? (1.0 - fr) * 1.55 : min(min(fr, 1.0 - fr) * 1.55, min(fc, 1.0 - fc) * r * 6.2831853 / cn);
     vec3 t = mix(uT, uT2, step(0.5, id)); t = mix(t, uAc, step(abs(r - pl.z * 0.72), 0.32)); t = mix(t, uAc, step(r, 0.9)); t = mix(mix(g, uT2, 0.35) * 0.82, t, aa(0.09, gr));
     float ok = step(r, pl.z - 0.8 + wb * 2.0) * max(step(0.1, id), step(r, pl.z * 0.5)); g = mix(g, t, ok); }
   vec4 mk = texture2D(uM, vW / (2.0 * uS) + 0.5);

@@ -76,7 +76,7 @@ export class Enemies {
     if (!hit || hit.kind !== 'silent') {
       if (!e.minion) G.run.kills++; else G.run.kills += 0.25;
       const st = G.stage?.def ?? {};
-      G.pickups.drop(e.x, e.z, { xp: (e.def.xp ?? 1) * (e.elite ? 12 : 1) * (e.minion ? 0.4 : 1), coin: (Math.random() < (e.def.coinP ?? 0.22) || e.elite ? (e.def.coin ?? 1) * (st.coinMul ?? 1) : 0) * (e.elite ? 10 : 1), heart: e.elite ? 1 : Math.random() < (G.hero.hp <= 2 ? 0.02 : 0.006) ? 1 : 0 });
+      G.pickups.drop(e.x, e.z, { xp: (e.def.xp ?? 1) * (e.elite ? 12 : 1) * (e.minion ? 0.4 : 1), coin: (Math.random() < (e.def.coinP ?? 0.22) * (st.coinK ?? 1) || e.elite ? (e.def.coin ?? 1) * (st.coinMul ?? 1) : 0) * (e.elite ? 10 : 1), heart: e.elite ? 1 : G.pickups.luck((G.hero.hp <= 2 ? 0.02 : 0.006) * (st.killK ? 0.7 : 1)) });
       if (e.elite) { G.time.slow(0.3, 0.25); G.view.shake(0.4); G.audio.play('eliteDown'); G.fx.ring(e.x, e.z, 5, { color: 0xffe14a }); }
       e.def.onDeath?.(e, hit ?? {}, G);
       G.bus.emit('kill', { e, hit });

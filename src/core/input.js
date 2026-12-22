@@ -28,6 +28,7 @@ export class Input {
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.touchAttack = false;
     this.navDir = null; this.navT = 0; this.padOff = false;
+    this.kbAim = false; this.mdx = 0; // 用 J/K/U 攻击时朝移动方向挥，鼠标动了再交还给光标
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
     this.bind();
   }
@@ -45,20 +46,22 @@ export class Input {
       this.setMode(this.mode === 'pad' ? 'mouse' : this.mode);
       this.keys.add(k);
       this.edges.add(k);
+      if (['KeyJ', 'KeyK', 'KeyL', 'KeyU'].includes(e.code)) { this.kbAim = true; this.mdx = 0; }
       if (k === 'attack' || k === 'dash') this.taps++;
     });
     addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) this.keys.delete(k); });
-    addEventListener('blur', () => this.reset());
+    addEventListener('blur', () => { this.reset(); this.G.bus.emit('hidden'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.reset(); this.G.bus.emit('hidden'); } });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return this.stickMove(e);
+      if (this.kbAim && (this.mdx += Math.hypot(e.clientX - this.mouse.x, e.clientY - this.mouse.y)) > 6) this.kbAim = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
       this.setMode('mouse');
     });
     this.el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') { this.setMode('touch'); return this.stickDown(e); }
-      this.setMode('mouse');
+      this.setMode('mouse'); this.kbAim = false;
       try { this.el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } // 拖出窗口松手也能收到
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
       if (e.button === 0) { this.mouse.down = true; this.taps++; this.edges.add('attack'); }
@@ -141,7 +144,7 @@ export class Input {
     if (l > 1) { x /= l; z /= l; }
     this.move.x = x; this.move.z = z;
 
-    if (this.mode === 'mouse' && this.mouse.seen) {
+    if (this.mode === 'mouse' && this.mouse.seen && !this.kbAim) {
       const p = this.groundPoint(this.mouse.x, this.mouse.y);
       const h = this.G.hero;
       if (p && h) aim = angOf(p.x - h.x, p.z - h.z);

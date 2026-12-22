@@ -77,7 +77,7 @@ export class SwordMesh {
     this.blade = new THREE.Mesh(g, this.mat);
     this.blade.frustumCulled = false;
     this.blade.castShadow = true;
-    const o = new THREE.Mesh(g, (bladeOutline ??= outlineMat({ width: 1.15 })));
+    const o = new THREE.Mesh(g, (bladeOutline ??= outlineMat({ width: 1.15, bias: 0.35 })));
     o.frustumCulled = false;
     this.group.add(this.blade, o);
     this.setTier(this.tier ?? 0);

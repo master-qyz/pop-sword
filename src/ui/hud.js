@@ -144,7 +144,7 @@ export class Hud {
     anim(this.r.hearts, SHAKE, 320, { easing: 'linear' });
     if (lost > 0.05) {
       setText(this.r.lost, `-${lost.toFixed(1)} 米`); this.jit = 1;
-      anim(this.r.lost, [{ opacity: 1, transform: 'translateY(0) scale(1.6)' }, { opacity: 1, transform: 'translateY(-1rem) scale(1)', offset: 0.25 }, { opacity: 0, transform: 'translateY(-3rem) scale(1)' }], 1100, { fade: true });
+      anim(this.r.lost, [{ opacity: 1, transform: 'translateY(0) scale(1.6)' }, { opacity: 1, transform: 'translateY(-1rem) scale(1)', offset: 0.6 }, { opacity: 0, transform: 'translateY(-3rem) scale(1)' }], 1500, { fade: true });
       anim(this.r.sbar, SHAKE, 360, { easing: 'linear' });
     }
   }

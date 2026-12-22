@@ -202,7 +202,7 @@ class RoundBlade {
     this.group = new THREE.Group();
     const add = (m, sh) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.castShadow = !!sh; this.group.add(o); return o; };
     add(this.mat, true);
-    const om = this.om = outlineMat({ width: this.def.halo ? 1.5 : 1.15 });
+    const om = this.om = outlineMat({ width: this.def.halo ? 1.5 : 1.15, bias: 0.35 });
     if (this.def.halo) om.uniforms.uColor = U.uDark; // 光剑用剑阶深色描边，不用墨线
     add(om);
     if (this.def.halo) {

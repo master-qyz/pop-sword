@@ -275,15 +275,17 @@ export class Treant extends Boss {
     // 身体碰撞
     this.core.x = this.x; this.core.z = this.z; this.core.h = 1.5 + this.logs.length * 0.7; this.core.alive = this.state !== 'intro' && this.y < 2.6;
     if (this.state !== 'intro' && this.y < 0.6) {
-      this.strikeHero(this.x, this.z, 1.9, 1);
+      this.shove(1.9, dt);
       if ((this.crushT -= dt) <= 0) { this.crushT = 0.15; crushProps(G, this.x, this.z, 2.2); }
     }
   }
+  /** 藤鞭长度跟着主角的剑长，站在剑尖处也得躲 */
+  get vineR() { return Math.min(16, Math.max(VINE, this.G.sword.reach * 0.8)); }
   /** 出招；藤鞭够不着时改用根刺或跳砸逼近 */
   next() {
     const seq = PHASE[this.phase].seq; let s = seq[this.ai++ % seq.length];
     if (s === 'summon') { this.minions = this.minions.filter((e) => e.alive); if (this.minions.length > 3) s = 'root'; }
-    if (s === 'sweep' && this.distHero() > VINE + 2.5) s = this.phase > 0 ? 'hop' : 'root';
+    if (s === 'sweep' && this.distHero() > this.vineR + 2.5) s = this.phase > 0 ? 'hop' : 'root';
     this.begin(s);
   }
   begin(s) { this.done = false; this.n = 0; this.shotT = 0; this.again = false; this.aim = this.toHero(); this.side = Math.random() < 0.5 ? 1 : -1; this.set(s); }
@@ -310,7 +312,7 @@ export class Treant extends Boss {
   /** 藤鞭横扫：0/1/3 阶段左右开弓，2 阶段原地转一圈 */
   sweep(dt) {
     const G = this.G, p = this.phase, h = G.hero, full = p === 2, times = [1, 2, 1, 3][p], half = full ? Math.PI : [1.15, 1.15, 0, 1.35][p];
-    const wind = [0.95, 0.8, 0.9, 0.62][p], dur = full ? 0.6 : 0.34, R = VINE;
+    const wind = [0.95, 0.8, 0.9, 0.62][p], dur = full ? 0.6 : 0.34; if (this.n === 0 && !this.wind) this.R = this.vineR; const R = this.R;
     if (this.n === 0 && !this.wind) { this.wind = true; this.aim = this.toHero(); this.n = 1; this.warnSweep(half, wind, R); }
     const t = this.st;
     if (t < wind) { // 蓄力：藤条抽出来往后拉
@@ -380,7 +382,7 @@ export class Treant extends Boss {
     G.fx.text(this.x + Math.sin(dir) * 3.5, 1.4, this.z + 3.2, '斩落一截！', { size: 34, color: '#ffe14a', life: 1.1, pop: 1.9 });
     G.fx.text(G.hero.x, 3, G.hero.z, `剑长 +${g.toFixed(1)} 米`, { size: 24, color: '#9ff0ff', life: 1.2 });
     G.fx.text(this.x, this.height + 0.4, this.z, QUOTE[p - 1], { size: 24, color: '#ffd1d9', life: 1.5, vy: 1.2 });
-    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { xp: 14, coin: 14, heart: p === 2 ? 1 : 0 });
+    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { xp: 14, coin: 14 }); G.pickups.drop(G.hero.x + 2, G.hero.z, { heart: 1 });
     this.warn('circle', this.x, this.z, { r: 5, life: 0.58 });
     if (this.birdT < 0) this.birdT = 0;
   }
@@ -417,7 +419,7 @@ export class Treant extends Boss {
     this.spikes.length = 0; this.vineK = 0; this.fall = null; this.wind = false; this.trail.clear();
     for (const L of this.logs) L.off = 0; this.headOff = 0; this.minions.length = 0; this.step = 0;
     const G = this.G; G.fx.leaves(this.x, this.height * 0.7, this.z, 40, SEASON[this.phase].leaf);
-    G.fx.text(this.x, this.height + 0.6, this.z, '树倒猢狲散……', { size: 24, color: '#ffd1d9', life: 1.6, vy: 1 });
+    G.fx.text(this.x, this.height + 0.6, this.z, '树倒了，都散了吧……', { size: 24, color: '#ffd1d9', life: 1.6, vy: 1 });
   }
 
   // ———————————— 姿态 ————————————
@@ -456,7 +458,7 @@ export class Treant extends Boss {
     if (this.birdT >= 0 && this.bird.visible) { this.birdT += dt; const b = this.birdT; this.bird.position.set(-0.1 - b * 3.5, 4.25 + b * 6 + Math.sin(b * 26) * 0.18, -0.5 - b * 4); this.bird.rotation.set(0, 2.6, Math.sin(b * 40) * 0.3); if (b > 2) this.bird.visible = false; }
     else { this.bird.position.y = 4.12 * this.crownK + 0.1; this.bird.visible = this.birdT < 0 && this.crownK > 0.3; this.bird.rotation.y = Math.sin(t * 0.9) > 0.3 ? 0.5 : -0.2; }
     // 藤鞭
-    const v = this.vine; v.visible = this.vineK > 0.04; if (v.visible) { v.scale.set(0.6 + this.vineK * 0.5, 0.6 + this.vineK * 0.5, this.vineK); v.position.y = 1.05; v.rotation.y = this.vineA - this.ang; }
+    const v = this.vine; v.visible = this.vineK > 0.04; if (v.visible) { v.scale.set(0.6 + this.vineK * 0.5, 0.6 + this.vineK * 0.5, this.vineK * (this.R ?? VINE) / VINE); v.position.y = 1.05; v.rotation.y = this.vineA - this.ang; }
     this.trail.update(dt);
     // 根刺批次
     const B = this.batch; B.begin();

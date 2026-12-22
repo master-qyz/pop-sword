@@ -220,8 +220,8 @@ function defineArch(arch) {
   ]), { max: 40, cut: 0xffe9a0 });
   // 小火苗：顶在着火敌人的头上，也沿着业火剑身排开
   arch.define('flame', () => merge([
-    { g: lathe([[0, 0], [0.3, 0.1], [0.36, 0.3], [0.24, 0.6], [0.08, 0.92], [0, 1.05]], 8), c: 0xee4200, ct: 0xffa000 },
-    { g: lathe([[0, 0.05], [0.24, 0.14], [0.22, 0.36], [0.08, 0.62], [0, 0.7]], 7), c: 0xffd21a, ct: 0xffe85a, p: [0, 0, 0.17] },
+    { g: lathe([[0, 0], [0.3, 0.1], [0.36, 0.3], [0.24, 0.6], [0.08, 0.92], [0, 1.05]], 8), c: 0xff8a1a, ct: 0xffc94a },
+    { g: lathe([[0, 0.05], [0.24, 0.14], [0.22, 0.36], [0.08, 0.62], [0, 0.7]], 7), c: 0xfff3b0, p: [0, 0, 0.17] },
     { g: cone(0.14, 0.42, 6), c: 0xf05a00, ct: 0xffb000, p: [0.24, 0.36, -0.05], r: [0, 0, -0.35] }, { g: cone(0.12, 0.36, 6), c: 0xf05a00, ct: 0xffb000, p: [-0.25, 0.3, 0], r: [0, 0, 0.4] },
   ]), { max: 80, cut: 0xffffff, shadow: false });
   // 冰雕底座：从脚下包上来的冰棱（敌人本体由 enemies.js 染成冰蓝）
@@ -522,11 +522,11 @@ export class Powers {
       sw.addTrail(sw.trail2, a0 - Math.PI, a1 - Math.PI, Math.PI, L);
     }
   }
-  bossBurn(dt) { for (const t of this.G.enemies.targets) if (t.boss && t.burnT > 0 && t.alive) { t.burnT -= dt; if ((t.burnTick = (t.burnTick ?? 0) - dt) <= 0) { t.burnTick = 0.4; this.G.fx.burst(t.x, 1.5, t.z, { n: 5, colors: [0xffd23f, 0xff9a1f], r: t.r, speed: [0, 1.5], up: [3, 6], size: [0.2, 0.42], shape: SH.puff, g: -4 }); this.G.combat.strike(t, { kind: 'dot', raw: t.burn * 0.4, ang: 0, dir: 0, knock: 0, noGrow: true }); if (!t.alive || this.G.game.state !== 'play') break; } } }
+  bossBurn(dt) { for (const t of this.G.enemies.targets) if (t.boss && t.burnT > 0 && t.alive) { t.burnT -= dt; if ((t.burnTick = (t.burnTick ?? 0) - dt) <= 0) { t.burnTick = 0.4; this.G.fx.burst(t.x, 1.5, t.z, { n: 5, colors: [0xffd23f, 0xff9a1f], r: t.r, speed: [0, 1.5], up: [3, 6], size: [0.2, 0.42], shape: SH.streak, g: -4, fade: true }); this.G.combat.strike(t, { kind: 'dot', raw: t.burn * 0.4, ang: 0, dir: 0, knock: 0, noGrow: true }); if (!t.alive || this.G.game.state !== 'play') break; } } }
   /** 业火在身时剑身带火 */
   flameBlade(dt) {
     const G = this.G, sw = G.sword, h = G.hero, busy = sw.swing || sw.ultState || sw.thrust; let n = dt * (busy ? 80 : 12) + Math.random();
-    while (--n > 0) { const f = rand(0.25, 1), r = HAND + sw.shown * f; G.fx.burst(h.x + Math.sin(sw.ang) * r, 0.95 - Math.sin(sw.pitch) * r, h.z + Math.cos(sw.ang) * r, { n: 1, colors: [0xffe14a, 0xffa32a, 0xfff3b0], speed: [0, 0.8], up: [1.5, 3.5], size: [0.14 + sw.shown * 0.006, 0.3 + sw.shown * 0.012], shape: SH.puff, g: -3, life: [0.2, 0.42] }); }
+    while (--n > 0) { const f = rand(0.25, 1), r = HAND + sw.shown * f; G.fx.burst(h.x + Math.sin(sw.ang) * r, 0.95 - Math.sin(sw.pitch) * r, h.z + Math.cos(sw.ang) * r, { n: 1, colors: [0xffe14a, 0xffa32a, 0xfff3b0], speed: [0, 0.8], up: [2.5, 5], size: [Math.min(0.32, 0.14 + sw.shown * 0.006), Math.min(0.6, 0.3 + sw.shown * 0.012)], shape: SH.streak, g: -3, life: [0.22, 0.34], fade: true }); }
   }
   guardTick(dt) {
     const G = this.G, s = G.stats, h = G.hero;

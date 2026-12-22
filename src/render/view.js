@@ -1,7 +1,8 @@
 // 渲染器、灯光、相机支架（跟随 / 拉远 / 震动 / 演出覆盖）。
 import * as THREE from 'three';
 import { shared } from './toon.js';
-import { clamp, damp, lerp, smooth } from '../core/util.js';
+import { lod } from './batch.js';
+import { clamp, damp, smooth } from '../core/util.js';
 
 export class View {
   constructor(G, canvas) {
@@ -34,8 +35,7 @@ export class View {
     this.override = null;     // { x,y,z, dist, pitch, yaw, k } 演出镜头
     this.fogK = [1.35, 3.4];
     this.quality = 1;
-    this.fps = 60;
-    this.lowT = 0;
+    this.win = this.n = this.base = 0; this.lock = false; // 自适应画质的统计窗
     addEventListener('resize', () => this.resize());
     this.resize();
   }
@@ -50,8 +50,12 @@ export class View {
     shared.uView.value.set(innerWidth * dpr, innerHeight * dpr);
   }
 
-  /** 屏幕震动，amount 0..1 */
-  shake(a) { this.trauma = clamp(this.trauma + a * (this.G.save?.data.settings.shake ?? 1), 0, 1); }
+  /** 屏幕震动，amount 0..1。小震动只能累积到 0.34，后期砍一地东西也不会晃个不停 */
+  shake(a) {
+    const k = this.G.save?.data.settings.shake ?? 1;
+    if (a < 0.2) { if (this.trauma < 0.34 * k) this.trauma = Math.min(0.34 * k, this.trauma + a * k); return; }
+    this.trauma = clamp(this.trauma + a * k, 0, 1);
+  }
   /** 方向性镜头推挤 */
   push(ang, amt) { this.kick.x += Math.sin(ang) * amt; this.kick.z += Math.cos(ang) * amt; }
   /** 瞬间拉近再弹回 */
@@ -73,9 +77,12 @@ export class View {
     // 竖屏时按宽度补偿
     const aspectK = clamp(1.25 / this.camera.aspect, 1, 1.75);
     const o = this.override;
-    let tx = hero.x, tz = hero.z, ty = 0.8, td = (18.5 + len * 1.34) * aspectK, tp = 0.98, tyaw = 0, k = 5;
+    let tx = hero.x, tz = hero.z, ty = 0.8, td = (18.5 + len * 1.34 + Math.max(0, len - 20) * 0.16) * aspectK, tp = 0.98, tyaw = 0, k = 5;
     if (!o) {
       const look = Math.min(3 + len * 0.22, 9);
+      // 剑长以后画面中心往屏幕下方挪，朝下砍时剑尖不会压在底部界面后面
+      tz += Math.max(0, len - 5) * (this.G.input.mode !== 'touch' ? 0.1 + 0.14 * Math.max(0, Math.cos(hero.aimAng ?? 0)) : 0.17);
+      if (this.camera.aspect < 1) td = Math.max(td, Math.min((len * 0.95 + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), 84)); // 竖屏按左右宽度补
       if (hero.aimAng !== undefined && this.G.input.mode !== 'touch') { tx += Math.sin(hero.aimAng) * look * 0.42; tz += Math.cos(hero.aimAng) * look * 0.42; }
       tx += hero.vx * 0.16; tz += hero.vz * 0.16;
     } else {
@@ -118,18 +125,21 @@ export class View {
     shared.uTime.value = this.G.time.now;
   }
 
-  /** 自适应画质：持续低帧时降低分辨率与阴影 */
-  adapt(realDt) {
-    this.fps = lerp(this.fps, 1 / Math.max(realDt, 0.001), 0.04);
-    if (this.G.save.data.settings.quality !== 'auto') return;
-    this.lowT = this.fps < 46 ? this.lowT + realDt : Math.max(0, this.lowT - realDt * 2);
-    if (this.lowT > 2.5 && this.quality > 0.55) {
-      this.setQuality(this.quality - 0.15);
-      this.lowT = 0;
-    }
+  /**
+   * 自适应画质：帧率低就逐档降到底；降到底仍没好转（多半是系统锁帧或瓶颈不在像素），还原到最高并不再尝试。
+   * raw 为未夹紧的真实帧间隔，切后台回来的超长帧不计。
+   */
+  adapt(raw) {
+    if (raw > 0.25 || this.lock || this.G.save.data.settings.quality !== 'auto' || !['play', 'finisher'].includes(this.G.game.state)) return;
+    this.win += raw; this.n++; if (this.win < 2.5) return;
+    const fps = this.n / this.win; this.win = this.n = 0; if (fps >= 46) return;
+    if (this.quality > 0.56) { this.base ||= fps; this.setQuality(Math.max(0.55, this.quality - 0.15)); }
+    else if (fps < this.base * 1.15) { this.setQuality(1); this.lock = true; }
   }
+  /** 重新选画质时清掉自适应的判断 */
+  resetAdapt() { this.win = this.n = this.base = 0; this.lock = false; }
   setQuality(q) {
-    this.quality = q;
+    this.quality = q; lod.low = q <= 0.71; lod.q = q;
     const size = q > 0.9 ? 2048 : q > 0.6 ? 1024 : 512;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.resize();

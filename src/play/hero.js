@@ -137,16 +137,17 @@ export class Hero {
     return true;
   }
 
-  /** 受伤：扣血 + 剑断一截（断片可捡回） */
-  hurt(dmg, fx, fz) {
+  /** 受伤：扣血 + 剑断一截（断片可捡回）。o.push 把主角推到离 (fx,fz) 至少这么远；o.iframe 无敌秒数 */
+  hurt(dmg, fx, fz, o = {}) {
     const G = this.G;
     if (!this.alive || this.iframe > 0 || this.dash || G.game.state !== 'play') return false;
     const ev = { dmg: dmg + G.director.rage, cancel: false, x: fx, z: fz };
     G.bus.emit('prehurt', ev);
     if (ev.cancel) { this.iframe = 0.5; return false; }
-    this.hp -= ev.dmg; this.iframe = 1.1; this.flash = 1;
+    this.hp -= ev.dmg; this.iframe = o.iframe ?? 1.1; this.flash = 1;
     const a = angOf(this.x - fx, this.z - fz);
-    this.vx += Math.sin(a) * 11; this.vz += Math.cos(a) * 11;
+    const kick = Math.max(11, ((o.push ?? 0) - Math.hypot(this.x - fx, this.z - fz)) * 13);
+    this.vx += Math.sin(a) * kick; this.vz += Math.cos(a) * kick;
     const lost = G.sword.chip(G.stats.chipFrac);
     if (lost > 0.1) G.pickups.shards(this.x, this.z, lost * 0.75);
     G.sword.swing = null;

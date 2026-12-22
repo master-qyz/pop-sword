@@ -18,7 +18,7 @@ const CAP = 16, FLOOR = [3, 5, 7];    // 剑长上限 / 各阶段被削断后的
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
 
 /** 几何体只拼一次，重打 Boss 时复用 */
-const CACHE = new Map();
+export const CACHE = new Map();
 export const once = (build) => { let g = CACHE.get(build); if (!g) CACHE.set(build, (g = build())); return g; };
 /** 把"单位长、沿 +Y"的肢体网格架在 a、b 两点之间 */
 export const limb = (m, a, bx, by, bz, w = 1) => {
@@ -143,16 +143,23 @@ const chunkGeo = () => merge([{ g: ext([[-0.42, 0], [-0.1, 0.22], [0.14, 0.02], 
 
 const PLAN = [['combo', 'iai', 'combo', 'rain'], ['combo', 'rain', 'iai', 'combo', 'iai'], ['iai', 'combo', 'rain', 'combo']];
 
+function defineArch(G) {
+  if (G.arch.has('sainthat')) return;
+  G.arch.define('sainthat', hatGeo, { max: 4, cut: 0xffe9a8 });
+  G.arch.define('saintsword', () => merge(bladeDown(2.1, 0.3)), { max: 40, cut: 0xffc0cc });
+  G.arch.define('saintwave', waveGeo, { max: 30, cut: 0xffffff, shadow: false });
+}
 export class SwordSaint extends Boss {
-  /** 预热：提前拼好几何体，避免登场那一帧卡顿（可在 bossWarn 时调用） */
-  static warm() { for (const f of [headGeo, torsoGeo, tailGeo, knotGeo, eyeGeo, legGeo, sleeveGeo, handGeo, stubGeo, chunkGeo]) once(f); }
+  /** 预热：警告期间每帧拼一个部件，避免登场那一帧卡顿。全部备好返回 true */
+  static prewarm(G) {
+    for (const f of [headGeo, torsoGeo, tailGeo, knotGeo, eyeGeo, legGeo, sleeveGeo, handGeo, stubGeo, chunkGeo]) if (!CACHE.has(f)) { once(f); return false; }
+    defineArch(G);
+    for (const k of ['sainthat', 'saintsword', 'saintwave']) if (!G.arch.live.has(k)) { G.arch.get(k); return false; }
+    return true;
+  }
   constructor(G, x, z) {
     super(G, x, z, { id: 'swordsaint', name: '无锋剑圣', hp: 4600, color: 0xff5a78, cut: 0xff5a78 });
-    if (!G.arch.has('sainthat')) {
-      G.arch.define('sainthat', hatGeo, { max: 4, cut: 0xffe9a8 });
-      G.arch.define('saintsword', () => merge(bladeDown(2.1, 0.3)), { max: 40, cut: 0xffc0cc });
-      G.arch.define('saintwave', waveGeo, { max: 30, cut: 0xffffff, shadow: false });
-    }
+    defineArch(G);
     const mk = (geo, mat = this.mat) => toonMesh(geo, { mat });
     this.rig = new THREE.Group(); this.rig.scale.setScalar(S); this.group.add(this.rig);
     this.body = new THREE.Group(); this.head = new THREE.Group(); this.head.position.set(0, 1.68, 0.08); this.head.scale.setScalar(1.17);

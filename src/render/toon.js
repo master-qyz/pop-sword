@@ -57,14 +57,14 @@ export function sliceDepth() {
   return m;
 }
 
-/** 描边材质（反转外壳，屏幕空间恒定像素宽）。sliced: 是否带切割属性 */
-export function outlineMat({ sliced = false, color = INK, width = 1 } = {}) {
+/** 描边材质（反转外壳，屏幕空间恒定像素宽）。sliced: 是否带切割属性；bias: 描边壳往后退多少米，按米计才不会在远镜头下沉到地里 */
+export function outlineMat({ sliced = false, color = INK, width = 1, bias = 0.06 } = {}) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    uniforms: { uOutPx: shared.uOutPx, uView: shared.uView, uColor: { value: new THREE.Color(color) }, uW: { value: width } },
+    uniforms: { uOutPx: shared.uOutPx, uView: shared.uView, uColor: { value: new THREE.Color(color) }, uW: { value: width }, uBias: { value: bias } },
     vertexShader: /* glsl */`
       attribute vec3 aSmooth;
-      uniform float uOutPx, uW; uniform vec2 uView;
+      uniform float uOutPx, uW, uBias; uniform vec2 uView;
       ${sliced ? 'attribute vec4 aPlane; varying vec3 vLocal; varying vec4 vPlane;' : ''}
       void main() {
         mat4 mm = modelMatrix;
@@ -72,12 +72,12 @@ export function outlineMat({ sliced = false, color = INK, width = 1 } = {}) {
           mm = modelMatrix * instanceMatrix;
         #endif
         ${sliced ? 'vLocal = position; vPlane = aPlane;' : ''}
-        vec4 cp = projectionMatrix * viewMatrix * mm * vec4(position, 1.0);
+        vec4 mv = viewMatrix * mm * vec4(position, 1.0), cp = projectionMatrix * mv, cq = projectionMatrix * (mv + vec4(0.0, 0.0, -uBias, 0.0));
         vec3 n = mat3(viewMatrix) * mat3(mm) * aSmooth;
         vec2 d = n.xy; float l = length(n) + 1e-5; float k = length(d) / l;
         d = d / (length(d) + 1e-5);
         cp.xy += d * smoothstep(0.0, 0.25, k) * uOutPx * uW * 2.0 / uView * cp.w;
-        cp.z += 0.0006 * cp.w;
+        cp.z = cq.z / cq.w * cp.w;
         gl_Position = cp;
       }`,
     fragmentShader: /* glsl */`

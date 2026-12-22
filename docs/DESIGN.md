@@ -4,7 +4,7 @@
 Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/serve.mjs` 后打开 http://localhost:5173/ 。
 
 ## 1. 核心循环
-- **剑长 = 射程 = 威力 = 解锁 = 分数。** 命中就变长（`sword.grow`），停手 2.6 秒后缩短但不低于本局最高的一半，挨打断掉 20% 并掉落可捡回的碎片。
+- **剑长 = 射程 = 威力 = 解锁 = 分数。** 命中就变长（`sword.grow`），停手 2.6 秒后缩短但不低于本局最高的一半，挨打断掉 20%（最少 0.3 米）并掉落可捡回的碎片。砍倒地标固定奖励一截剑长；首次升阶时剑会猛地窜出一截。
 - **剑阶** `content/tiers.js`：0 凡铁(草木栏) / 1 青锋 5m(树) / 2 赤焰 8m(巨石) / 3 紫电 12m(房屋) / 4 金虹 17m(柱塔) / 5 霜月 24m(城墙巨像) / 6 开天 32m(万物)。剑阶不足会弹刀并提示"需要 N 米"。
 - **甜区**：剑身最外 22% 命中 = 1.7 倍伤害、1.8 倍生长。剑越长甜区越远，走位方式随之改变。
 - **动作**：挥砍（按住，三连：左→右→回旋）、突刺（剑瞬间伸长贯穿一线）、闪避、奥义"万丈"（剑意满，剑暴涨横扫两圈半）。
@@ -30,6 +30,7 @@ Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/ser
 | `render/debris.js` | `G.debris.cut(arch, matrix, point, normal, opts)` 切两半；`toss` 整块抛飞 |
 | `render/split.js` | `G.splits.cut(group, point, normal, opts)` 切层级模型 |
 | `render/fx.js` | `G.fx.burst/pop/spark/dust/puff/leaves/stars/ring/spot/warn/text`，`ArcTrail` 弧光；形状常量 `SH` |
+| `play/sword.js` | `len` 当前剑长、`best` 缩短下限的依据（挨打会降）、`peak` 本局纪录（只增，结算用它）、`grow/chip/surge` |
 | `play/combat.js` | `arc / line / blast(x,z,r,dmg,o) / strike(target, hit)` |
 | `play/enemies.js` | `spawn(id,x,z,o)`、`targets`、`addTarget/removeTarget`、AI 积木 `ai.*` |
 | `play/shots.js` | `fire({x,z,ang,speed,r,color,...})`，敌弹可被斩碎；`friendly:true` 为我方 |
@@ -45,12 +46,12 @@ Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/ser
 
 ### UI 接口（`src/ui/ui.js` 的 `class UI`，构造参数 G）
 - `show(name, data)`：全屏面板，`null` 关闭。name：`title stages forge swords settings help pause levelup{choices:[{perk,lv}]} result(res) ending`。
-- `hud(on)`、`update(realDt)`（每帧）、`toast(text)`、`banner({title,sub,color,life})`、`cine(on)` 黑边、`flash(color,sec)`、`mash(on, len, progress0to1)` 终结斩连打提示、`drawOverlay(ctx2d)`（飘字画布，每帧，CSS 像素坐标）。
+- `hud(on)`、`update(realDt)`（每帧）、`toast(text)`、`banner({title,sub,color,life,slim})`（战斗中一律用 `slim` 窄款）、`cine(on)` 黑边、`flash(color,sec)`、`mash(on, len, progress0to1)` 终结斩连打提示、`drawOverlay(ctx2d)`（飘字画布，每帧，CSS 像素坐标）。
 - UI 调用游戏：`G.game.startStage(i) start(def) restart() pause() resume() toTitle() pickPerk(id) reroll() buyForge(id) buySword(id) equip(id) unlocked() allCleared()`；`G.input.press(name) hold('attack',on)`；`G.save.data.settings` + `G.save.write()`。
-- `res = { win, def, run, best, stars, starList[{ok,text}], bonus, newBest, first }`。
+- `res = { win, def, run, best, stars, starList[{ok,text}], bonus, newBest, first }`；无尽另有 `recLen recKills`。
 
 ### 音频接口（`src/core/audio.js` 的 `class AudioSys`）
-`unlock() play(name, opts) music(track|null) setIntensity(0..1) setVolumes() duck(on)`。`opts.x` 为世界坐标用于声像。未知名称必须有合理兜底，不得抛错。
+`unlock() play(name, opts) music(track|null) setIntensity(0..1) setVolumes() duck(on)`。`opts.x` 为世界坐标用于声像，`opts.vol`、`opts.pitch` 为音量与音高倍率。未知名称必须有合理兜底，不得抛错。
 曲目：`title meadow forest desert ice castle boss final endless`。
 音效名：`swing{len,pitch} thrust{len} ult ultReady slice{n,tip} hit{n,tip} clang parry cutsoft cutwood{big} cutstone{big} thud grass{n} spit xp coin heal shard hurt dash death levelup pick click deny forge warning elite eliteDown slam bossjump bosssplit tierUp{tier} finisherStart mash{n} finisherHold finisherSlash finisherImpact victory zap burn freeze explode wave shield revive roar charge laser teleport summon burrow emerge swordclash arrow bite magic break`
 
@@ -64,6 +65,14 @@ Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/ser
 Boss：`kingslime`（已完成）、`treant`、`sandworm`、`swordsaint`、`demonking`。
 天赋图标键：`grow edge wind tip hourglass heart dash wave double spin bolt flame snow bomb orbit blood quake thrust big shield aura phoenix magnet clover`；锻造图标键：`sword hammer edge heart flame boot aura coin`。
 
-## 5. 测试
+## 5. 数值入口
+- 全局：`content/balance.js` 的 `BAL`（命中、击杀、道具的生长与掉落系数）。
+- 每关 `stages/*.js`：`quota` 召出 Boss 所需击杀、`alive [起,止]` 同场数量、`rate [起,止]` 每秒刷怪、`growL0` 剑长增长开始变慢的长度、`xpK` 升级所需经验倍率、`killK` 击杀生长倍率、`coinK` 小怪掉币概率倍率、`hpMul` / `bossHpMul` / `coinMul`、`goalLen` 第二颗星的剑长。怪多的关卡靠 `killK`、`coinK` 压住产出。
+- 连败保底：同一关连败两次起，每败一次 Boss 血量少一成，最多三成（`G.run.ease`）。
+- 无尽：`director.js` 的 `SPAN` 是一轮的基准杀敌数，血量、金币、剑长曲线都以它为尺；每两轮敌人伤害 +1（`rage`）。
+- 画质：`view.setQuality(0.55..1)`；`lod.low` 时碎块不描边不投影、上限降低。自动档由 `view.adapt` 逐档下调，降到底仍没好转就还原并锁定。
+- 新 Boss 请实现静态方法 `prewarm(G)`：警告期间每帧调用一次、每次只备一个部件，全部备好返回 true。`base.js` 的 `shove()` 只推人不伤人，身体接触一律用它。
+
+## 6. 测试
 `tools/harness.mjs`：`open({w,h,dpr,touch,save})` 打开手动步进的页面，`t.ev(fn)`、`t.step(n)`、`t.shot(path)`、`t.errors`、`installBot(t.page, skill)` 机器人试玩。软件渲染较慢：多用 `step`，少截图。
 性能预算：桌面 60fps，中端手机 40fps+；同屏敌人 ≤ 60，单个敌人模型 ≤ 1500 三角形，draw call ≤ 140。

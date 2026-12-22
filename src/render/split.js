@@ -4,7 +4,15 @@ import { toonMat } from './toon.js';
 import { ease } from '../core/util.js';
 
 export class Splits {
-  constructor(G) { this.G = G; this.list = []; }
+  constructor(G) {
+    this.G = G; this.list = []; this.warmN = 0;
+    // Boss 警告时先画几帧带裁剪面的小方块，把着色器编译好，劈中那一帧才不卡
+    const g = new THREE.BoxGeometry(1, 1, 1), m = toonMat({ side: THREE.DoubleSide });
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
+    m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; m.clipShadows = true;
+    const w = this.warm = new THREE.Mesh(g, m); w.castShadow = w.receiveShadow = true; w.frustumCulled = false; w.scale.setScalar(0.001); w.visible = false; G.view.scene.add(w);
+    G.bus.on('bossWarn', () => { w.position.set(G.hero.x, 0.1, G.hero.z); w.visible = true; this.warmN = 3; });
+  }
   /**
    * @param group THREE.Group（会被隐藏）
    * @param point {x,y,z} @param normal {x,y,z} 世界坐标
@@ -34,6 +42,7 @@ export class Splits {
     group.visible = false;
   }
   update(dt) {
+    if (this.warmN > 0 && --this.warmN === 0) this.warm.visible = false;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i]; s.t += dt;
       const k = ease.outCubic(Math.min(1, s.t / 1.1)), f = ease.inQuad(Math.min(1, s.t / 1.5));
@@ -43,7 +52,7 @@ export class Splits {
       s.wrap.matrix.copy(T).multiply(R).multiply(K.makeScale(sc, sc, sc)).multiply(B);
       s.wrap.matrixWorldNeedsUpdate = true;
       s.plane.copy(s.base).applyMatrix4(s.wrap.matrix);
-      if (left <= 0) { this.G.view.scene.remove(s.wrap); s.wrap.traverse((m) => m.isMesh && m.material.dispose()); this.list.splice(i, 1); }
+      if (left <= 0) { this.G.view.scene.remove(s.wrap); this.list.splice(i, 1); }
     }
   }
   clear() { for (const s of this.list) this.G.view.scene.remove(s.wrap); this.list.length = 0; }

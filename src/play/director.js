@@ -7,6 +7,7 @@ import { BOSSES } from '../content/bosses/index.js';
 import { TAU, clamp01, lerp, pick, pickWeighted, rand } from '../core/util.js';
 
 const MAX_ALIVE = 58; // 同屏硬上限
+const SPAN = 220;     // 无尽模式一轮的基准杀敌数，数值曲线以它为尺
 const BEAT = 2.5;     // 一拍的秒数，略小于 stats.hold
 
 export class Director {
@@ -14,7 +15,7 @@ export class Director {
   start(def) {
     Object.assign(this, { def, t: 0, eliteI: 0, phase: 'waves', prog: 0, bossT: 0, base: 0, round: 0, wave: 0, waveT: 1.1, queue: [], qT: 0 });
     this.boss = null; this.hpK = 1; this.table = def.table;
-    if (def.endless) { def.boss = def.bosses[0]; def.quota = 150; def.bossHpMul = 1; def.coinMul = 1; def.growL0 = 8; this.season(); }
+    if (def.endless) { def.boss = def.bosses[0]; def.quota = SPAN; def.bossHpMul = 1; def.coinMul = 1; def.growL0 = 8; this.season(); }
   }
   /** 0..1 讨伐进度（无尽：距离下一位 Boss） */
   get progress() { return clamp01((this.G.run.kills - this.base) / this.def.quota); }
@@ -29,7 +30,7 @@ export class Director {
       if (d.endless && G.run.kills >= this.seasonAt) this.season();
       this.runWaves(dt, p);
     } else if (this.phase === 'warn') {
-      BOSSES[d.boss].cls.prewarm?.(); BOSSES[d.boss].cls.warm?.(); // 警告期间备好模型，登场不卡
+      BOSSES[d.boss].cls.prewarm?.(G); // 警告期间备好模型，登场不卡
       if ((this.bossT -= dt) <= 0) this.spawnBoss();
     } else if (this.phase === 'boss') this.boss?.update(dt);
   }
@@ -118,9 +119,9 @@ export class Director {
   season() {
     const k = this.G.run?.kills ?? 0, open = this.def.pool.filter((e) => k >= e.at), fresh = open.slice(-2), rest = open.slice(0, -2);
     while (rest.length && fresh.length < 5) fresh.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
-    this.table = fresh; this.seasonAt = k + 40;
+    this.table = fresh; this.seasonAt = k + 60;
     // 数值曲线：生命按杀敌数指数上涨，剑的生长与金币只缓慢抬高，迟早有砍不动的一轮
-    const r = k / 150; this.hpK = 1.8 ** (r * (1 + 0.11 * r)); this.def.coinMul = Math.min(2.4, 1 + k / 900); this.def.growL0 = Math.min(18, 8 + k / 110);
+    const r = k / SPAN; this.hpK = 1.8 ** (r * (1 + 0.11 * r)); this.def.coinMul = Math.min(2.4, 1 + k / 1300); this.def.growL0 = Math.min(18, 8 + k / 160);
   }
   /**
    * Boss 倒下且终结斩演出结束时由 game.onBossDown() 调用。
@@ -130,7 +131,7 @@ export class Director {
     if (!this.def?.endless) return false;
     const G = this.G, d = this.def;
     this.round++; this.base = G.run.kills; this.boss = null; this.phase = 'waves'; this.eliteI = 0; this.waveT = 1.6; this.queue.length = 0;
-    d.boss = d.bosses[this.round % d.bosses.length]; d.bossHpMul = 1.3 * 1.9 ** (this.round * (1 + 0.09 * this.round)); d.quota = Math.min(320, 150 + this.round * 35); this.season();
+    d.boss = d.bosses[this.round % d.bosses.length]; d.bossHpMul = 1.3 * 1.9 ** (this.round * (1 + 0.09 * this.round)); d.quota = Math.min(480, SPAN + this.round * 50); this.season();
     G.audio.music(d.music); G.hero.heal(1); G.pickups.drop(G.hero.x, G.hero.z, { xp: 10 + this.round * 6, coin: 12 * d.coinMul });
     G.ui.banner?.({ title: `第 ${this.round + 1} 轮`, sub: pick(['喘口气？不存在的', '它们听说你剑长了', '岛还在，怪管够', '剑：我还能长']), life: 2 });
     return true;

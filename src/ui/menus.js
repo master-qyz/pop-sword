@@ -47,7 +47,7 @@ export function title(ui, el, data) {
   const G = ui.G, d = G.save.data, n = G.game.unlocked(), fresh = d.totals.runs === 0, all = G.game.allCleared(), again = data?.again;
   ui.endless = ENDLESS;
   el.innerHTML = `<div class="logobox ${again ? 'still' : ''}">${logoSvg()}<p class="tagline"><span class="k">砍得越多，剑就越长</span></p></div><nav class="menu"></nav>
-    <div class="foot">${d.totals.maxLen > 0 ? `<span>${icon('sword')}最长 <b>${fmtLen(d.totals.maxLen)}</b> 米</span>` : ''}${d.totals.maxFinisher > 0 ? `<span>${icon('crown')}终结斩 <b>${fmtLen(d.totals.maxFinisher)}</b> 米</span>` : ''}${d.coins > 0 ? `<span>${icon('coin')}<b>${d.coins}</b></span>` : ''}</div>`;
+    <div class="foot">${G.save.ok ? '' : '<span class="nosave">这里存不了档，关掉页面就从头来</span>'}${d.totals.maxLen > 0 ? `<span>${icon('sword')}最长 <b>${fmtLen(d.totals.maxLen)}</b> 米</span>` : ''}${d.totals.maxFinisher > 0 ? `<span>${icon('crown')}终结斩 <b>${fmtLen(d.totals.maxFinisher)}</b> 米</span>` : ''}${d.coins > 0 ? `<span>${icon('coin')}<b>${d.coins}</b></span>` : ''}</div>`;
   const m = el.querySelector('.menu'), open = STAGES[n - 1];
   m.append(ui.btn(fresh ? '拔剑出发' : all ? '再闯一遍' : '继续冒险', () => (all ? ui.go('stages') : ui.play(n - 1)), { cls: 'big yel', icon: 'sword', first: true, sub: fresh ? '' : all ? '挑一关，刷个新纪录' : `第 ${n} 关 ${open.name}` }));
   const g = h('<div class="mgrid"></div>'); m.append(g);
@@ -213,7 +213,7 @@ export function settings(ui, el) {
   };
   const seg = (opts, get, set) => { const n = h('<div class="seg"></div>'); const bs = opts.map(([v, t]) => { const b = h(`<button data-n tabindex="-1"><span>${t}</span></button>`); ui.tap(b, () => { set(v); save(); bs.forEach((x) => setCls(x.b, 'sel', x.v === get())); }); n.append(b); return { b, v }; }); bs.forEach((x) => setCls(x.b, 'sel', x.v === get())); return n; };
   row('music', '音乐', slider(() => s.music, (v) => { s.music = v; G.audio.setVolumes(); }));
-  row('sound', '音效', slider(() => s.sfx, (v) => { s.sfx = v; G.audio.setVolumes(); }));
+  row('sound', '音效', slider(() => s.sfx, (v) => { s.sfx = v; G.audio.setVolumes(); G.audio.play('hit'); }));
   row('shake', '震屏', slider(() => s.shake, (v) => { s.shake = v; G.view.shake(0.4); }));
   row('sword', '自动挥剑', seg([[true, '开'], [false, '关']], () => G.input.auto, (v) => { G.input.auto = v; }));
   row('edge', '伤害飘字', seg([[true, '开'], [false, '关']], () => s.numbers, (v) => { s.numbers = v; }));
@@ -227,7 +227,7 @@ export function settings(ui, el) {
 export function help(ui, el) {
   const kb = (...a) => a.map((k) => `<kbd>${k}</kbd>`).join('');
   const T = {
-    mouse: ['键鼠', [['走路', kb('W', 'A', 'S', 'D')], ['挥剑', `${icon('mouseL')}按住左键`], ['突刺', `${icon('mouseR')}右键 或 ${kb('E')}`], ['闪避', kb('空格')], ['奥义万丈', kb('Q')], ['自动挥剑', kb('F')], ['暂停', kb('Esc')]]],
+    mouse: ['键鼠', [['走路', kb('W', 'A', 'S', 'D')], ['挥剑', `${icon('mouseL')}按住左键 或 ${kb('J')}`], ['突刺', `${icon('mouseR')}右键 或 ${kb('E', 'K')}`], ['闪避', kb('空格')], ['奥义万丈', kb('Q')], ['自动挥剑', kb('F')], ['暂停', kb('Esc')]]],
     pad: ['手柄', [['走路', kb('左摇杆')], ['瞄准', kb('右摇杆')], ['挥剑', kb('RT', 'X')], ['突刺', kb('LT', 'B')], ['闪避', kb('A', 'RB')], ['奥义万丈', kb('Y', 'LB')], ['暂停', kb('Start')]]],
     touch: ['触屏', [['走路', '左边拖动'], ['挥剑', '按住「斩」'], ['突刺', '点「刺」'], ['闪避', '点「闪」'], ['奥义万丈', '剑意满了点「万丈」'], ['自动挥剑', '靠近敌人就砍']]],
   };

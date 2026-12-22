@@ -1,8 +1,8 @@
 // 斩断碎块：把一个模型沿世界平面切成两半，各自作为带切割平面的实例飞散。
 import * as THREE from 'three';
 import { clamp, rand, randSign } from '../core/util.js';
+import { lod } from './batch.js';
 
-const MAX = 300;
 const M = new THREE.Matrix4(), T = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), N = new THREE.Vector3(), AX = new THREE.Vector3(), DQ = new THREE.Quaternion();
 
 export class Debris {
@@ -70,7 +70,8 @@ export class Debris {
       d.ax.set(Math.cos(d.dir ?? 0), rand(-0.3, 0.3), -Math.sin(d.dir ?? 0)).normalize();
       d.av = (o.big ? 2.2 : rand(5, 11)) / Math.max(1, size * 0.35) * (o.top ? 1 : 0.6 * randSign());
     }
-    if (this.list.length >= MAX) this.list.shift();
+    const cap = lod.q > 0.9 ? 220 : lod.q > 0.65 ? 130 : 80; // 满了先丢小碎块，大件不会半空消失
+    if (this.list.length >= cap) { const i = this.list.findIndex((q) => !q.big); this.list.splice(Math.max(0, i), 1); }
     this.list.push(d);
     return d;
   }

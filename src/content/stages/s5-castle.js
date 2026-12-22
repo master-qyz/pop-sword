@@ -19,8 +19,8 @@ export default {
   grass: { n: 1500, shape: 'shard', c0: 0x3a2060, c1: 0xc858b0, c2: 0xff8a5a, h: 0.9 },
   // 蓄力更久、封顶更高：这一剑要够得着月亮
   finisher: { time: 6, auto: 0.5, tap: 0.1, cap: 99999, after: 6.2, pitch: 0.24 },
-  music: 'castle', growL0: 9, xpK: 2.9, hpMul: 6.5, bossHpMul: 3.3, coinMul: 2.1, goalLen: 36,
-  quota: 560, alive: [16, 50], rate: [3.0, 4.8], regrow: 9,
+  music: 'castle', growL0: 6.6, xpK: 5.51, killK: 0.25, coinK: 0.55, hpMul: 6.5, bossHpMul: 2.9, coinMul: 2.1, goalLen: 50,
+  quota: 1010, alive: [21, 65], rate: [6, 9.6], regrow: 9,
   table: [{ id: 'imp', w: 4, from: 0, n: [9, 14], form: 'flock' }, { id: 'skeleton', w: 2.4, from: 0, n: [6, 9], form: 'line' }, { id: 'knight', w: 2.4, from: 0.14, n: [4, 7], form: 'line', max: 14 }, { id: 'gargoyle', w: 1.6, from: 0.3, n: [2, 4], max: 8 }, { id: 'warlock', w: 1.4, from: 0.42, n: [2, 3], max: 6 }, { id: 'mummy', w: 1.6, from: 0.5, n: [6, 9], form: 'arc' }],
   elites: [0.2, 0.42, 0.62, 0.8, 0.94],
   boss: 'demonking',

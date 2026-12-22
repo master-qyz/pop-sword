@@ -7,13 +7,13 @@ const M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(),
 
 export class Pickups {
   constructor(G) {
-    this.G = G; this.list = [];
+    this.G = G; this.list = []; this.shardSum = this.shardT = 0;
     G.arch.define('gem', () => merge([{ g: cone(0.2, 0.28, 4), c: 0x5ce1ff, ct: 0xd8fbff, p: [0, 0.14, 0], flat: true }, { g: cone(0.2, 0.28, 4), c: 0x2a8cff, p: [0, -0.14, 0], r: [Math.PI, 0, 0], flat: true }]), { max: 260, shadow: false });
     G.arch.define('coin', () => merge([{ g: cyl(0.24, 0.24, 0.09, 14), c: 0xffc82e, r: [Math.PI / 2, 0, 0] }, { g: box(0.1, 0.22, 0.11), c: 0xfff3b0 }]), { max: 220, shadow: false });
     G.arch.define('heart', () => merge([{ g: sph(0.2, 10, 8), c: 0xff4a6e, p: [-0.14, 0.1, 0] }, { g: sph(0.2, 10, 8), c: 0xff4a6e, p: [0.14, 0.1, 0] }, { g: cone(0.31, 0.42, 12), c: 0xff4a6e, p: [0, -0.16, 0], r: [Math.PI, 0, 0], s: [1, 1, 0.62] }]), { max: 24 });
     G.arch.define('shardp', () => merge([{ g: ico(0.2, 0), c: 0xe8f6ff, s: [0.6, 1.6, 0.3], flat: true }]), { max: 40 });
   }
-  clear() { this.list.length = 0; }
+  clear() { this.list.length = 0; this.shardSum = this.shardT = 0; }
   add(kind, x, z, v, o = {}) {
     if (this.list.length > 380 && (kind === 'xp' || kind === 'coin')) { const m = this.list.find((p) => p.kind === kind); if (m) { m.v += v; return; } }
     const a = o.ang ?? rand(TAU), sp = o.sp ?? rand(1.5, 4.5);
@@ -27,6 +27,8 @@ export class Pickups {
     for (let i = 0; i < n; i++) this.add('coin', x, z, coin / n);
     for (let i = 0; i < heart; i++) this.add('heart', x, z, 1);
   }
+  /** 随机掉心：地上已有 3 颗就不再掉，免得满地都是 */
+  luck(p) { return Math.random() < p && this.list.reduce((n, q) => n + (q.kind === 'heart'), 0) < 3 ? 1 : 0; }
   /** 断剑碎片：散落四周，5 秒内捡回可恢复剑长 */
   shards(x, z, total) {
     const n = clamp(Math.ceil(total / 0.4), 2, 6);
@@ -36,6 +38,7 @@ export class Pickups {
   vacuum() { for (const p of this.list) { p.wait = 0; p.force = true; } }
 
   update(dt) {
+    if (this.shardT > 0 && (this.shardT -= dt) <= 0) { if (this.shardSum >= 0.05) this.G.fx.text(this.G.hero.x, 2.2, this.G.hero.z, `接回 ${this.shardSum.toFixed(1)} 米`, { size: 24, color: '#9ff0ff' }); this.shardSum = 0; }
     const G = this.G, h = G.hero, L = this.list, reach = (4.2 + G.sword.shown * 0.12) * G.stats.magnet;
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];
@@ -60,14 +63,14 @@ export class Pickups {
     if (p.kind === 'xp') { G.game.addXp(p.v); G.audio.play('xp'); }
     else if (p.kind === 'coin') { G.run.coins += p.v; G.audio.play('coin'); G.bus.emit('coin', p.v); }
     else if (p.kind === 'heart') { if (!G.hero.heal(1)) G.run.coins += 5; }
-    else if (p.kind === 'shard') { G.sword.len += p.v; G.sword.hold = Math.max(G.sword.hold, 1); G.sword.best = Math.max(G.sword.best, G.sword.len); G.sword.pulse = 0; G.sword.checkTier(); G.audio.play('shard'); G.fx.text(G.hero.x, 2.2, G.hero.z, `+${p.v.toFixed(1)}米`, { size: 20, color: '#9ff0ff' }); }
+    else if (p.kind === 'shard') { G.sword.len += p.v; G.sword.hold = Math.max(G.sword.hold, 1); G.sword.record(); G.sword.pulse = 0; G.sword.checkTier(); G.audio.play('shard'); this.shardSum += p.v; this.shardT = 0.35; }
   }
   render() {
     const A = this.G.arch, t = this.G.time.now;
     for (const p of this.list) {
       if (p.life - p.t < 1.5 && Math.sin(p.t * 24) < 0) continue;
-      const k = this.G.fx.sizeK() * (p.kind === 'heart' ? 1.5 : p.kind === 'shard' ? 1.5 : p.v > 6 ? 1.5 : 1);
-      M.compose(P.set(p.x, p.y + Math.sin(t * 4 + p.x) * 0.06, p.z), Q.setFromEuler(E.set(0, t * 3 + p.z, 0)), S.setScalar(k));
+      const k = this.G.fx.sizeK() * (p.kind === 'heart' ? 1.5 : p.kind === 'shard' ? 2.2 : p.v > 6 ? 1.5 : 1);
+      M.compose(P.set(p.x, p.y + Math.sin(t * 4 + p.x) * 0.06, p.z), Q.setFromEuler(p.kind === 'heart' ? E.set(-0.85, Math.sin(t * 3 + p.z) * 0.45, 0) : E.set(0, t * 3 + p.z, 0)) /* 爱心仰起来正对镜头 */, S.setScalar(k));
       A.get(p.kind === 'xp' ? 'gem' : p.kind === 'shard' ? 'shardp' : p.kind).dyn.push(M, null, p.kind === 'shard' ? 0.3 + 0.3 * Math.sin(t * 14) : 0);
     }
   }

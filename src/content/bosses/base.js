@@ -7,7 +7,7 @@ export class Boss {
   /** o: { hp, name, id } */
   constructor(G, x, z, o) {
     this.G = G; this.x = x; this.z = z; this.y = 0; this.ang = 0; this.o = o; this.id = o.id; this.name = o.name;
-    this.maxHp = this.hp = o.hp * (G.stage?.def.bossHpMul ?? 1);
+    this.maxHp = this.hp = o.hp * (G.stage?.def.bossHpMul ?? 1) * (G.run?.ease ?? 1);
     this.group = new THREE.Group(); G.view.scene.add(this.group);
     this.mat = toonMat();        // 全身共享材质，便于整体闪白；发光部件可另建
     this.parts = []; this.t = 0; this.state = 'intro'; this.st = 0; this.alive = true; this.flash = 0; this.minionT = 0;
@@ -25,6 +25,7 @@ export class Boss {
   dropPart(t) { t.alive = false; this.G.enemies.removeTarget(t); const i = this.parts.indexOf(t); if (i >= 0) this.parts.splice(i, 1); }
 
   hit(t, hit) {
+    if (this.G.game.state !== 'play') return { blocked: true }; // 主角倒下后的余波不再结算
     if (!this.alive || this.dying || this.state === 'intro') return { blocked: true };
     const r = t.onHit?.(hit); if (r?.blocked) return r;
     this.hp -= hit.amount * t.mul; this.flash = 1;
@@ -46,8 +47,16 @@ export class Boss {
   clearWarns() { for (const w of this.warns) w.cancelled = true; this.warns.length = 0; }
   /** 带自动清理的预警（参数同 fx.warn） */
   warn(kind, x, z, o) { const w = this.G.fx.warn(kind, x, z, o); this.warns.push(w); if (this.warns.length > 60) this.warns.shift(); return w; }
-  /** 圆形区域伤害主角 */
-  strikeHero(x, z, r, dmg = 1) { const h = this.G.hero; if (dist2(x, z, h.x, h.z) < (r + h.r) ** 2) return h.hurt(dmg, x, z); return false; }
+  /** 圆形区域伤害主角。以自己为中心的招式会把人推出身体之外，免得贴身连环挨打 */
+  strikeHero(x, z, r, dmg = 1) {
+    const h = this.G.hero; if (dist2(x, z, h.x, h.z) >= (r + h.r) ** 2) return false;
+    return h.hurt(dmg, x, z, { iframe: 1.6, push: Math.abs(x - this.x) + Math.abs(z - this.z) < 0.01 ? (this.size ?? 3) * 0.75 + 2.5 : 0 });
+  }
+  /** 身体只推人，不伤人 */
+  shove(r, dt) {
+    const h = this.G.hero, dx = h.x - this.x, dz = h.z - this.z, d = Math.hypot(dx, dz) || 0.01, R = r + h.r * h.scale;
+    if (d < R && !h.dash && h.alive) { const p = Math.min(R - d, 9 * dt) / d; h.x += dx * p; h.z += dz * p; }
+  }
   set(s) { this.state = s; this.st = 0; }
   toHero() { return angOf(this.G.hero.x - this.x, this.G.hero.z - this.z); }
   distHero() { return Math.hypot(this.G.hero.x - this.x, this.G.hero.z - this.z); }

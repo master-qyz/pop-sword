@@ -55,7 +55,10 @@ export class Finisher {
       this.len = Math.min(c.cap, L * Math.exp(g) + g * 6);
       sw.overrideLen = Math.min(this.len, 150);
       sw.forced.pitch = -1.42 + Math.sin(this.t * 40) * 0.006;
-      this.cam(clamp(0.42 - Math.log10(this.len / 10 + 1) * 0.1, 0.22, 0.5), 24 + Math.min(this.len, 120) * 0.12, 0.42);
+      if (!this.camLock) { // 镜头随剑长抬高后退：剑尖约 40 米才冲出画面，看得出在疯长
+        const m = Math.min(this.len, 45);
+        G.view.override = { x: this.to.x, y: 2.2 + m * 0.26, z: this.to.z - this.D * 0.62, dist: 24 + m * 1.5, pitch: 0.36 - 0.2 * m / 45, yaw: 0.42, k: 6 };
+      }
       G.ui.mash(true, this.len, clamp(this.t / c.time, 0, 1));
       if (Math.random() < real * 30) G.fx.burst(h.x + rand(-4, 4), 0.2, h.z + rand(-4, 4), { n: 1, color: 0xffffff, speed: [0, 0.5], up: [8, 18], size: [0.15, 0.3], shape: 6, g: -6, life: [0.3, 0.6] });
       if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); G.audio.play('finisherHold'); this.emit('hold'); }

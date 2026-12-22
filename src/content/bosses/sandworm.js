@@ -125,7 +125,7 @@ export class Sandworm extends Boss {
     const i = this.segs.length, mat = toonMat(), mesh = toonMesh(geo('seg' + this.skin), { mat }); mat.color.setScalar(i % 2 ? 0.88 : 1); mesh.rotation.order = 'YXZ'; this.group.add(mesh);
     const k = 1.06 - Math.max(0, i - 5) * 0.035, s = { mesh, mat, k, d: NECK + i * SP, x: this.x, y: DEEP, z: this.z, flash: 0, pop: pop ? 0 : 1, wait: 0, skin: this.skin, up: false };
     // 越靠尾越脆：从尾巴一节节往前掉
-    s.max = s.hp = (280 + 1500 * (1 - i / (COUNT - 1)) ** 1.3) * rand(0.9, 1.1) * (this.G.stage?.def.bossHpMul ?? 1);
+    s.max = s.hp = (280 + 1500 * (1 - i / (COUNT - 1)) ** 1.3) * rand(0.9, 1.1) * (this.G.stage?.def.bossHpMul ?? 1) * (this.G.run?.ease ?? 1);
     s.part = this.part({ r: 0.95 * k, h: 1.7, mul: 0.08, growMul: 0.45, alive: false, seg: s });
     this.segs.push(s); return s;
   }

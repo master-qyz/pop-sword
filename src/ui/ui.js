@@ -34,14 +34,14 @@ export class UI {
   // ———————————— 布局 ————————————
   /** 全部尺寸用 rem：随窗口缩放，手机上不至于过小 */
   layout() {
-    const w = innerWidth, hh = innerHeight, p = this.portrait = hh > w * 1.05;
+    const w = innerWidth, hh = innerHeight, p = this.portrait = hh > w * 1.05 || (w < 640 && hh > w * 0.85);
     const u = this.u = p ? clamp(Math.min(w / 27, hh / 46), 12, 24) : clamp(Math.min(w / 80, hh / 45), 11.5, 30);
     document.documentElement.style.fontSize = `${u.toFixed(2)}px`;
     setCls(this.root, 'port', p); setCls(this.root, 'short', !p && hh < 480); setCls(this.root, 'narrow', !p && w / hh < 1.5);
     this.view?.layout?.();
   }
   setMode(m) { for (const k of ['mouse', 'pad', 'touch']) setCls(this.root, 'm-' + k, k === m); if (m === 'pad') setCls(this.root, 'kbd', true); }
-  applyQuality() { const q = this.G.save.data.settings.quality; this.G.view.setQuality(q === 'low' ? 0.6 : 1); }
+  applyQuality() { const q = this.G.save.data.settings.quality; this.G.view.resetAdapt(); this.G.view.setQuality(q === 'low' ? 0.6 : q === 'auto' && matchMedia('(pointer: coarse)').matches ? 0.85 : 1); }
 
   // ———————————— 对外接口 ————————————
   show(name, data) {
@@ -90,8 +90,15 @@ export class UI {
     const b = h(`<button class="btn ${o.cls ?? ''}" data-n tabindex="-1" ${o.first ? 'data-first' : ''}>${o.icon ? icon(o.icon) : ''}<span>${esc(label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`);
     return this.tap(b, fn);
   }
-  /** 给任意节点挂点击：统一音效与防连点 */
-  tap(n, fn, sfx = 'click') { n.addEventListener('click', () => { if (this.showView.wiping || n.disabled) return; if (sfx) this.G.audio.play(sfx); fn(n); }); return n; }
+  /** 给任意节点挂点击：统一音效与防连点。左手还按着摇杆时，右手点按钮是副触点，浏览器不给它发 click，所以自己认 pointerup */
+  tap(n, fn, sfx = 'click') {
+    let px = 0, py = 0, tp = -1e9;
+    const go = () => { if (this.showView.wiping || n.disabled) return; if (sfx) this.G.audio.play(sfx); fn(n); };
+    n.addEventListener('pointerdown', (e) => { px = e.clientX; py = e.clientY; });
+    n.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !e.isPrimary && Math.hypot(e.clientX - px, e.clientY - py) < 18) { tp = e.timeStamp; go(); } });
+    n.addEventListener('click', (e) => { if (e.timeStamp - tp > 500) go(); });
+    return n;
+  }
   backBtn(fn = () => this.back()) { return this.btn('返回', fn, { cls: 'back', icon: 'back' }); }
   /** 需要点两次确认的按钮（沙盒里没有 confirm） */
   sure(label, ask, fn, o = {}) {

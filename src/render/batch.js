@@ -7,12 +7,14 @@ const NO_PLANE = [0, 0, 0, 1];
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const WHITE = new THREE.Color(1, 1, 1);
 let depthMat = null, outMat = null;
+/** 画质档：low 时碎块不画描边与阴影，数量也更少 */
+export const lod = { low: false, q: 1 };
 
 export class SliceBatch {
   constructor(parent, geo, { max = 128, cut = 0xff5d73, outline = true, shadow = true, receive = false, emissive = 0 } = {}) {
     this.parent = parent;
     this.max = max;
-    this.n = 0;
+    this.n = 0; this.live = 0; // live 之后的实例是碎块
     const g = new THREE.BufferGeometry();
     for (const k of ['position', 'normal', 'color', 'aSmooth']) g.setAttribute(k, geo.attributes[k]);
     g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
@@ -31,6 +33,8 @@ export class SliceBatch {
     this.mesh.receiveShadow = receive;
     this.mesh.customDepthMaterial = depthMat ??= sliceDepth();
     this.mesh.count = 0;
+    this.mesh.onBeforeShadow = () => { if (lod.low) this.mesh.count = this.live; };
+    this.mesh.onAfterShadow = () => { this.mesh.count = this.n; };
     parent.add(this.mesh);
     if (outline) {
       this.out = new THREE.InstancedMesh(g, (outMat ??= outlineMat({ sliced: true })), max);
@@ -41,7 +45,9 @@ export class SliceBatch {
     }
   }
 
-  begin() { this.n = 0; }
+  begin() { this.n = this.live = 0; }
+  /** 活体推完、碎块开始之前调用 */
+  mark() { this.live = this.n; }
   push(matrix, plane, flash = 0, color = WHITE) {
     const i = this.n;
     if (i >= this.max) return -1;
@@ -59,7 +65,7 @@ export class SliceBatch {
   end() {
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
-    if (this.out) { this.out.count = this.n; this.out.visible = this.n > 0; }
+    if (this.out) { const c = lod.low ? this.live : this.n; this.out.count = c; this.out.visible = c > 0; }
     if (this.n) this.touch();
   }
   touch() {
@@ -70,7 +76,7 @@ export class SliceBatch {
     }
   }
   // —— 静态用法 ——
-  add(matrix, color) { const i = this.push(matrix, null, 0, color); this.dirty = true; return i; }
+  add(matrix, color) { const i = this.push(matrix, null, 0, color); this.live = this.n; this.dirty = true; return i; }
   hide(i) { ZERO.toArray(this.mesh.instanceMatrix.array, i * 16); this.dirty = true; }
   setFlash(i, v) { this.flash.array[i] = v; this.dirty = true; }
   setMatrix(i, m) { m.toArray(this.mesh.instanceMatrix.array, i * 16); this.dirty = true; }
@@ -79,7 +85,7 @@ export class SliceBatch {
   dispose() {
     this.parent.remove(this.mesh);
     if (this.out) this.parent.remove(this.out);
-    this.geo.dispose(); this.mat.dispose(); this.mesh.dispose();
+    this.geo.dispose(); this.mesh.dispose(); // 不要 dispose 材质：three 会删掉着色器程序，下次进关得重编
   }
 }
 
@@ -105,6 +111,7 @@ export class Archetypes {
     return a;
   }
   begin() { for (const a of this.live.values()) a.dyn.begin(); }
+  mark() { for (const a of this.live.values()) a.dyn.mark(); }
   end() { for (const a of this.live.values()) a.dyn.end(); }
   /** 切关时释放 GPU 资源 */
   clear() { for (const a of this.live.values()) a.dyn.dispose(); this.live.clear(); }

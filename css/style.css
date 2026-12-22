@@ -197,14 +197,14 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .show{position:absolute;inset:0}
 .hurtv,.lowv{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(255,30,60,.35) 74%,rgba(255,20,50,.85) 100%)}
 .lowv.on{animation:low .75s infinite alternate ease-in-out}@keyframes low{from{opacity:.25}to{opacity:.7}}
-.ban{position:absolute;left:-4%;right:-4%;top:17%;height:9rem;display:none;--bc:#ffd21f}
+.ban{position:absolute;left:-4%;right:-4%;top:9%;height:7rem;display:none;--bc:#ffd21f}
 .ban.on{display:block}
 .ban .strip{position:absolute;inset:1.2rem 0;background:var(--ink);transform:rotate(-2.2deg);animation:strip var(--life,1.8s) both}
 .ban .strip::before{content:"";position:absolute;inset:.45rem 0;background:linear-gradient(90deg,transparent,var(--bc) 24%,var(--bc) 76%,transparent)}
 .ban .strip::after{content:"";position:absolute;inset:.45rem 0;background:repeating-linear-gradient(-60deg,rgba(255,255,255,.22) 0 1.4rem,transparent 1.4rem 4.2rem);animation:run 1.2s linear infinite}
 @keyframes strip{0%{transform:rotate(-2.2deg) scaleY(0)}9%{transform:rotate(-2.2deg) scaleY(1.15)}14%,88%{transform:rotate(-2.2deg) scaleY(1)}100%{transform:rotate(-2.2deg) scaleY(0)}}
 @keyframes run{to{transform:translateX(-4.85rem)}}
-.ban .slash{position:absolute;left:0;right:0;top:4.2rem;height:.65rem;background:#fff;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);animation:slash .42s both;transform-origin:left}
+.ban .slash{position:absolute;left:0;right:0;top:3.2rem;height:.65rem;background:#fff;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);animation:slash .42s both;transform-origin:left}
 @keyframes slash{0%{transform:rotate(-2.2deg) scaleX(0)}45%{transform:rotate(-2.2deg) scaleX(1);opacity:1}100%{transform:rotate(-2.2deg) scale(1,4);opacity:0}}
 .btx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1.4rem;transform:rotate(-2.2deg);white-space:nowrap}
 .btx b{font-size:5rem;line-height:1;-webkit-text-stroke-width:.18em;animation:bt var(--life,1.8s) both}.btx span{font-size:2.3rem;animation:bs var(--life,1.8s) both}
@@ -267,7 +267,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .dim,.p-pause,.p-levelup{background:rgba(29,18,56,.68)}
 .p-forge,.p-settings:not(.dim),.p-help:not(.dim){background:repeating-linear-gradient(-58deg,var(--p1) 0 5rem,var(--p2) 5rem 10rem)}
 .p-forge{--p1:#ff8a3d;--p2:#ff7d2e}.p-settings{--p1:#5fb4ff;--p2:#52a8f7}.p-help{--p1:#4bd6a0;--p2:#40c994}
-.head{position:relative;display:flex;align-items:center;gap:1.6rem;height:4.4rem;z-index:2}
+.head{position:relative;display:flex;align-items:center;gap:1.6rem;height:4.4rem;z-index:5}
 .head .ht{display:flex;align-items:baseline;gap:1.1rem;flex:1;white-space:nowrap;min-width:0}
 .head h1{font-size:3.3rem;line-height:1.1;-webkit-text-stroke-width:.2em}
 .head p{font-size:1.5rem;color:#fff;letter-spacing:.05em;-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill;overflow:hidden;text-overflow:clip}
@@ -308,7 +308,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .path path{vector-effect:non-scaling-stroke;stroke-linecap:round}.path path:nth-child(1){stroke:var(--ink);stroke-width:1.15rem;stroke-dasharray:1.6rem 1.9rem}.path path:nth-child(2){stroke:#fff;stroke-width:.6rem;stroke-dasharray:1.6rem 1.9rem}
 .isle{position:absolute;width:14.4rem;margin:-7.4rem 0 0 -7.2rem;transition:transform .22s var(--back);animation:isle .45s calc(var(--i)*.05s) var(--back) backwards}
 @keyframes isle{0%{transform:translateY(5rem) scale(.4);opacity:0}}
-.isle>svg{width:100%;display:block;overflow:visible}
+.isle>svg{width:100%;display:block;overflow:visible;pointer-events:none}
 .isle.sel{transform:scale(1.22);z-index:2}.isle:active{transform:scale(1.12)}
 .isle.sel>svg{animation:float 1.4s infinite alternate ease-in-out}@keyframes float{to{transform:translateY(-.55rem)}}
 .isle .no{position:absolute;left:.2rem;top:2.4rem;font-size:2.7rem;color:var(--yel)}.isle .no .ic{font-size:2.3rem}
@@ -322,13 +322,13 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .sstat .ic{grid-row:1/3;font-size:2.6rem}.sstat span{color:#c4b6ec}.sstat b{font-size:1.5rem;color:#fff;white-space:nowrap}
 .short .isle{width:9.6rem;margin:-4.9rem 0 0 -4.8rem}.short .map{top:4.8rem;bottom:8.2rem}.short .sinfo{height:7.6rem;gap:1.2rem}.short .sname h2{font-size:2.4rem}.short .sstat{gap:1.1rem}.short .st3{font-size:1.8rem}.short .isle .no{font-size:2.1rem;top:1.6rem}
 .short .sname p{font-size:1.25rem}
-.port .map{left:0;right:0;top:calc(6rem + var(--st));bottom:calc(16.5rem + var(--sb))}.port .isle{width:9.4rem;margin:-4.7rem 0 0 -4.7rem}.port .st3{font-size:1.8rem;bottom:.4rem}.port .isle .no{font-size:2.1rem;top:1.6rem}
+.port .map{left:0;right:0;top:calc(7.6rem + var(--st));bottom:calc(16.5rem + var(--sb))}.port .isle{width:9.4rem;margin:-4.7rem 0 0 -4.7rem}.port .st3{font-size:1.8rem;bottom:.4rem}.port .isle .no{font-size:2.1rem;top:1.6rem}
 .port .sinfo{height:calc(16rem + var(--sb));flex-direction:column;align-items:stretch;gap:.8rem;padding-top:2rem;padding-left:1.5rem;padding-right:1.5rem;justify-content:flex-end}.port .sname{flex:none}.port .sname h2{font-size:2.5rem}.port .sname p{font-size:1.25rem}
 .port .sstat{gap:.5rem;justify-content:space-between}.port .sstat div{column-gap:.35rem;font-size:1.05rem}.port .sstat b{font-size:1.15rem}.port .sstat .ic{font-size:2rem}
 
 /* —— 铁匠铺 —— */
-.fgrid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1.15rem 1.9rem;margin:1.4rem .8rem 0;height:calc(100% - 6.6rem)}
-.fitem{position:relative;display:flex;align-items:center;gap:1.2rem;padding:.5rem 1.6rem .7rem 1.4rem;text-align:left;isolation:isolate;transition:transform .13s var(--back);min-height:0}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:1fr;gap:1.15rem 1.9rem;margin:1.4rem .8rem 0;height:calc(100% - 6.6rem)}
+.fitem{position:relative;display:flex;align-items:center;gap:1.2rem;padding:.5rem 1.6rem .7rem 1.4rem;text-align:left;isolation:isolate;transition:transform .13s var(--back);min-height:0;min-width:0}
 .fitem::before{content:"";position:absolute;inset:0;background:var(--paper);border:.25rem solid var(--ink);box-shadow:0 .4rem 0 var(--ink);transform:skewX(-7deg);z-index:-1}
 .fitem:hover,.kbd .fitem.on{transform:translateX(.4rem) scale(1.015)}.fitem:hover::before,.kbd .fitem.on::before{background:#fff}
 .kbd .fitem.on::before,.kbd .ritem.on::before,.kbd .pcard.on .bg{outline:.26rem solid #fff;outline-offset:.05rem}
@@ -343,7 +343,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .price::before{content:"";position:absolute;inset:0;background:var(--yel);border:.2rem solid var(--ink);transform:skewX(-12deg);z-index:-1}
 .poor .price{color:#a3213a}.poor .price::before{background:#e0d6ea}.max .price::before{background:var(--grn)}
 .short .fgrid{gap:.65rem 1.4rem;margin-top:.7rem;height:calc(100% - 4.8rem)}.short .fitem{padding:.2rem 1.2rem .35rem 1rem;gap:.8rem}.short .fic{font-size:3.2rem}.short .ftx b{font-size:1.6rem}.short .ftx{gap:.12rem}.short .fitem .ftx em{font-size:1.15rem}.short .pips i{width:.75rem;height:.75rem;border-width:.13rem}.short .price{font-size:1.45rem;min-width:5.4rem}.short .fval{font-size:1.1rem}
-.port .fgrid{grid-template-columns:1fr;gap:.7rem;margin:.8rem .7rem 0 .4rem;height:calc(100% - 6.2rem)}.port .fitem{padding:.25rem 1rem .4rem .8rem;gap:.7rem}.port .fic{font-size:3.1rem}.port .ftx{gap:.12rem}.port .ftx b{font-size:1.55rem}.port .ftx em{font-size:1.08rem}.port .fval u{display:none}.port .pips i{width:.72rem;height:.72rem;border-width:.13rem}.port .price{font-size:1.45rem;min-width:5.3rem}.port .fval{font-size:1.05rem}
+.port .fgrid{grid-template-columns:minmax(0,1fr);gap:.7rem;margin:.8rem .7rem 0 .4rem;height:calc(100% - 6.2rem)}.port .fitem{padding:.25rem 1rem .4rem .8rem;gap:.7rem}.port .fic{font-size:3.1rem}.port .ftx{gap:.12rem}.port .ftx b{font-size:1.55rem}.port .ftx em{font-size:1.08rem}.port .fval u{display:none}.port .pips i{width:.72rem;height:.72rem;border-width:.13rem}.port .price{font-size:1.45rem;min-width:5.3rem}.port .fval{font-size:1.05rem}
 
 /* —— 兵器架 —— */
 .p-swords::before{content:"";position:absolute;inset:-5% auto -5% -12rem;width:44rem;background:repeating-linear-gradient(-58deg,#ff7ab8 0 5rem,#ff6aad 5rem 10rem);border-right:.5rem solid var(--ink);transform:skewX(-9deg)}
@@ -367,7 +367,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .short .rack{top:5.2rem;width:22rem;bottom:0}.short .ritem{flex:0 0 5.4rem}.short .scard{width:25rem;padding:.7rem 1.8rem 1rem;bottom:1.2rem}.short .scard h2{font-size:2.3rem}.short .desc{margin-bottom:.6rem}.short .scard .btn{font-size:1.8rem;min-height:3.6rem}.short .p-swords::before{width:38rem}
 
 /* —— 设置 / 怎么玩 —— */
-.sets{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem 3.2rem;margin:2.4rem auto 0;max-width:68rem}
+.sets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.3rem 3.2rem;margin:2.4rem auto 0;max-width:68rem}
 .set{position:relative;display:flex;align-items:center;justify-content:space-between;gap:1rem;height:6.4rem;padding:0 2rem 0 1.8rem;isolation:isolate}
 .set::before{content:"";position:absolute;inset:0;background:var(--paper);border:.25rem solid var(--ink);box-shadow:0 .4rem 0 var(--ink);transform:skewX(-7deg);z-index:-1}
 .sl{display:flex;align-items:center;gap:.7rem;font-size:1.8rem;white-space:nowrap}.sl .ic{font-size:1.4em}
@@ -381,7 +381,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .seg button::before{content:"";position:absolute;inset:0;background:#d9cfe8;border:.2rem solid var(--ink);transform:skewX(-12deg);z-index:-1}.seg .sel::before{background:var(--yel);box-shadow:0 .3rem 0 var(--ink)}
 .seg button:hover,.kbd .seg .on{transform:translateY(-.2rem)}.kbd .seg .on::before{outline:.22rem solid var(--red);outline-offset:.05rem}.seg button:active{transform:translateY(.2rem)}
 .short .sets{margin-top:.9rem;gap:.75rem 2rem}.short .set{height:5.1rem;padding:0 1.3rem}.short .slide{width:16rem}.short .sl{font-size:1.5rem}
-.port .sets{grid-template-columns:1fr;gap:.95rem;margin-top:1.4rem}.port .set{height:5.4rem;padding:0 1.2rem}.port .sl{font-size:1.45rem;gap:.4rem}.port .slide{width:13rem}.port .seg button{min-width:3.6rem;font-size:1.4rem;padding:.2rem .8rem}
+.port .sets{grid-template-columns:minmax(0,1fr);gap:.95rem;margin-top:1.4rem}.port .set{height:5.4rem;padding:0 1.2rem}.port .sl{font-size:1.45rem;gap:.4rem}.port .slide{width:13rem}.port .seg button{min-width:3.6rem;font-size:1.4rem;padding:.2rem .8rem}
 .hbox{display:grid;grid-template-columns:1fr 1.05fr;gap:2.4rem;margin:1.6rem 1rem 0;height:calc(100% - 6.6rem)}
 .rules{display:flex;flex-direction:column;gap:1.1rem}
 .rules div{position:relative;flex:1;display:flex;align-items:center;gap:1.4rem;padding:.4rem 1.6rem;isolation:isolate}
@@ -467,4 +467,28 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .m-touch.short .btn:not(.big){min-height:42px}
 /* 纸底上的小标题不描边，直接用墨色，免得糊成一团 */
 :is(.ftx b,.sl b,.rules b,.tiers h3,.tiers li b).k,:is(.short,.port) .scard h2{-webkit-text-stroke:0;color:var(--ink)}
+/* ———————————— 战斗中的窄横幅（升阶、精英） ———————————— */
+.ban.slim{left:50%;right:auto;width:min(36rem,94vw);margin-left:calc(min(36rem,94vw) / -2);top:calc(6.2rem + var(--st));height:4.8rem}
+.ban.slim .strip{inset:.6rem 0}.ban.slim .slash{display:none}
+.ban.slim .btx{gap:1rem;flex-direction:row}.ban.slim .btx b{font-size:2.6rem}.ban.slim .btx span{font-size:1.5rem}
+.port .ban.slim{top:calc(10rem + var(--hr,0)*2.15rem + var(--st))}
+.short .ban.slim{top:5.4rem;height:4.4rem}
+/* 终结斩时按钮已隐形，点在上面也要算连打 */
+#ui.cine .sk,#ui.cine .pz{pointer-events:none}
+.rmenu.lock .btn{pointer-events:none}
+.rcells .rec{margin-left:.4em;padding:.05em .4em .1em;font-size:.62em;color:#fff;background:var(--red);vertical-align:middle}
+.foot .nosave{color:var(--yel)}
+.port .foot{flex-wrap:wrap}.port .foot .nosave{flex:1 0 100%;justify-content:center}
+/* 竖屏手机带地址栏时放不下的面板可以滑 */
+.port .p-settings,.port .p-help,.port .p-forge,.port .p-result{overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}
+.port .p-settings .head,.port .p-help .head,.port .p-forge .head{position:sticky;top:0;z-index:5;background:var(--p1);box-shadow:0 -1.4rem 0 1.4rem var(--p1)}
+.port .panel.dim .head{background:#33274e;box-shadow:0 -1.4rem 0 1.4rem #33274e}
+.port .hbox{height:auto}
+.port .fgrid{height:auto;min-height:calc(100% - 6.2rem);grid-auto-rows:minmax(4.9rem,1fr);padding-bottom:.5rem}
+.port .p-result .rays{position:fixed}
+.port .rmenu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem .5rem}.port .lose .rmenu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.port .rmenu .big{grid-column:1/-1}.port .rmenu .btn:not(.big){font-size:1.3rem;padding-left:.4em;padding-right:.4em;gap:.25em}
+@media(max-height:820px){.port .rstars{flex-direction:row}.port .rstars li{flex:1;flex-direction:column;gap:.1rem;font-size:1.05rem;text-align:center}}
+.m-touch.short .seg button{min-height:40px;min-width:56px}
+.port .p-title .btn.big{padding-left:.8em;padding-right:.8em}.port .p-title .btn.big small{font-size:.54em}
 @media (prefers-reduced-motion:reduce){#ui *,#ui *::before,#ui *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.ban.on .btx b,.ban.on .btx span,.ban.on .strip,.card.on,.toast.on span,.multi.on b,.warnb.on{animation:none!important}}

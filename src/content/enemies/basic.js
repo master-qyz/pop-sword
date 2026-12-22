@@ -7,11 +7,11 @@ const EYE = 0x24123f, W = 0xffffff;
 
 export function register(arch) {
   arch.define('slime', () => merge([
-    { g: dome(0.62, 18, 10, 0.62), c: 0x3fbf5a, ct: 0xa9ff7a, p: [0, 0.2, 0], s: [1, 1.05, 1] },
+    { g: dome(0.62, 18, 10, 0.62), c: 0x2f8dff, ct: 0x9fe6ff, p: [0, 0.2, 0], s: [1, 1.05, 1] },
     { g: sph(0.1, 8, 6), c: EYE, p: [-0.2, 0.42, 0.53], s: [0.8, 1.4, 0.5] }, { g: sph(0.1, 8, 6), c: EYE, p: [0.2, 0.42, 0.53], s: [0.8, 1.4, 0.5] },
     { g: sph(0.035, 6, 5), c: W, p: [-0.17, 0.5, 0.58] }, { g: sph(0.035, 6, 5), c: W, p: [0.23, 0.5, 0.58] },
-    { g: sph(0.13, 8, 6), c: 0xe8ffd0, p: [-0.24, 0.68, 0.24], s: [1, 0.6, 1] },
-  ]), { max: 220, cut: 0xd6ff8f });
+    { g: sph(0.13, 8, 6), c: 0xf0fcff, p: [-0.24, 0.68, 0.24], s: [1, 0.6, 1] },
+  ]), { max: 220, cut: 0xd8f4ff });
   arch.define('goblin', () => merge([
     { g: rbox(0.56, 0.6, 0.44, 0.16), c: 0x8a4b2b, ct: 0xb8683a, p: [0, 0.42, 0] },
     { g: sph(0.4, 14, 10), c: 0x6fc13d, ct: 0xa6e85a, p: [0, 0.98, 0.02], s: [1.1, 0.9, 1] },
@@ -32,7 +32,7 @@ export function register(arch) {
 
 export const defs = {
   slime: {
-    id: 'slime', name: '史莱姆', hp: 9, speed: 3.6, r: 0.55, h: 0.85, dmg: 1, xp: 1, coin: 1, color: 0x7be35a, weight: 0.8,
+    id: 'slime', name: '史莱姆', hp: 9, speed: 3.6, r: 0.55, h: 0.85, dmg: 1, xp: 1, coin: 1, color: 0x5fb8ff, weight: 0.8,
     ai(e, dt, G) {
       e.st += dt;
       if (e.state !== 'jump') { ai.turn(e, ai.toHero(e, G), 7, dt); e.yOff = 0; if (e.st > e.cd) { ai.set(e, 'jump'); e.squash = 0.6; } }

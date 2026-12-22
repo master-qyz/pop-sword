@@ -62,8 +62,8 @@ export function result(ui, el, res) {
   el.classList.add(win ? 'win' : 'lose'); if (again) el.classList.add('still');
   el.innerHTML = `<div class="rays"></div><div class="rl"><h1 class="k">${win ? '大获全胜' : end ? '到此为止' : '剑断人没断'}</h1><p class="rsub">${win ? `${esc(def.name)}，拿下` : esc(cheer)}</p>${near ? `<p class="rsub">${esc(near)}</p>` : ''}
       ${win ? `<ul class="rstars">${(res.starList ?? []).map((s) => `<li class="${s.ok ? 'ok' : ''}"><span class="sw">${icon(s.ok ? 'star' : 'staroff')}</span><em>${esc(s.text)}</em></li>`).join('')}</ul>` : ''}</div>
-    <div class="rr"><div class="rbig">${big('最长剑', best, 'best', end && res.newBest)}${r.finisher > 0 ? big('终结斩', r.finisher, 'fin', win && res.newBest) : ''}</div>
-      <div class="rcells">${cell('skull', '斩杀', Math.floor(r.kills))}${cell('edge', '最高连击', r.maxCombo)}${cell('tip', '剑尖命中', r.tips)}${cell('hourglass', '用时', fmtTime(r.time))}</div>
+    <div class="rr"><div class="rbig">${big('最长剑', best, 'best', end && res.recLen)}${r.finisher > 0 ? big('终结斩', r.finisher, 'fin', win && res.newBest) : ''}</div>
+      <div class="rcells">${cell('skull', '斩杀', Math.floor(r.kills) + (end && res.recKills ? '<small class="rec">新纪录</small>' : ''))}${cell('edge', '最高连击', r.maxCombo)}${cell('tip', '剑尖命中', r.tips)}${cell('hourglass', '用时', fmtTime(r.time))}</div>
       <div class="rcoin">${icon('coin')}<b class="k">0</b><span>${res.bonus ? `含过关奖 ${res.bonus}` : '全归你，拿去打铁'}</span></div></div>
     <nav class="menu rmenu"></nav>`;
   const m = el.querySelector('.menu'), redo = () => ui.wipe(() => G.game.restart());
@@ -84,7 +84,8 @@ export function result(ui, el, res) {
     const p = Math.max(0, Math.min(1, (t - tc) / 0.8)); setText(coin, String(Math.round(total * p))); if (p > 0 && p < 1 && Math.floor(p * 10) !== el._c) { el._c = Math.floor(p * 10); G.audio.play('coin'); }
   };
   tick();
-  return { update(dt) { if (t < tc + 1.2) { t += dt; tick(); } }, poke() { if (t < tc) t = Math.max(t, 0.5) + 0.9; } }; // 点一下快进
+  let lock = again ? 0 : 0.7; if (lock) m.classList.add('lock'); // 刚倒下时手还在按，先锁一下免得误触重开
+  return { noSpace: true, nav(d) { return lock > 0 && (d === 'ok' || d === 'back'); }, update(dt) { if (lock > 0 && (lock -= dt) <= 0) m.classList.remove('lock'); if (t < tc + 1.2) { t += dt; tick(); } }, poke() { if (t < tc) t = Math.max(t, 0.5) + 0.9; } }; // 点一下快进
 }
 
 // ———————————— 结局 ————————————

@@ -87,7 +87,7 @@ export class Combat {
       const swing = hit.swing;
       const n = swing ? swing.n++ : 0;
       G.audio.play(res.killed ? 'slice' : 'hit', { n, tip: hit.tip, x: t.x });
-      if (!hit.noGrow) sw.grow((res.killed ? BAL.killGrow : BAL.hitGrow) * (hit.tip ? s.tipGrow : 1) * (t.growMul ?? 1), t.x, t.z);
+      if (!hit.noGrow) sw.grow((res.killed ? BAL.killGrow * (this.G.stage?.def.killK ?? 1) : BAL.hitGrow) * (hit.tip ? s.tipGrow : 1) * (t.growMul ?? 1), t.x, t.z);
       sw.addCombo();
       sw.addUlt(res.killed ? 0.012 * (t.ultMul ?? 1) : 0.005);
       if (hit.tip) { G.run.tips++; G.fx.burst(t.x, 1, t.z, { n: 1, shape: 1, color: 0xffffff, speed: [0, 0], up: [0, 0], g: 0, size: [0.9, 1.2], life: [0.14, 0.2] }); }

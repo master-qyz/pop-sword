@@ -16,7 +16,7 @@ node tools/serve.mjs
 | 挥剑 | 按住左键（J） | X / RT | 自动，或按住"斩" |
 | 突刺 | 右键 / E（K） | B / LT | "刺" |
 | 闪避 | 空格 / Shift（L） | A / RB | "闪" |
-| 奥义 | Q / R / 中键（U） | Y / LB | "奥义" |
+| 奥义 | Q / R / 中键（U） | Y / LB | "万丈" |
 | 暂停 | Esc / P | Start | 右上角 |
 
 设计与模块接口见 [docs/DESIGN.md](docs/DESIGN.md)。第三方：three.js（MIT）、站酷庆科黄油体（OFL 1.1）。

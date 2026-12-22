@@ -2,7 +2,7 @@
 // 阶段一：拍爪、扫射光束、召唤、暗月弹幕。阶段二：吞月变身，追加环形冲击波与流星雨，断掌重生。
 import * as THREE from 'three';
 import { Boss } from './base.js';
-import { Cloak, once } from './swordsaint.js';
+import { CACHE, Cloak, once } from './swordsaint.js';
 import { merge, sph, cone, cyl, rbox, tor, dome, lathe, ext, cap, ico } from '../../render/geo.js';
 import { toonMesh, toonMat } from '../../render/toon.js';
 import { SliceBatch } from '../../render/batch.js';
@@ -106,15 +106,22 @@ class Shock {
 
 const PLAN = [['slap', 'beam', 'spiral', 'slap', 'summon'], ['shock', 'slap', 'meteor', 'beam', 'spiral', 'slap', 'summon']];
 
+function defineArch(G) {
+  if (G.arch.has('demonhand0')) return;
+  G.arch.define('demonhand0', () => handGeo(-1), { max: 6, cut: 0xff5ab0 }); G.arch.define('demonhand1', () => handGeo(1), { max: 6, cut: 0xff5ab0 });
+  G.arch.define('moonrock', rockGeo, { max: 30, cut: 0xfff6c8 });
+}
 export class DemonKing extends Boss {
-  /** 预热：提前拼好几何体，避免登场那一帧卡顿（可在 bossWarn 时调用） */
-  static warm() { for (const f of [headGeo, robeGeo, chestGeo, glowGeo, orbGeo, haloGeo]) once(f); }
+  /** 预热：警告期间每帧拼一个部件，避免登场那一帧卡顿。全部备好返回 true */
+  static prewarm(G) {
+    for (const f of [headGeo, robeGeo, chestGeo, glowGeo, orbGeo, haloGeo]) if (!CACHE.has(f)) { once(f); return false; }
+    defineArch(G);
+    for (const k of ['demonhand0', 'demonhand1', 'moonrock']) if (!G.arch.live.has(k)) { G.arch.get(k); return false; }
+    return true;
+  }
   constructor(G, x, z) {
     super(G, x, z, { id: 'demonking', name: '噬月魔王', hp: 6500, color: 0xc46bff, cut: 0xff5ab0 });
-    if (!G.arch.has('demonhand0')) {
-      G.arch.define('demonhand0', () => handGeo(-1), { max: 6, cut: 0xff5ab0 }); G.arch.define('demonhand1', () => handGeo(1), { max: 6, cut: 0xff5ab0 });
-      G.arch.define('moonrock', rockGeo, { max: 30, cut: 0xfff6c8 });
-    }
+    defineArch(G);
     // 站到场地偏北侧
     this.x = clamp(x, -8, 8); this.z = Math.min(z, G.hero.z - 9, -5); G.world.clampIn(this, 8);
     const mk = (geo, mat = this.mat) => toonMesh(geo, { mat });

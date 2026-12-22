@@ -38,7 +38,7 @@
   <button id="boot-re" type="button">刷新一下</button>
 </div>
 <script>
-// 启动守卫：没有 WebGL2、脚本出错或 10 秒还没起来时给出说明。启动成功后 main.js 会移除 #boot
+// 启动守卫：没有 WebGL2、脚本出错或 45 秒还没起来时给出说明；8 秒时先安抚一句，网慢不算失败。启动成功后 main.js 会移除 #boot
 (function () {
   var boot = document.getElementById('boot'), msg = document.getElementById('boot-msg');
   function fail(text, retry) { if (!boot.isConnected) return; boot.className = 'bad' + (retry ? ' retry' : ''); msg.textContent = text; }
@@ -49,7 +49,8 @@
   var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
   addEventListener('error', function () { fail('载入失败，请刷新再试', true); }, true);
   addEventListener('unhandledrejection', function () { fail('载入失败，请刷新再试', true); });
-  setTimeout(function () { fail('载入失败，请刷新再试', true); }, 10000);
+  setTimeout(function () { if (boot.isConnected && !boot.className) msg.textContent = '网有点慢，剑还在磨……'; }, 8000);
+  setTimeout(function () { fail('载入失败，请刷新再试', true); }, 45000);
 })();
 </script>
 <script type="module" src="src/main.js"></script>

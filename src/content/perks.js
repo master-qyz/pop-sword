@@ -31,8 +31,8 @@ export const PERKS = {
   },
   keep: {
     id: 'keep', name: '余韵', icon: 'hourglass', rarity: 1, max: 3,
-    desc: (l) => `停手多撑 ${(l * 0.8).toFixed(1)} 秒才缩短，保底剑长 +${l * 8}%`,
-    apply: (s, l) => { s.hold += l * 0.8; s.keep = Math.min(0.92, s.keep + l * 0.08); s.decay *= 1 - l * 0.15; },
+    desc: (l) => `挨打少断 ${l * 20}%，停手多撑 ${(l * 0.8).toFixed(1)} 秒才缩短`,
+    apply: (s, l) => { s.chipFrac *= 1 - l * 0.2; s.hold += l * 0.8; s.keep = Math.min(0.92, s.keep + l * 0.08); s.decay *= 1 - l * 0.15; },
   },
   hp: {
     id: 'hp', name: '铁布衫', icon: 'heart', rarity: 1, max: 3,

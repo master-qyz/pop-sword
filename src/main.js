@@ -55,8 +55,8 @@ G.manual = new URLSearchParams(location.search).has('manual');
 function loop(now) {
   requestAnimationFrame(loop);
   if (G.manual) { last = now; return; }
-  const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
-  G.game.frame(real); G.view.render(); G.view.adapt(real);
+  const raw = (now - last) / 1000, real = Math.min(0.05, Math.max(0.001, raw)); last = now;
+  G.game.frame(real); G.view.render(); G.view.adapt(raw);
 }
 requestAnimationFrame(loop);
 document.getElementById('boot')?.remove();

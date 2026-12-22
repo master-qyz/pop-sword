@@ -37,12 +37,14 @@ export class Show {
     this.r = refs(this.el); ui.root.append(this.el);
     this.banT = this.toastT = this.multiT = this.warnT = this.cardT = 0; this.taps = 0; this.mpunch = 0;
     const on = (t, f) => G.bus.on(t, f);
-    on('tier', ({ tier, first, down }) => { if (first && !down && G.game.state === 'play') { const t = TIERS[tier]; this.banner({ title: t.name, sub: tier === TIERS.length - 1 ? '万物皆可斩' : `可斩${t.cut}`, color: t.trail2, life: 1.7 }); } });
+    on('tier', ({ tier, first, down }) => { if (first && !down && G.game.state === 'play') { const t = TIERS[tier]; this.banner({ title: t.name, sub: tier === TIERS.length - 1 ? '万物皆可斩' : `可斩${t.cut}`, color: t.trail2, life: 1.3, slim: true }); } });
     on('multikill', (n) => this.multi(n));
-    on('elite', (d) => this.banner({ title: `精英${d?.name ?? ''}`, sub: '个头大，掉得也多', color: '#c03bff', life: 1.6 }));
+    on('elite', (d) => this.banner({ title: `精英${d?.name ?? ''}`, sub: '个头大，掉得也多', color: '#c03bff', life: 1.3, slim: true }));
     on('bossWarn', (b) => this.warn(b));
     on('boss', (b) => this.card(b));
-    on('landmark', (p) => { const w = G.world, left = w.landmarks.length - G.run.landmarks; ui.toast(left > 0 ? `${p.def.landmark}拿下，还剩 ${left} 座` : `${p.def.landmark}全拆了，干净`); });
+    // 等它倒下再提示；延后期间可能进了终结斩，所以要再判断一次
+    const inPlay = () => G.game.state === 'play';
+    on('landmark', (p) => { if (inPlay()) ui.after(0.9, () => { if (!inPlay()) return; const left = G.world.landmarks.filter((q) => q.alive).length; ui.toast(left > 0 ? `${p.def.landmark}拿下，还剩 ${left} 座` : `${p.def.landmark}全拆了，干净`); }, true); });
     on('hurt', () => { const n = this.r.hurt; n.getAnimations?.().forEach((a) => a.cancel()); anim(n, [{ opacity: 1 }, { opacity: 0.75, offset: 0.3 }, { opacity: 0 }], 620, { fade: true, easing: 'ease-out' }); });
     on('stageStart', (d) => { this.clear(); this.banner({ title: d.name, sub: d.sub ?? '', color: d.look?.accent ?? '#ffd21f', life: 2.2 }); });
     on('state', ({ state }) => { if (state === 'title' || state === 'over') this.clear(); });
@@ -53,15 +55,16 @@ export class Show {
   /** 重新触发带 .on 的 CSS 动画 */
   fire(n) { n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); (n._c ??= {}).on = true; }
 
-  banner({ title = '', sub = '', color, life = 1.8 } = {}) {
-    const r = this.r; if (this.warnT > 0) return;
+  /** slim: 战斗中用的窄款，不挡视线 */
+  banner({ title = '', sub = '', color, life = 1.8, slim = false } = {}) {
+    const r = this.r; if (this.warnT > 0 || (slim && this.cardT > 0)) return; setCls(r.ban, 'slim', slim);
     setText(r.bt, title); setText(r.bs, sub); setVar(r.ban, '--bc', css(color)); setVar(r.ban, '--life', `${life}s`);
     this.fire(r.ban); this.banT = life; setCls(r.multi, 'on', false);
   }
   toast(text) { const r = this.r; setText(r.tt, String(text)); this.fire(r.toast); this.toastT = 1.9; }
   multi(n) {
-    const m = MULTI[n]; if (!m || this.G.game.state !== 'play') return;
-    const r = this.r; setText(r.mt, m[0]); setVar(r.multi, '--mc', m[1]); setCls(r.multi, 'low', this.banT > 0); this.fire(r.multi); this.multiT = 1.1;
+    const m = MULTI[n]; if (!m || this.G.game.state !== 'play' || this.banT > 0) return;
+    const r = this.r; setText(r.mt, m[0]); setVar(r.multi, '--mc', m[1]); this.fire(r.multi); this.multiT = 1.1;
   }
   warn(b) { this.banT = 0; setCls(this.r.ban, 'on', false); setText(this.r.wn, b?.name ?? ''); this.fire(this.r.warn); this.warnT = 2.5; }
   card(b) { const r = this.r, info = this.ui.bossInfo(b); this.warnT = 0; setCls(r.warn, 'on', false); setText(r.cn, info.name); setText(r.ct, info.title); setVar(r.card, '--bc', css(b.o?.color, '#ff3b4e')); this.fire(r.card); this.cardT = 2.6; }
