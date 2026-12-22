@@ -12,7 +12,7 @@ export const xpNeed = (lv) => Math.round(9 + lv * 7 + lv * lv * 0.9);
 
 export class Game {
   constructor(G) { this.G = G; this.state = 'title'; this.overT = 0; G.bus.on('hidden', () => this.state === 'play' && this.pause());
-    G.bus.on('tier', (e) => this.onTier(e)); G.bus.on('multikill', () => G.view.zoomPunch(0.05));
+    G.bus.on('tier', (e) => this.onTier(e)); G.bus.on('multikill', (n) => { G.view.zoomPunch(0.04 + n * 0.002); if (n >= 10) G.time.slow(n >= 20 ? 0.25 : 0.4, n >= 20 ? 0.24 : 0.14); });
   }
   /** 剑阶突破：慢动作 + 冲击环震退周围敌人 */
   onTier({ tier, first, down }) {
@@ -38,8 +38,10 @@ export class Game {
     G.view.setLook(def.look); G.view.override = null;
     G.world.load(def);
   }
+  /** 中途退出 / 重来：已捡到的金币照样入账 */
+  bank() { const G = this.G; if (this.state === 'pause' && G.run?.coins) { G.save.data.coins += Math.round(G.run.coins); G.run.coins = 0; G.save.write(); } }
   toTitle() {
-    const G = this.G;
+    const G = this.G; this.bank(); G.audio.duck(false);
     G.run = newRun();
     this.loadStage(STAGES[Math.min(STAGES.length - 1, this.unlocked() - 1)]);
     this.refreshStats(); G.hero.reset(0, 2); G.sword.reset(); G.powers.reset();
@@ -52,7 +54,7 @@ export class Game {
 
   startStage(i) { this.start(STAGES[i]); }
   start(def) {
-    const G = this.G;
+    const G = this.G; this.bank(); G.audio.duck(false);
     G.run = newRun(); this.loadStage(def); this.refreshStats();
     G.hero.reset(0, 0); G.sword.reset(); G.powers.reset(); G.input.reset();
     G.view.focus.set(0, 0.8, 0); G.view.dist = 40;
