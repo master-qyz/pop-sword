@@ -9,6 +9,7 @@ import { Hud } from './hud.js';
 import { Marks } from './marks.js';
 import { Show } from './show.js';
 import { Tutorial } from './tutorial.js';
+import { Cursor } from './cursor.js';
 import { title, stages, forge, swords, settings, help } from './menus.js';
 import { pause, levelup, result, ending } from './runs.js';
 
@@ -22,6 +23,7 @@ export class UI {
     this.hudView = new Hud(this); this.showView = new Show(this); this.tut = new Tutorial(this); this.marks = new Marks(this);
     this.panelBox = h('<div class="panels"></div>'); this.root.insertBefore(this.panelBox, this.showView.el.nextSibling);
     this.root.append(this.showView.r.wipe, this.showView.r.flash, this.showView.r.toast); // 转场、闪白、提示条盖在面板之上
+    this.cursor = new Cursor(this);
     this.layout(); addEventListener('resize', () => this.layout());
     addEventListener('keydown', (e) => this.onKey(e));
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') setCls(this.root, 'kbd', false); }, { passive: true });
@@ -56,10 +58,11 @@ export class UI {
   cine(on) { this.showView.cine(on); }
   flash(c, s) { this.showView.flash(c, s); }
   mash(on, len, p) { this.showView.mash(on, len, p); }
-  drawOverlay(cx) { this.marks.draw(cx); }
+  drawOverlay(cx) { this.cursor.drawAim(cx); this.marks.draw(cx); }
   update(real) {
     for (let i = this.tasks.length - 1; i >= 0; i--) { const t = this.tasks[i]; if (t && (t.t -= real) <= 0) { this.tasks.splice(this.tasks.indexOf(t), 1); t.fn(); } }
     if (this.hudOn) this.hudView.update(real);
+    this.cursor.update(real);
     this.showView.update(real); this.tut.update(real); this.view?.update?.(real);
   }
 

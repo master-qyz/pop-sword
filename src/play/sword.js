@@ -33,7 +33,7 @@ export class Sword {
     this.ult = 0; this.ultState = null;   // ult: 0..1 剑意槽
     this.combo = 0; this.comboT = 0; this.swingKills = 0;
     this.overrideLen = null;              // 演出时强制长度
-    this.forced = null;                   // 演出时强制姿态 { ang, pitch, trail }
+    this.forced = null;                   // 演出时强制姿态 { ang, pitch, roll }
     this.mesh.setTier(this.tier);
     this.trail.clear(); this.trail2.clear();
     this.visible(true);
@@ -168,6 +168,7 @@ export class Sword {
 
     if (this.forced) {
       this.ang = this.forced.ang; pitch = this.forced.pitch;
+      if (this.forced.fan) this.addFan(this.pitch, pitch, this.shown);
     } else if (this.ultState) {
       const u = this.ultState; u.t += dt;
       const p = clamp(u.t / u.dur, 0, 1);
@@ -223,7 +224,7 @@ export class Sword {
     this.bend = damp(this.bend, clamp(-this.angVel * 0.011, -0.22, 0.22) * L, 20, dt);
     const m = this.mesh, g = m.group;
     g.position.set(h.x + Math.sin(this.ang) * HAND * h.scale, h.y + y * h.scale, h.z + Math.cos(this.ang) * HAND * h.scale);
-    g.rotation.set(this.pitch, this.ang, 0);
+    g.rotation.set(this.pitch, this.ang, this.forced?.roll ?? 0); // roll 绕剑身长轴翻转：0 平放，π/2 刃口朝下
     m.shape(L, width, this.bend);
     this.pulse += dt * 3.2; this.flash = Math.max(0, this.flash - dt * 4); this.heat = Math.max(0, this.heat - dt * 2.2);
     const u = m.mat.uniforms;
@@ -247,6 +248,12 @@ export class Sword {
       const a = a0 + (a1 - a0) * (i / n) + off, at = a + lag, r = HAND + L;
       tr.add(h.x + Math.sin(a) * inner, y - inner * sp, h.z + Math.cos(a) * inner, h.x + Math.sin(at) * r, y - r * sp, h.z + Math.cos(at) * r);
     }
+  }
+
+  /** 竖劈的弧光：俯仰从 p0 到 p1 */
+  addFan(p0, p1, L) {
+    const h = this.G.hero, y = h.y + 0.95 * h.scale, sa = Math.sin(this.ang), ca = Math.cos(this.ang), n = Math.max(1, Math.ceil(Math.abs(p1 - p0) / 0.075)), i0 = HAND + L * 0.18, r = HAND + L;
+    for (let i = 1; i <= n; i++) { const p = p0 + (p1 - p0) * (i / n), c = Math.cos(p), s = -Math.sin(p); this.trail.add(h.x + sa * i0 * c, y + i0 * s, h.z + ca * i0 * c, h.x + sa * r * c, y + r * s, h.z + ca * r * c); }
   }
 
   sweep(a0, a1, hits, o) {

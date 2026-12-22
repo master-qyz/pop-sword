@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { clamp, damp, ease, rand } from '../core/util.js';
 
+const EDGE = -Math.PI / 2; // 刃口朝下时剑身绕长轴的转角
+
 export class Finisher {
   constructor(G) { this.G = G; this.on = false; }
   /** boss 需有 { x, z, group, size? }；关卡可用 def.finisher = { time, auto, tap, cap } 调整 */
@@ -34,7 +36,7 @@ export class Finisher {
       h.x = this.from.x + (this.to.x - this.from.x) * k; h.z = this.from.z + (this.to.z - this.from.z) * k; h.y = Math.sin(p * Math.PI) * 2.4;
       b.x = this.bfrom.x + (this.to.x - this.bfrom.x) * k; b.z = this.bfrom.z + (this.bz - this.bfrom.z) * k;
       h.face = h.aimAng = Math.PI;
-      sw.forced = { ang: Math.PI, pitch: -1.42 * k }; sw.overrideLen = L;
+      sw.forced = { ang: Math.PI, pitch: -1.42 * k, roll: 0 }; sw.overrideLen = L;
       this.lift(L, k); // 边举剑边退，别等剑举起来才追
       if (p >= 1) {
         this.phase = 'mash'; this.t = 0; this.taps0 = G.input.taps; G.ui.mash(true, L); this.emit('mash');
@@ -60,16 +62,20 @@ export class Finisher {
       if (Math.random() < real * 30) G.fx.burst(h.x + rand(-4, 4), 0.2, h.z + rand(-4, 4), { n: 1, color: 0xffffff, speed: [0, 0.5], up: [8, 18], size: [0.15, 0.3], shape: 6, g: -6, life: [0.3, 0.6] });
       if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); G.audio.play('finisherHold'); this.emit('hold'); }
     } else if (this.phase === 'hold') {
-      sw.forced.pitch = -1.42 - 0.25 * ease.outCubic(clamp(this.t / 0.45, 0, 1));
+      // 举定，手腕一翻：剑身从平面转成刃口朝前，劈下来就是剑刃朝下
+      const q = clamp(this.t / 0.34, 0, 1), was = sw.forced.roll;
+      sw.forced.pitch = -1.42 - 0.25 * ease.outCubic(clamp(this.t / 0.45, 0, 1)); sw.forced.roll = EDGE * ease.outBack(q);
+      if (was > EDGE * 0.5 && sw.forced.roll <= EDGE * 0.5) { sw.flash = 1.2; sw.pulse = 0; G.view.shake(0.18); G.fx.ring(h.x, h.z, 7, { color: 0xffffff, life: 0.3 }); }
       if (this.t > 0.5) { this.phase = 'slash'; this.t = 0; G.audio.play('finisherSlash'); this.emit('slash'); }
     } else if (this.phase === 'slash') {
       const p = clamp(this.t / 0.15, 0, 1);
+      sw.forced.roll = EDGE; sw.forced.fan = true; // 竖着的弧光
       sw.forced.pitch = -1.67 + (1.67 + 0.01) * ease.inCubic(p);
       if (p >= 1) this.impact();
     } else if (this.phase === 'after') {
-      sw.forced.pitch = 0.012;
+      sw.forced.pitch = 0.012; sw.forced.roll = EDGE; sw.forced.fan = false; if (this.t > 0.14) sw.trail.clear(); // 弧光随闪白一起收掉，不留竖条
       sw.overrideLen = this.t > 1.5 ? damp(sw.overrideLen, sw.len, 5, real) : sw.overrideLen;
-      this.cam(this.t > (this.cfg.after ?? 2.9) - 0.7 ? 0.8 : this.cfg.pitch ?? 0.4, 26 + this.t * 3, 0);
+      this.cam(this.t > (this.cfg.after ?? 2.9) - 0.7 ? 0.8 : this.cfg.pitch ?? 0.4, 27 + this.t * 3, 0.55 - this.t * 0.06); // 侧一点看，竖着嵌进地里的剑身才露得出来
       if (this.t > (this.cfg.after ?? 2.9)) this.end();
     }
     if (!b.dead) b.update(dt);

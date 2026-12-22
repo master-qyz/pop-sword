@@ -11,6 +11,11 @@ html,body{margin:0;height:100%;overflow:hidden;overflow:clip;background:#8fdcff;
 /* :where 压低优先级，后面的单类选择器就能覆盖 */
 :where(#ui) :where(b,em,i,h1,h2,h3,p){font-weight:400;font-style:normal;margin:0}
 :where(#ui button){font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;pointer-events:auto;touch-action:manipulation;outline:none}
+/* 准星外圈：套在硬件光标外面，甩得越快越大 */
+.reticle{position:absolute;left:0;top:0;width:0;height:0;opacity:0;will-change:transform}
+.reticle.on{opacity:1}
+.reticle i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;border:5px solid var(--yel);box-shadow:0 0 0 3.5px var(--ink),inset 0 0 0 3.5px var(--ink);will-change:transform}
+.reticle.out i{background:rgba(255,74,90,.55)}
 .ic{width:1em;height:1em;display:block;flex:none;overflow:visible}
 /* 描边字 */
 .k{color:#fff;-webkit-text-stroke:.21em var(--ink);paint-order:stroke fill;stroke-linejoin:round}
