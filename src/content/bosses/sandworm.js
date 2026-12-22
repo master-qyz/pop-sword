@@ -337,7 +337,7 @@ export class Sandworm extends Boss {
   quake(x, z, r, wait) { if (!this.G.world.outside(x, z, 1)) this.quakes.push({ x, z, r, t: -wait }); }
   tickQuakes(dt) {
     for (let i = this.quakes.length - 1; i >= 0; i--) {
-      const q = this.quakes[i], was = q.t; q.t += dt;
+      const q = this.quakes[i]; if (!q) continue; const was = q.t; q.t += dt;
       if (was < 0 && q.t >= 0) this.warn('circle', q.x, q.z, { r: q.r, life: 0.95 });
       if (q.t >= 0.95) { this.quakes.splice(i, 1); this.splash(q.x, q.z, 1.7); this.G.fx.burst(q.x, 0.5, q.z, { n: 10, colors: this.dirt, r: 0.7, speed: [0, 1.5], up: [10, 18], size: [0.3, 0.6], shape: 4, g: 24, grow: true }); this.strikeHero(q.x, q.z, q.r, 1); }
     }

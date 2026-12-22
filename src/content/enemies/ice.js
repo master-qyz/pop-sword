@@ -211,7 +211,7 @@ function rollHead(e, a, G) {
     if (Math.random() < dt * 22) G.fx.puff(d.pos.x, 0.15, d.pos.z, 1, W, 0.35 * k);
     const L2 = G.enemies.targets;
     for (let i = L2.length - 1; i >= 0; i--) {
-      const t = L2[i]; if (!t.alive || hits.has(t) || dist2(t.x, t.z, d.pos.x, d.pos.z) > (t.r + 0.45 * k) ** 2) continue;
+      const t = L2[i]; if (!t?.alive || hits.has(t) || dist2(t.x, t.z, d.pos.x, d.pos.z) > (t.r + 0.45 * k) ** 2) continue;
       hits.add(t); G.combat.strike(t, { kind: 'blast', raw: G.stats.dmg * 0.9, ang: a, dir: a, sign: 1, knock: 1.6, noGrow: true });
     }
     return false;

@@ -347,7 +347,7 @@ export class Treant extends Boss {
   tickSpikes(dt) {
     const G = this.G, L = this.spikes;
     for (let i = L.length - 1; i >= 0; i--) {
-      const s = L[i]; s.t += dt;
+      const s = L[i]; if (!s) continue; s.t += dt;
       if (s.t < s.wait) continue;
       if (!s.warned) { s.warned = true; this.warn('circle', s.x, s.z, { r: s.r, life: s.life }); }
       const u = s.t - s.wait - s.life;

@@ -141,7 +141,7 @@ export class Hero {
   hurt(dmg, fx, fz) {
     const G = this.G;
     if (!this.alive || this.iframe > 0 || this.dash || G.game.state !== 'play') return false;
-    const ev = { dmg, cancel: false, x: fx, z: fz };
+    const ev = { dmg: dmg + G.director.rage, cancel: false, x: fx, z: fz };
     G.bus.emit('prehurt', ev);
     if (ev.cancel) { this.iframe = 0.5; return false; }
     this.hp -= ev.dmg; this.iframe = 1.1; this.flash = 1;

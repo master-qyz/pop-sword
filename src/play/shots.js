@@ -27,7 +27,7 @@ export class Shots {
     const G = this.G;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i];
-      if (s.friendly || s.solid || test(s, s.r + 0.25) < 0) continue;
+      if (!s || s.friendly || s.solid || test(s, s.r + 0.25) < 0) continue;
       this.list.splice(i, 1);
       G.fx.pop(s.x, s.y, s.z, s.color, 0.7); G.audio.play('parry', { x: s.x });
       G.sword.grow(0.05); G.sword.addCombo(); G.run.parries++;
@@ -37,7 +37,7 @@ export class Shots {
   update(dt) {
     const G = this.G, h = G.hero;
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const s = this.list[i];
+      const s = this.list[i]; if (!s) continue; // 命中可能连锁清空弹幕
       s.t += dt;
       if (s.accel) s.speed += s.accel * dt;
       s.x += Math.sin(s.ang) * s.speed * dt; s.z += Math.cos(s.ang) * s.speed * dt;
@@ -52,7 +52,7 @@ export class Shots {
         const rr = s.r * 0.8 + h.r * h.scale;
         if (dist2(s.x, s.z, h.x, h.z) < rr * rr && h.hurt(s.dmg, s.x - Math.sin(s.ang), s.z - Math.cos(s.ang))) dead = true;
       }
-      if (dead) { this.list.splice(i, 1); s.onEnd?.(s); if (!s.friendly) G.fx.puff(s.x, s.y, s.z, 2, s.color, s.r); }
+      if (dead) { const j = this.list.indexOf(s); if (j < 0) continue; this.list.splice(j, 1); s.onEnd?.(s); if (!s.friendly) G.fx.puff(s.x, s.y, s.z, 2, s.color, s.r); }
     }
   }
   render() {

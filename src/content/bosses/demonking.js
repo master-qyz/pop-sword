@@ -320,7 +320,7 @@ export class DemonKing extends Boss {
   updateRocks(dt) {
     const G = this.G;
     for (let i = this.rocks.length - 1; i >= 0; i--) {
-      const r = this.rocks[i]; r.t += dt; const k = (r.life - r.t) / 0.5;
+      const r = this.rocks[i]; if (!r) continue; r.t += dt; const k = (r.life - r.t) / 0.5;
       if (k > 0 && k < 1 && Math.random() < dt * 40) G.fx.burst(r.x + r.dx * k, 26 * k, r.z - 6 * k, { n: 1, colors: [0xffb52a, 0xff6a2b], speed: [0, 1], up: [1, 3], size: [0.5, 0.9], shape: 4, g: 0, life: [0.2, 0.35] });
       if (r.t < r.life) continue; this.rocks.splice(i, 1);
       this.strikeHero(r.x, r.z, 2.0, 1); this.crush(r.x, r.z, 1.8); G.view.shake(0.14); if (i % 3 === 0) G.audio.play('explode', { x: r.x });

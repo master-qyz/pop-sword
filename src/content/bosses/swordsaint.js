@@ -399,7 +399,7 @@ export class SwordSaint extends Boss {
   updateRain(dt) {
     const G = this.G;
     for (let i = this.rain.length - 1; i >= 0; i--) {
-      const s = this.rain[i]; s.t += dt; s.flash = Math.max(0, s.flash - dt * 4);
+      const s = this.rain[i]; if (!s) continue; s.t += dt; s.flash = Math.max(0, s.flash - dt * 4);
       if (s.st === 0) {
         s.y = 26 * (1 - clamp((s.t - 0.74) / 0.26, 0, 1));
         if (s.t >= 1) {

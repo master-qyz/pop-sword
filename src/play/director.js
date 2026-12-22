@@ -14,7 +14,7 @@ export class Director {
   start(def) {
     Object.assign(this, { def, t: 0, eliteI: 0, phase: 'waves', prog: 0, bossT: 0, base: 0, round: 0, wave: 0, waveT: 1.1, queue: [], qT: 0 });
     this.boss = null; this.hpK = 1; this.table = def.table;
-    if (def.endless) { def.boss = def.bosses[0]; def.bossHpMul = 1; def.coinMul = 1; def.growL0 = 9; this.season(); }
+    if (def.endless) { def.boss = def.bosses[0]; def.quota = 150; def.bossHpMul = 1; def.coinMul = 1; def.growL0 = 8; this.season(); }
   }
   /** 0..1 讨伐进度（无尽：距离下一位 Boss） */
   get progress() { return clamp01((this.G.run.kills - this.base) / this.def.quota); }
@@ -112,13 +112,15 @@ export class Director {
   }
 
   // ———————————— 无尽模式 ————————————
+  /** 挨一下额外掉几颗心：每两轮加一 */
+  get rage() { return this.def?.endless ? Math.min(4, Math.floor(this.round / 2)) : 0; }
   /** 换一季：从已解锁敌人里取最新的两种 + 随机三种，控制同屏种类 */
   season() {
     const k = this.G.run?.kills ?? 0, open = this.def.pool.filter((e) => k >= e.at), fresh = open.slice(-2), rest = open.slice(0, -2);
     while (rest.length && fresh.length < 5) fresh.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
     this.table = fresh; this.seasonAt = k + 40;
-    // 数值曲线：每 150 杀 ×1.6 生命；剑长成长上限与金币同步抬高
-    this.hpK = 1.6 ** (k / 150); this.def.coinMul = Math.min(6, 1 + k / 300); this.def.growL0 = Math.min(26, 9 + k / 60);
+    // 数值曲线：生命按杀敌数指数上涨，剑的生长与金币只缓慢抬高，迟早有砍不动的一轮
+    const r = k / 150; this.hpK = 1.8 ** (r * (1 + 0.11 * r)); this.def.coinMul = Math.min(2.4, 1 + k / 900); this.def.growL0 = Math.min(18, 8 + k / 110);
   }
   /**
    * Boss 倒下且终结斩演出结束时由 game.onBossDown() 调用。
@@ -128,7 +130,7 @@ export class Director {
     if (!this.def?.endless) return false;
     const G = this.G, d = this.def;
     this.round++; this.base = G.run.kills; this.boss = null; this.phase = 'waves'; this.eliteI = 0; this.waveT = 1.6; this.queue.length = 0;
-    d.boss = d.bosses[this.round % d.bosses.length]; d.bossHpMul = 1.55 ** this.round * (this.round % d.bosses.length ? 1 : 1.15); this.season();
+    d.boss = d.bosses[this.round % d.bosses.length]; d.bossHpMul = 1.3 * 1.9 ** (this.round * (1 + 0.09 * this.round)); d.quota = Math.min(320, 150 + this.round * 35); this.season();
     G.audio.music(d.music); G.hero.heal(1); G.pickups.drop(G.hero.x, G.hero.z, { xp: 10 + this.round * 6, coin: 12 * d.coinMul });
     G.ui.banner?.({ title: `第 ${this.round + 1} 轮`, sub: pick(['喘口气？不存在的', '它们听说你剑长了', '岛还在，怪管够', '剑：我还能长']), life: 2 });
     return true;

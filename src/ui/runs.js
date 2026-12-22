@@ -84,7 +84,6 @@ export function result(ui, el, res) {
     const p = Math.max(0, Math.min(1, (t - tc) / 0.8)); setText(coin, String(Math.round(total * p))); if (p > 0 && p < 1 && Math.floor(p * 10) !== el._c) { el._c = Math.floor(p * 10); G.audio.play('coin'); }
   };
   tick();
-  if (win && res.first && next && !again) ui.after(tc + 0.9, () => ui.toast(`新岛开了：${STAGES[i + 1].name}`));
   return { update(dt) { if (t < tc + 1.2) { t += dt; tick(); } }, poke() { if (t < tc) t = Math.max(t, 0.5) + 0.9; } }; // 点一下快进
 }
 
