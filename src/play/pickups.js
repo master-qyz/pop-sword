@@ -35,7 +35,7 @@ export class Pickups {
   vacuum() { for (const p of this.list) { p.wait = 0; p.force = true; } }
 
   update(dt) {
-    if (this.shardT > 0 && (this.shardT -= dt) <= 0) { if (this.shardSum >= 0.05) this.G.fx.text(this.G.hero.x, 2.2, this.G.hero.z, `接回 ${this.shardSum.toFixed(1)} 米`, { size: 24, color: '#9ff0ff' }); this.shardSum = 0; }
+    if (this.shardT > 0 && (this.shardT -= dt) <= 0) { if (this.shardSum >= 0.05) this.G.fx.text(this.G.hero.x, 2.2 * this.G.hero.scale, this.G.hero.z, `接回 ${this.shardSum.toFixed(1)} 米`, { size: 24, color: '#9ff0ff' }); this.shardSum = 0; }
     const G = this.G, h = G.hero, L = this.list, reach = (4.2 + G.sword.shown * 0.12) * G.stats.magnet;
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];

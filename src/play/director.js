@@ -35,7 +35,7 @@ export class Director {
   /** 刚挨了一下：下一批飞扑缓一缓，身边的小怪震开，让人喘口气。倒下得是一步步输的，不能两秒连挨四下 */
   mercy() {
     const G = this.G, h = G.hero; this.raidT = Math.max(this.raidT ?? 0, MERCY); this.joinT = Math.max(this.joinT ?? 0, MERCY); if (G.omen) G.omen.meteorT = Math.max(G.omen.meteorT ?? 0, MERCY);
-    for (const e of G.enemies.list) { if (e.elite || e.soul || e.thief || e.leap || e.def.armor || (e.warn && e.state !== 'wind')) continue; const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz) || 1, R = 4.5 * h.scale; if (d > R) continue; e.vx += dx / d * 12; e.vz += dz / d * 12; e.stun = Math.max(e.stun, 0.6); if (e.state === 'wind') G.enemies.cancel(e); }
+    for (const e of G.enemies.list) { if (e.elite || e.soul || e.thief || e.leap || e.def.armor || (e.warn && e.state !== 'wind')) continue; const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz) || 1, R = 4.5 * h.girth; if (d > R) continue; e.vx += dx / d * 12; e.vz += dz / d * 12; e.stun = Math.max(e.stun, 0.6); if (e.state === 'wind') G.enemies.cancel(e); }
   }
   /** 挨一下额外掉几颗心（剑压第十层，只在老大战里） */
   get rage() { return this.phase === 'boss' ? this.def?.extraHurt ?? 0 : 0; }
@@ -48,8 +48,9 @@ export class Director {
       const h = Math.floor(this.t / d.heat); if (h > this.heat) { this.heat = h; G.bus.emit('heat', h); this.riled(h); }
       const p = this.prog = clamp01(this.progress * 0.75 + this.heat * 0.09);
       while (this.eliteI < d.elites.length && p >= d.elites[this.eliteI]) { this.eliteI++; this.elite(); if (d.depth > 3 && this.eliteI === 2) this.elite(false); } // 最后一站：第二回来一对
-      if (this.progress >= 1) { this.phase = 'warn'; this.bossT = 2.6; this.queue.length = 0; this.scatterSouls(); G.enemies.popAll(true); G.shots.clear(); G.bus.emit('bossWarn', BOSSES[d.boss]); G.audio.play('warning'); return; }
-      if (this.foe && !G.beads.thief && (this.foeT -= dt) <= 0) { const o = G.world.randomNear(G.hero.x, G.hero.z, 8, 12); G.beads.nemesis(this.foe, o.x, o.z); this.foe = null; }
+      if (this.foe && !G.beads.thief && ((this.foeT -= dt) <= 0 || this.progress >= 1)) { const o = G.world.randomNear(G.hero.x, G.hero.z, 8, 12); G.beads.nemesis(this.foe, o.x, o.z); this.foe = null; }
+      const owe = this.progress >= 1 && G.beads.thief?.thief?.foe; if (owe && this.owed !== owe) { this.owed = owe; G.ui.toast(`老大先等着，把${owe.name}了结了再说`, 3); }
+      if (this.progress >= 1 && !owe) { this.phase = 'warn'; this.bossT = 2.6; this.queue.length = 0; this.scatterSouls(); G.enemies.popAll(true); G.shots.clear(); G.bus.emit('bossWarn', BOSSES[d.boss]); G.audio.play('warning'); return; }
       if ((this.soulT -= dt) <= 0) this.soulTide();
       this.runWaves(dt, p);
       if ((this.raidT -= dt) <= 0) this.raid();
@@ -84,7 +85,7 @@ export class Director {
     const more = d ? this.table.filter((q) => { const D = ENEMIES[q.id]; return this.prog >= (q.from ?? 0) && this.prog < (q.to ?? 2) && !D.armor && !D.ghost && !D.noLeap && D.speed > 0; }).map((q) => [q.id, q.w]) : []; if (!pool.length && !more.length) { this.raidT = 0.8; return; }
     const riled = this.ringNext, n = Math.min(pool.length + (more.length ? Math.max(0, MAX_ALIVE - E.count) : 0), cap, Math.floor([1, 1.6, 2.2, 2.7, 3.6][d] + k * 0.5 + rand(0.9)) + (riled ? 1 : 0) + (this.def.raidN ?? 0)), mode = n >= 3 && (riled || Math.random() < 0.4) ? 'ring' : Math.random() < 0.6 ? 'lead' : 'chase', a0 = rand(TAU), v = Math.min(1, 12 / (Math.hypot(h.vx, h.vz) || 1)); this.ringNext = false;
     for (let i = 0; i < n; i++) {
-      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), wait = mode === 'ring' ? 0 : i * 0.22, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 * h.scale : i ? rand(0.4, 1.4) : 0;
+      const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), wait = mode === 'ring' ? 0 : i * 0.22, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 * h.girth : i ? rand(0.4, 1.4) : 0;
       const T = mode === 'chase' ? 0 : (wait + E.leapTime(Math.hypot(e.x - h.x, e.z - h.z))) * v; // 照你现在跑的方向，算准落地那一刻你在哪儿：一直往前跑躲不掉，得拐弯
       E.leap(e, h.x + h.vx * T + Math.sin(a) * q, h.z + h.vz * T + Math.cos(a) * q, wait);
     }
@@ -190,7 +191,7 @@ export class Director {
   spawnBoss() {
     const G = this.G; this.phase = 'boss'; this.feedT = 4; this.joinT = 7;
     const o = G.world.randomNear(G.hero.x * 0.4, G.hero.z * 0.4, 8, 12);
-    this.boss = new BOSSES[this.def.boss].cls(G, o.x, o.z);
+    this.boss = new BOSSES[this.def.boss].cls(G, o.x, o.z); G.view.renderer.compile(G.view.scene, G.view.camera); // 它自带的材质趁登场编完，别等出招时顿一下
     G.bus.emit('boss', this.boss);
   }
 }

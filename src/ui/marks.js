@@ -108,7 +108,7 @@ export class Marks {
     const b = G.director.boss; if (b?.alive && !b.dying) {
       const s = this.seen(b.x, 1, b.z, inset);
       if (!s) this.push(80, b.x, b.z, b.openT > 0 ? GOLD : RED, 'crown', { k: 1.25 + beat * 0.05 });
-      else if (b.openT > 0) { const p = b.parts[0], q = G.view.toScreen(b.x, Math.min(p?.h ?? 3, 7) + 1, b.z, this.o), y = this.clear(q.x, Math.max(inset.t, q.y)) - Math.abs(beat) * 9; this.arrow(cx, { x: q.x, y, a: Math.PI / 2 }, 6, GOLD); this.tag(cx, q.x, y - 26 * z, '戳它', GOLD, INK, 22); }
+      else if (b.openT > 0) { const p = b.parts[0], q = G.view.toScreen(b.x, Math.min(p?.h ?? 3, 7) + 1, b.z, this.o), y = this.clear(q.x, Math.max(inset.t, q.y)) - Math.abs(beat) * 9; this.arrow(cx, { x: q.x, y, a: Math.PI / 2 }, 6, GOLD); this.tag(cx, q.x, y - 26 * z, '串它', GOLD, INK, 22); }
     }
     // 魂潮那几只：屏内头顶顶着自己的徽章，屏外指过去
     for (const e of G.director.souls) if (e.alive && !e.soul?.flee) {
@@ -117,10 +117,18 @@ export class Marks {
       this.arrow(cx, { x, y: y - 2 * z, a: Math.PI / 2 }, 19, '#fff08a'); this.coin(cx, x, y, col, KINDS[k].icon, 0.85); this.done.push({ x, y }); if (hot) this.tag(cx, x, y - 34 * z, '能合', GOLD, INK, 17);
     }
     if (h.hp < h.maxHp) for (const p of G.pickups.list) if (p.kind === 'heart' && !this.seen(p.x, 0.5, p.z, inset)) this.push((h.hp <= 1 ? 95 : 50) - Math.hypot(p.x - h.x, p.z - h.z) * 0.05, p.x, p.z, '#fff', 'heart', { k: 0.95 + beat * 0.05 });
-    for (const e of G.enemies.list) {
-      if (e.thief || e.soul) continue; if (!e.elite && !(e.def.armor && e.hp < e.maxHp)) continue;
+    // 小头目和伤了的重甲挂血条：准星指着的先画，重甲最多四条，挤在一起的只画近的那条
+    const bars = this.bars ??= [], hurt = this.hurt ??= [], aim = B.look?.t, D2 = (e) => (e === aim ? -1 : e.elite ? 0 : Math.hypot(e.x - h.x, e.z - h.z)); bars.length = hurt.length = 0;
+    for (const e of G.enemies.list) if (!e.thief && !e.soul && (e.elite || (e.def.armor && e.hp < e.maxHp))) hurt.push(e);
+    for (const e of hurt.sort((a, b) => D2(a) - D2(b))) {
       if (!this.seen(e.x, 0.5, e.z, inset)) { if (e.elite) this.push(40, e.x, e.z, '#c98bff', 'oni'); continue; }
-      this.bar(cx, G.view.toScreen(e.x, e.y + e.h + 0.5, e.z, this.o), e.elite ? 30 : 22, clamp01(e.hp / e.maxHp), e.elite ? 'oni' : 'shield', 0.4);
+      const q = G.view.toScreen(e.x, e.y + e.h + 0.5, e.z, this.o); if (!e.elite && (bars.length >= 4 || bars.some((b) => Math.abs(b.x - q.x) < 66 * z && Math.abs(b.y - q.y) < 22 * z))) continue; bars.push({ x: q.x, y: q.y });
+      this.bar(cx, q, e.elite ? 30 : 22, clamp01(e.hp / e.maxHp), e.elite ? 'oni' : 'shield', 0.4);
+    }
+    // 孔满了：满地都是怪，把离得最近、串上来正好能合的一两只点出来
+    if (B.list.length >= B.slots && !B.merging) {
+      const near = G.enemies.list.filter((e) => !e.soul && !e.thief && B.look?.t !== e && (e.lv === 2 || e.elite ? B.want2 : B.wantK)?.[B.kindOf(e)] === 'merge' && B.ripe(e)).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
+      let n = 0, px = 0, py = 0; for (const e of near) { if (n >= 2 || !this.seen(e.x, 0.5, e.z, inset)) continue; const q = G.view.toScreen(e.x, e.y + e.h + 0.4, e.z, this.o), x = q.x, y = q.y - 16 * z; if (n && Math.hypot(x - px, y - py) < 120 * z) continue; n++; px = x; py = y; this.arrow(cx, { x, y: y - 4 * z, a: Math.PI / 2 }, 2, GOLD); this.tag(cx, x, y - 22 * z, '能合', GOLD, INK, 16); }
     }
     this.lands(cx, inset, t);
     this.prey(cx, inset, t);
@@ -145,7 +153,7 @@ export class Marks {
       if (put.some((p) => Math.abs(p.x - x) < 76 * this.z && Math.abs(p.y - y) < 44 * this.z)) continue; put.push({ x, y }); // 挤在一处的只标一个
       if (ok) { this.arrow(cx, { x, y: y - 6 * this.z, a: Math.PI / 2 }, 4, GOLD); this.tag(cx, x, y - 29 * this.z, '可斩', GOLD, INK, 20); } else this.tag(cx, x, y - 12 * this.z, `${TIERS[need].min}米才砍得动`, '#4a3d6e', '#e6e0fa', 15);
     }
-    if (best && !this.ui.tut.cur) this.push(20, best.x, best.z, GOLD, 'grow', { tag: '可斩' });
+    if (best && !this.ui.tut.cur) this.push(20, best.x, best.z, GOLD, 'grow');
   }
   /** 手柄和触屏没有准星，把"下一下串到谁"直接挂在它头顶 */
   prey(cx, inset, t) {

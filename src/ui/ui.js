@@ -43,7 +43,7 @@ export class UI {
     this.view?.layout?.();
   }
   setMode(m) { for (const k of ['mouse', 'pad', 'touch']) setCls(this.root, 'm-' + k, k === m); if (m === 'pad') setCls(this.root, 'kbd', true); }
-  applyQuality() { const q = this.G.save.data.settings.quality; this.G.view.resetAdapt(); this.G.view.setQuality(q === 'low' ? 0.6 : q === 'auto' && matchMedia('(pointer: coarse)').matches ? 0.85 : 1); }
+  applyQuality() { const q = this.G.save.data.settings.quality, v = this.G.view; v.resetAdapt(); v.setQuality(v.top = q === 'low' ? 0.6 : q === 'auto' && matchMedia('(pointer: coarse)').matches ? 0.85 : 1); }
 
   // ———————————— 对外接口 ————————————
   show(name, data) {

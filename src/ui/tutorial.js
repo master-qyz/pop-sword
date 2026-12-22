@@ -62,7 +62,7 @@ export class Tutorial {
       if (c.key && c.key(s) !== this.key) { this.fill(); anim(this.in, [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 220); }
       // 魂潮和破绽几秒就过，等不得手上这句说完
       const rush = !c.must && this.left.find((q) => q.free && q.must && q.wait(s, G)); if (rush && !shy) { this.hide(); return this.show(rush); }
-      if (!ok && c.gone?.(s, G)) { this.gap = 0.6; return this.hide(); }
+      if ((!ok || shy) && c.gone?.(s, G)) { if (ok) this.learn(c); this.gap = 0.6; return this.hide(); } // 做到了也别赖着：横幅一来、机会又过了，就收
       if ((ok && this.t > (c.min ?? 0.5)) || this.t > (c.max ?? 1e9)) {
         this.learn(c); this.gap = 0.6; if (ok) G.audio.play('xp');
         this.hide();

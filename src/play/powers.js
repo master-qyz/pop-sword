@@ -20,7 +20,7 @@ const MINE = new Set([...ELEM, 'zap', 'boom', 'shatter', 'guard', 'phoenix', 'do
 const col = (h) => new THREE.Color(h), WHITE = col(0xffffff), GOLD = col(0xffc93a), AMBER = col(0xff8a1f), CYAN = col(0x6fe9ff), SKY = col(0x4aa8ff), CREAM = col(0xfff3b8), GREEN = col(0x5fd63a), STEEL = col(0xcdffa6), PINK = col(0xff6fae), ROSE = col(0xffd0e4), VIOLET = col(0xa45cff), FLAME = col(0xff5a2a), RUST = col(0xb3261a), LAVA = col(0xff7a1f), SOOT = col(0x5a2430);
 const FROST = col(0x8cd8ff), MYBAT = new THREE.Color(1.5, 0.8, 1.15);
 /** 剑弧颜色：最高那颗的种类色（冰太白，换成看得见的蓝） */
-const TINT = {}; for (const k in KINDS) { const c = col(k === 'frost' ? 0x63c4ff : KINDS[k].color); TINT[k] = [c, c.clone().lerp(WHITE, 0.62)]; }
+const TINT = {}; for (const k in KINDS) { const c = col(k === 'frost' ? 0x63c4ff : k === 'fire' ? 0xff7a1f : KINDS[k].color); TINT[k] = [c, c.clone().lerp(WHITE, 0.62)]; }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3();
 
 function defineArch(arch) {
@@ -213,8 +213,8 @@ export class Powers {
   drink(n) {
     const G = this.G, s = G.stats, h = G.hero, sw = G.sword; if ((this.blood += n) < at(LV.leech.n, s.leech) || !this.take('beat', 1, 0.6)) return; // 杀得再快，也得等上一跳落下去
     if (this.sipAt !== G.stage.def) { this.sipAt = G.stage.def; this.sips = 0; }
-    this.blood = 0; if (this.sips < at(LV.leech.cap, s.leech) && h.heal(1)) this.sips++; else { const g = sw.grow(0.9); G.audio.play('shard'); if (g > 0.05) G.fx.text(h.x, 2.4, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
-    const r = 2.2 + s.leech * 0.6 + this.L * 0.16; this.mark(K.heart, h.x, h.z, 0, r, r, 0.45, ROSE, PINK, { grow: true }); this.smite(this.circle(h.x, h.z, r), { kind: 'burst', dmg: this.base * at(LV.leech.beat, s.leech), x: h.x, z: h.z, knock: 1.5 }); this.snd('thud', 0.1, { pitch: 0.7 });
+    this.blood = 0; if (this.sips < at(LV.leech.cap, s.leech) && h.heal(1)) this.sips++; else { const g = sw.grow(0.9); G.audio.play('shard'); if (g >= 0.3) G.fx.text(h.x, 2.4 * h.scale + 1, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
+    const r = 2.2 + s.leech * 0.6 + this.L * 0.16; this.mark(K.heart, h.x, h.z, 0, r, r, 0.26, ROSE, PINK, { grow: true, a: 0.6 }); this.smite(this.circle(h.x, h.z, r), { kind: 'burst', dmg: this.base * at(LV.leech.beat, s.leech), x: h.x, z: h.z, knock: 1.5 }); this.snd('thud', 0.1, { pitch: 0.7 });
   }
 
   // ———————————— 弹 / 锋 ————————————
@@ -329,7 +329,7 @@ export class Powers {
     G.time.hitstop(0.09); G.time.slow(0.35, 0.18); G.view.shake(0.4); G.audio.play('parry', { x: h.x }); G.audio.play('shield');
     G.fx.ring(h.x, h.z, r * 1.15, { color: 0x7af0ff, life: 0.45, width: 0.35 }); G.fx.ring(h.x, h.z, r * 0.7, { color: 0xffffff, life: 0.35 });
     G.fx.burst(h.x, 1, h.z, { n: 22, colors: [0x8feaff, 0xffffff, 0x4ab8ff], speed: [7, 15], up: [2, 8], size: [0.18, 0.42], shape: SH.shard, r: 1.1 });
-    G.fx.text(h.x, 2.6, h.z, '挡住了', { size: 26, color: '#9ff4ff' });
+    G.fx.text(h.x, 2.6 * h.scale, h.z, '挡住了', { size: 26, color: '#9ff4ff' });
     this.smite(this.circle(h.x, h.z, r), { kind: 'guard', dmg: this.base * s.guard, x: h.x, z: h.z, knock: 2.4 });
     G.shots.cut(this.circle(h.x, h.z, r));
   }
@@ -343,7 +343,7 @@ export class Powers {
     G.fx.ring(h.x, h.z, r, { color: 0xffd23f, life: 0.7, width: 0.4 }); G.fx.ring(h.x, h.z, r * 0.65, { color: 0xffffff, life: 0.55 });
     this.mark(K.blast, h.x, h.z, 0, r, r, 0.6, CREAM, GOLD, { grow: true });
     for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; G.fx.burst(h.x + Math.sin(a) * 1.2, 0.6, h.z + Math.cos(a) * 1.2, { n: 1, colors: [0xffd23f, 0xfff3b0, 0xff9a1f], ang: a, spread: 0.1, speed: [9, 18], up: [5, 14], size: [0.3, 0.6], life: [0.6, 1.1], shape: i % 2 ? SH.leaf : SH.streak, g: 9 }); }
-    G.fx.text(h.x, 3, h.z, '还没完呢', { size: 34, color: '#ffe14a', life: 1.4 });
+    G.fx.text(h.x, 3 * h.scale, h.z, '还没完呢', { size: 34, color: '#ffe14a', life: 1.4 });
     this.later(0.08, 'phoenix', { x: h.x, z: h.z, r });
   }
 

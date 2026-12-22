@@ -142,14 +142,14 @@ export class Hud {
     const r = this.r, W = this.W = r.track.clientWidth / this.ui.u; this.stale = false; this.cell = clamp((W - TIP - 0.4) / (n + 0.95), 1.6, 4.3);
     r.beads.style.fontSize = `${(clamp(this.cell / 3.5, 0.46, 1.08)).toFixed(3)}rem`; this.barQ = null;
     if (this.n !== undefined && n > this.n) for (let i = this.n; i < n; i++) { anim(this.holes[i], [{ scale: 0 }, { scale: 2.6, offset: 0.45 }, { scale: 1 }], 620); this.burst(i, '#ffe14a'); }
-    this.n = n; this.holes.forEach((e, i) => { setCls(e, 'off', i >= n); e.style.transform = `translateX(${this.at(i)}rem)`; });
+    this.n = n; this.holes.forEach((e, i) => { setCls(e, 'off', i >= n); e.style.left = `${this.at(i)}rem`; });
     for (const [b, el] of this.nodes) { const i = this.seat.indexOf(b); if (i >= 0) el.style.transform = `translateX(${this.at(i)}rem)`; }
     this.seatPairs(); this.fullQ = null;
   }
   /** 第 i 格的中心（rem） */
   at(i) { return +((i + 0.5) * this.cell).toFixed(2); }
-  /** 剑身上炸一朵星 */
-  burst(i, color) { const b = this.r.boom; b.style.transform = `translateX(${this.at(i)}rem)`; b.style.setProperty('--c', color); anim(b, [{ scale: 0.2, opacity: 1, rotate: '0deg' }, { scale: 1.5, opacity: 1, rotate: '20deg', offset: 0.5 }, { scale: 1.8, opacity: 0, rotate: '30deg' }], 460, { easing: 'ease-out' }); }
+  /** 剑身上炸一朵星。带 scale / rotate 动画的都用 left 定位：用 transform 的话位移会跟着一起放大，满屏乱飞 */
+  burst(i, color) { const b = this.r.boom; b.style.left = `${this.at(i)}rem`; b.style.setProperty('--c', color); anim(b, [{ scale: 0.2, opacity: 1, rotate: '0deg' }, { scale: 1.5, opacity: 1, rotate: '20deg', offset: 0.5 }, { scale: 1.8, opacity: 0, rotate: '30deg' }], 460, { easing: 'ease-out' }); }
 
   /** 每颗怪一个节点：位置变了就滑过去，来和走各有各的动法 */
   drawBeads() {
@@ -170,7 +170,7 @@ export class Hud {
     S.forEach((b, i) => setCls(this.nodes.get(b), 'twin', P.includes(i) || P.includes(i - 1)));
     this.seatPairs();
   }
-  seatPairs() { this.tagEl.forEach((t, j) => { const i = this.pairs[j]; setCls(t, 'on', i !== undefined); if (i !== undefined) { t.style.transform = `translateX(${this.at(i) + this.cell / 2}rem)`; t.style.setProperty('--w', `${this.cell * 1.7}rem`); } }); }
+  seatPairs() { this.tagEl.forEach((t, j) => { const i = this.pairs[j]; setCls(t, 'on', i !== undefined); if (i !== undefined) { t.style.left = `${this.at(i) + this.cell / 2}rem`; t.style.setProperty('--w', `${this.cell * 1.7}rem`); } }); }
   arrive(b, el, i) {
     const c = css(KINDS[b.k].color);
     if (b === this.fused) { this.fused = null; this.burst(i, c); anim(el, [{ transform: 'scale(.2)' }, { transform: `scale(${1.5 + b.lv * 0.25})`, offset: 0.4 }, { transform: 'scale(1)' }], 460 + b.lv * 60, { easing: 'ease-out' }); this.gleam(); return; }
@@ -190,18 +190,18 @@ export class Hud {
   seatFull(n) {
     const w = this.r.full.offsetWidth / this.ui.u + 0.4, max = this.W + 0.6 - w, gap = (this.ui.portrait ? 2.9 : 3.5) + w / 2, hit = (x) => this.pairs.some((i) => Math.abs(this.at(i) + this.cell / 2 - x - w / 2) < gap - 0.05);
     const c = [Math.min(n * this.cell - 0.3, max), ...this.pairs.flatMap((i) => [this.at(i) + this.cell / 2 + gap - w / 2, this.at(i) + this.cell / 2 - gap - w / 2])], x = c.find((v) => v >= -0.5 && v <= max + 0.01 && !hit(v) || !this.pairs.length);
-    setCls(this.r.full, 'on', x !== undefined); if (x !== undefined) this.r.full.style.transform = `translateX(${Math.max(0, x).toFixed(2)}rem)`;
+    setCls(this.r.full, 'on', x !== undefined); if (x !== undefined) this.r.full.style.left = `${Math.max(0, x).toFixed(2)}rem`;
   }
   /** 剑尖下一下会串到谁、孔满没满：跟着准线随时变，所以每帧看 */
   hint() {
     const G = this.G, B = G.beads, r = this.r, k = B.look, n = this.seat.length, K = k && k.ripe && !k.t.boss ? B.kindOf(k.t) : null, lv = k?.t.lv ?? 1, ok = K && k.want !== 'full';
     const q = ok && n < this.n ? `${K}${lv}${n}` : '';
     if (q !== this.ghostQ) { this.ghostQ = q; setCls(r.ghost, 'on', !!q); if (q) { const b = r.ghost.firstChild; b.className = `bead l${lv}`; b.style.setProperty('--kc', css(KINDS[K].color)); b.innerHTML = icon(KINDS[K].icon); r.ghost.style.transform = `translateX(${this.at(n)}rem)`; } }
-    this.pairs.forEach((i, j) => { const t = this.tagEl[j], hot = ok && k.want === 'merge' && this.seat[i].k === K && this.seat[i].lv === lv; if (!t) return; setCls(t, 'hot', hot); setText(t.firstChild, hot ? '就是它' : '差一只'); });
+    this.pairs.forEach((i, j) => { const t = this.tagEl[j], hot = ok && k.want === 'merge' && this.seat[i].k === K && this.seat[i].lv === lv; if (!t) return; setCls(t, 'hot', hot); setText(t.firstChild, hot ? '就是它' : this.seat[i].lv > 1 ? `缺${RANK[this.seat[i].lv]}的` : '差一只'); });
     const full = n >= this.n && !B.merging, need = full && !this.pairs.length, fq = full ? (need ? '甩' : `${this.pairs}`) : '';
     if (fq !== this.fullQ) {
       this.fullQ = fq; setCls(r.sbar, 'full', full); setCls(r.sbar, 'jam', need); setCls(r.full, 'on', full); setCls(this.sk.throw.el, 'call', need); setCls(r.flag, 'hide', full);
-      if (full) { r.full.innerHTML = need ? `<b>满了</b>${keyTag(G.input.mode, 'throw')}<b>甩掉剑尖</b>` : `<b>${this.ui.portrait ? '满了' : '满了，只收同色'}</b>`; this.seatFull(n); anim(r.full, [{ scale: 1.6 }, { scale: 1 }], 260); }
+      if (full) { r.full.innerHTML = need ? `<b>满了</b>${keyTag(G.input.mode, 'throw')}<b>甩掉剑尖</b>` : `<b>${this.ui.portrait ? '满了' : (this.pairs.some((i) => this.seat[i].lv === 1) ? '满了，只收同色' : '满了，只收' + (this.pairs.every((i) => this.seat[i].lv === this.seat[this.pairs[0]].lv) ? RANK[this.seat[this.pairs[0]].lv] : '大') + '的')}</b>`; this.seatFull(n); anim(r.full, [{ scale: 1.6 }, { scale: 1 }], 260); }
     }
     // 串的按钮跟着目标变色：触屏和手柄没有准星，看这里
     setVar(this.sk.thrust.el, '--c', ok ? css(KINDS[K].color) : k?.want === 'full' ? '#ff6a7a' : '#6fd3ff'); setCls(this.sk.thrust.el, 'call', ok && k.want === 'merge');
@@ -302,7 +302,7 @@ export class Hud {
     // 剑尖往下一个孔爬：到了旗子那儿就多开一个孔
     const a = TIERS[sw.tierBest], nx = this.n < MAX_SLOTS ? TIERS[sw.tierBest + 1] : null, p = nx ? clamp01((sw.len - a.min) / (nx.min - a.min)) : 0, x = (this.n + p) * this.cell + TIP, b = Math.round((sw.ultState ? this.W : x) * 20);
     if (b !== this.barQ) { this.barQ = b; r.blade.style.transform = `translateX(${(b / 20 - this.W).toFixed(2)}rem)`; }
-    const f = nx ? `${nx.min}${this.n}${this.cell}` : ''; if (f !== this.flagQ) { this.flagQ = f; setCls(r.flag, 'on', !!nx); if (nx) { const at = (this.n + 1) * this.cell + TIP; setText(r.fnum, `${nx.min}米 开孔`); setCls(r.flag, 'left', at > this.W - 3); r.flag.style.transform = `translateX(${at.toFixed(2)}rem)`; } }
+    const f = nx ? `${nx.min}${this.n}${this.cell}` : ''; if (f !== this.flagQ) { this.flagQ = f; setCls(r.flag, 'on', !!nx); if (nx) { const at = (this.n + 1) * this.cell + TIP; setText(r.fnum, `${nx.min}米 开孔`); setCls(r.flag, 'left', at > this.W - 3); r.flag.style.left = `${at.toFixed(2)}rem`; } }
     setCls(r.flag, 'near', p > 0.8);
   }
 

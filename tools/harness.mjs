@@ -95,7 +95,7 @@ export const installBot = (page, skill = 0.6, o = {}) => page.evaluate(([skill, 
       if (!seen.has(w)) seen.set(w, R() < (mash ? 0.12 : 0.3 + 0.66 * skill)); if (!seen.get(w)) continue;
       if (!inside(w, h.x, h.z, 0.6)) { if (!mash && inside(w, h.x + mx * 1.2, h.z + mz * 1.2, 0.6)) mx = mz = 0; continue; }
       let best = null, bs = 1e9; for (let i = 0; i < 16; i++) { const q = i / 16 * TAU, sx = Math.sin(q), sz = Math.cos(q); let d = 0.5; while (d < 16 && inside(w, h.x + sx * d, h.z + sz * d, 0.7)) d += 0.5; const s = d + (G.world.outside(h.x + sx * d, h.z + sz * d, 1) ? 30 : 0); if (s < bs) { bs = s; best = [sx, sz, d]; } }
-      [dx, dz] = best; dodgeT = 2; if (best[2] / (7 * h.scale) > w.life - w.t - 0.05 && R() < 0.3 + 0.6 * skill) this.edges.add('dash'); break;
+      [dx, dz] = best; dodgeT = 2; if (best[2] / (7 * h.girth) > w.life - w.t - 0.05 && R() < 0.3 + 0.6 * skill) this.edges.add('dash'); break;
     }
     for (const s of G.shots.list) if (!s.friendly && !seen.has(s) && Math.hypot(s.x - h.x, s.z - h.z) < 3) { seen.set(s, true); if (R() < skill * 0.6) { dx = Math.cos(s.ang); dz = -Math.sin(s.ang); dodgeT = 10; } }
     const boss = G.director.boss?.alive ? G.director.boss : null; if (boss?.shocks && !mash) pierce(boss, h, this.edges);

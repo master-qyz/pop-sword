@@ -73,7 +73,7 @@ export class Sword {
   gain(m) { const g = m * (0.35 + 0.65 * this.soft(1.1)) * this.G.stats.growth; this.give(g); this.flash = 1; return g; }
   /** 接回断尖：原样加回 */
   give(v) { this.len += v; this.hold = Math.max(this.hold, 1); this.record(); this.pulse = 0; this.vel += v * 6; this.checkTier(); }
-  record() { if (this.len > this.best) this.best = this.len; if (this.len > this.peak) this.peak = this.len; }
+  record() { if (this.len > this.best) this.best = this.len; if (this.len > this.peak) { const a = Math.floor(this.peak / 10); this.peak = this.len; if (this.len >= 40 && Math.floor(this.len / 10) > a) this.G.bus.emit('mile', { len: Math.floor(this.len / 10) * 10 }); } }
   /** 首次升阶：剑猛地窜出一截再弹回 */
   surge() { this.len += this.len * 0.06; this.record(); this.vel += this.len * 7; this.pulse = 0; this.flash = 1; }
 
@@ -150,7 +150,7 @@ export class Sword {
       T.hits.add(hard); G.combat.strike(hard, { kind: 'thrust', dmg: full ? 1.8 : 3, ang: T.ang, dir: T.ang, sign: 1, tip: true, knock: 1.6 });
       const piece = hard.owner?.tear?.(hard); // Boss 露破绽时一戳，扯下一块
       if (piece) { if (B.want(piece.k, piece.lv) === 'full') G.bus.emit('beadfull', { e: null }); else { B.push(B.make(piece.k, piece.lv, piece.id, { z: D0(hard, h), size: 1.4 })); G.audio.play('skewer', { x: hard.x, lv: 2, n: 1 }); G.bus.emit('skewer', { bead: B.list.at(-1), e: null }); h.iframe = Math.max(h.iframe, 0.5); } }
-      if (full) { G.bus.emit('beadfull', { e: full }); G.fx.text(h.x, 2.8, h.z, '孔满了', { size: 24, color: '#ffd1d9', life: 0.8 }); }
+      if (full) { G.bus.emit('beadfull', { e: full }); G.fx.text(h.x, 2.8 * h.scale, h.z, '孔满了', { size: 24, color: '#ffd1d9', life: 0.8 }); }
     }
     const len = HAND + this.shown * T.mul; G.world.arc(h.x, h.z, len, (q, r) => { const dx = q.x - h.x, dz = q.z - h.z, s = Math.sin(T.ang), c = Math.cos(T.ang), f = dx * s + dz * c; return f > -r && f < len + r && Math.abs(dx * c - dz * s) < 0.5 + r ? f : -1; }, T.hits, { kind: 'thrust', sign: 1, ang: T.ang });
   }
@@ -159,7 +159,7 @@ export class Sword {
   tryRaise() {
     if (this.raise || this.raiseCd > 0 || this.ultState) return false;
     const G = this.G;
-    if (!G.beads.list.length) { G.audio.play('deny'); G.fx.text(G.hero.x, 2.6, G.hero.z, '剑上是空的', { size: 22, color: '#e6ecff', life: 0.8 }); return false; }
+    if (!G.beads.list.length) { G.audio.play('deny'); G.fx.text(G.hero.x, 2.6 * G.hero.scale, G.hero.z, '剑上是空的', { size: 22, color: '#e6ecff', life: 0.8 }); return false; }
     this.swing = this.thrust = null; this.queue = 0; this.raise = { t: 0, real: 0, phase: 'up', p0: this.pitch, hits: new Set() };
     G.audio.play('raise', { len: this.shown }); return true;
   }

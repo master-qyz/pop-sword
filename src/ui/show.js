@@ -48,7 +48,9 @@ export class Show {
     const on = (t, f) => G.bus.on(t, f), play = (f) => (e) => { if (G.game.state === 'play') f(e); };
     on('stageStart', (d) => this.landed(d));
     on('tier', play(({ tier, first, down }) => { if (first && !down) { const t = TIERS[tier]; this.say({ key: 'tier', p: 2, title: t.name, sub: G.beads.slots >= 9 ? '剑又长了一档' : '剑上多开一个孔', color: t.trail2, life: 1.5 }); } }));
-    on('link', play(({ link, lv, first }) => { const o = { title: link.name, sub: link.desc(lv), pic: icon(link.icon), color: '#ffd21f' }; if (first && !this.has('link')) this.say({ key: 'link', p: 3, ...o, tag: '剑谱', life: 2.8 }); else this.note(o); })); // 一次凑成好几招时只大声说头一招
+    on('mile', play(({ len }) => this.say({ key: 'tier', p: 2, title: `${len} 米`, sub: '剑又长了一档', color: TIERS.at(-1).trail2, life: 1.5 })));
+    const said = {}; // 剑尖那颗掉了又接回来，奇招会拆了再生效：刚报过的别又报一遍
+    on('link', play(({ link, lv, first }) => { const was = said[link.id], now = G.time.real; said[link.id] = { lv, t: now }; if (was && lv <= was.lv && now - was.t < 20) return; const o = { title: link.name, sub: link.desc(lv), pic: icon(link.icon), color: '#ffd21f' }; if (first && !this.has('link') && G.director.phase !== 'boss') this.say({ key: 'link', p: 3, ...o, tag: '剑谱', life: 2.8 }); else this.note(o); })); // 一次凑成好几招时只大声说头一招
     on('merge', play(({ bead, first }) => { if (first && G.save.data.seen.t_merge) this.note({ title: called(bead), sub: '剑谱记上了', pic: pip(bead.k, bead.lv), color: css(KINDS[bead.k].color) }); }));
     on('soul', play(({ list }) => { const o = { title: '魂潮', sub: '只能带走一只', pic: list.map((e) => pip(KIND_OF[e.id], 2)).join(''), color: '#fff08a' }; if (this.tide) this.note(o); else { this.tide = true; this.say({ key: 'soul', p: 2, ...o, life: 2.4 }); } })); // 每座岛头一回才挂横幅
     on('thief', play(({ e, stray }) => { const b = e.thief?.bead; this.say({ key: 'thief', p: 3, title: stray ? '来了个扛剑的' : '剑被捡走了', sub: !b ? '砍翻它，断剑还你' : stray ? '砍翻它，这颗归你' : b.lv < 3 ? '砍翻它，还你颗更大的' : '砍翻它，抢回来', pic: b ? pip(b.k, b.lv) : icon('o_thieves'), color: '#ff5a6e', life: 2.2 }); }));
@@ -141,7 +143,7 @@ export class Show {
     r.wipe.classList.add('on');
     const play = (from, to, easing) => [...r.wipe.children].forEach((n, i) => n.animate(q ? [{ opacity: from ? 0 : 1, transform: 'none' }, { opacity: from ? 1 : 0, transform: 'none' }] : [{ transform: `translateX(${from ? -130 : 0}%) skewX(-14deg)` }, { transform: `translateX(${to}%) skewX(-14deg)` }], { duration: ms, delay: q ? 0 : (from ? i : 1 - i) * 60, easing, fill: 'both' }));
     play(true, 0, 'cubic-bezier(.3,0,.2,1)');
-    this.ui.after((ms + 80) / 1000, () => { fn(); play(false, 130, 'cubic-bezier(.6,0,.8,.4)'); this.ui.after((ms + 90) / 1000, () => { this.wiping = false; r.wipe.classList.remove('on'); }, true); }, true);
+    this.ui.after((ms + 80) / 1000, () => { try { fn(); } finally { play(false, 130, 'cubic-bezier(.6,0,.8,.4)'); this.ui.after((ms + 90) / 1000, () => { this.wiping = false; r.wipe.classList.remove('on'); }, true); } }, true);
   }
 
   update(dt) {

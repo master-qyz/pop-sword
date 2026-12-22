@@ -281,7 +281,8 @@ export class SwordSaint extends Boss {
     const G = this.G, t = this.st; this.ang = dampAng(this.ang, this.toHero(), 3, dt);
     this.at(0.42, () => { G.view.shake(0.6); G.audio.play('slam'); G.fx.ring(this.x, this.z, 9, { color: 0xffb0c0, life: 0.5 }); G.fx.dust(this.x, 0.2, this.z, 20, 2); G.fx.burst(this.x, 0.6, this.z, { n: 18, color: 0xff6a88, speed: [5, 14], up: [3, 9], size: [0.2, 0.4], shape: 6 }); });
     this.at(1.0, () => { G.view.shake(0.3); G.audio.play('thud', { x: this.x }); G.fx.dust(this.x, TOP, this.z, 8, 0.8, 0xffffff); });
-    this.at(1.35, () => { G.audio.play('charge', { x: this.x }); G.fx.burst(this.x, 8.6, this.z, { n: 1, color: 0xffffff, speed: [0, 0], up: [0, 0], g: 0, size: [2, 2.2], shape: 1, life: [0.3, 0.35] }); this.say('你的剑……也会长？', { color: '#ffffff', size: 26, life: 1.3 }); });
+    this.at(1.05, () => this.say('你的剑……也会长？', { color: '#ffffff', size: 26, life: 1 })); // 赶在报剑长之前说完
+    this.at(1.35, () => { G.audio.play('charge', { x: this.x }); G.fx.burst(this.x, 8.6, this.z, { n: 1, color: 0xffffff, speed: [0, 0], up: [0, 0], g: 0, size: [2, 2.2], shape: 1, life: [0.3, 0.35] }); });
     this.at(2.05, () => { G.audio.play('swing', { len: 6, pitch: 0.7 }); G.view.shake(0.3); G.fx.ring(this.x, this.z, 6, { color: 0xff5a78 }); G.fx.dust(this.x, 0.2, this.z, 12, 1.2); this.len = Math.max(3.4 * this.gk, this.G.sword.len * 0.3); this.pulse = 0; this.sayLen(); });
     this.lift = t < 0.55 ? 30 : t < 1 ? TOP + 24 * (1 - ease.inQuad((t - 0.55) / 0.45)) : t < 1.65 ? TOP : t < 2 ? TOP * (1 - ease.inQuad((t - 1.65) / 0.35)) + Math.sin((t - 1.65) / 0.35 * Math.PI) * 0.9 : 0;
     if (t > 2.55) { this.lift = 0; this.side = randSign(); this.set('rest'); }

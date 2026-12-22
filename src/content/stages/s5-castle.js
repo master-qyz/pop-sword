@@ -53,7 +53,7 @@ export default {
         const p = fin.phase === 'gather' ? 0 : clamp01(t / fin.cfg.time), a = mix(0, 1, (p - 0.12) / 0.6);
         Object.assign(cam, { x: h.x + lerp(0.6, 0, a), y: lerp(2.6, 8.6, a), z: h.z - lerp(2, fin.D * 0.55, a), dist: lerp(15, 33, a) + p * 4, pitch: lerp(0.16, -0.075, a), yaw: lerp(0.85, 0.16, a), k: fin.phase === 'gather' ? 6 : 3.2 });
         moon.face = clamp01((p - 0.72) * 9); moon.group.position.x = moon.face > 0 && p < 1 ? Math.sin(t * 46) * 1.1 : 0; // 被吓醒，开始发抖
-      } else if (fin.phase === 'hold' || fin.phase === 'slash') { Object.assign(cam, { x: h.x, y: 8.6, z: h.z - fin.D * 0.55, dist: 36, pitch: -0.075, yaw: 0, k: 7 }); moon.face = 1; }
+      } else if (fin.phase === 'hold' || fin.phase === 'slash') { Object.assign(cam, { x: h.x, y: 8.6, z: h.z - fin.D * 0.55, dist: 34, pitch: -0.05, yaw: 0.36, k: 9 }); moon.face = 1; }
       else if (fin.phase === 'after') {
         // 一拍寂静 → 金线 → 月亮裂开、云海分开、天亮
         const seam = clamp01(t / 0.12), k = clamp01((t - 0.75) / 2.6), dawn = clamp01((t - 1.1) / 3);

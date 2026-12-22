@@ -229,10 +229,10 @@ class Texts {
       const same = this.list.find((q) => q.num && q.on === o.on && q.t < 0.3);
       if (same) { same.num += num; same.str = big(same.num); same.t = Math.min(same.t, 0.06); if (o.color === '#ffe14a') { same.size = o.size; same.color = o.color; } return; }
       let c = 0, all = 0; for (const q of this.list) if (q.num && q.t < q.life * 0.5) { all++; if (Math.abs(q.x - x) < 1.3 * k && Math.abs(q.z - z) < 1.5 * k) c++; }
-      if (c > 3 || all > (o.pop ? 16 : 10)) return;
+      if (c > 1 || all > (o.pop ? 9 : 6)) return;
       oy = c * (o.size ?? 22) * 0.85; str = big(num);
     } else { // 同一句话接连出现时合成「原文×n」；带 key 的计数句只留最新一句
-      const key = o.key ?? str, q = this.list.find((q) => q.key === key && (q.raw === str ? q.age < 0.25 : q.t < q.life * 0.7) && Math.hypot(q.x - x, q.z - z) < 3 * k);
+      const key = o.key ?? str, q = this.list.find((q) => q.key === key && (q.raw === str && !o.key ? q.age < 0.25 : q.t < q.life * (o.key ? 1 : 0.7)) && Math.hypot(q.x - x, q.z - z) < 3 * k);
       if (q) {
         if (q.raw === str) q.str = `${str}×${++q.n}`; else { q.raw = q.str = str; q.n = 1; q.age = 0; q.size = o.size ?? q.size; q.color = o.color ?? q.color; }
         q.t = 0.04; return;
@@ -248,7 +248,7 @@ class Texts {
     cx.setTransform(1, 0, 0, 1, 0, 0);
     cx.clearRect(0, 0, w, h);
     cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
-    const o = {};
+    const o = {}, ks = clamp((G.ui?.u ?? 16) / 16, 0.9, 1.6);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const t = this.list[i];
       t.t += dt; t.age += dt;
@@ -257,7 +257,7 @@ class Texts {
       G.view.toScreen(t.x + t.jx * k, t.y + t.vy * ease.outCubic(k), t.z, o);
       if (o.behind) continue;
       const s = k < 0.18 ? 0.4 + (t.pop - 0.4) * (k / 0.18) : k < 0.34 ? t.pop - (t.pop - 1) * ((k - 0.18) / 0.16) : 1;
-      cx.setTransform(dpr * s, 0, 0, dpr * s, o.x * dpr, (o.y - t.oy) * dpr);
+      cx.setTransform(dpr * s * ks, 0, 0, dpr * s * ks, o.x * dpr, (o.y - t.oy * ks) * dpr);
       cx.rotate(t.rot);
       cx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       cx.font = `${t.size}px PopHei, "PingFang SC", "Microsoft YaHei", sans-serif`;

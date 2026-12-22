@@ -11,7 +11,7 @@ import { MAX_PRESS, PRESS } from '../content/press.js';
 import { shared, toonMat, toonMesh } from '../render/toon.js';
 import { clamp, fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
-import { head } from './menus.js';
+import { head, rackHint } from './menus.js';
 import { h, css, esc, few, setCls, anim, fmtTime } from './dom.js';
 
 /** 一颗怪的徽章：颜色是种，大小是级 */
@@ -98,12 +98,15 @@ export function ferryPanel(ui, el, { isles }) {
   };
 }
 
+/** 这一把挣了多少、离下一把剑还差多少 */
+const purse = (G, res) => { const n = (res.run.banked ?? 0) + res.bonus, r = rackHint(G.save.data); return n > 0 ? `<div class="dal"><p>+${n} 金币${r === '有新货' ? '，够换把新剑了，回标题就能换' : r.startsWith('差') ? `，再攒 ${r.slice(2, -3)} 就能换把剑` : ''}</p></div>` : ''; };
+
 // ———————————— 倒下 ————————————
 export function dead(ui, el, res) {
   const G = ui.G, F = G.ferry, L = res.beads, lock = guard(0.5); let done = false, sel = -1, foeN = null;
   const best = L.reduce((m, b, i) => (m < 0 || b.lv > L[m].lv || (b.lv === L[m].lv && worth(G, b) >= worth(G, L[m])) ? i : m), -1), where = `第 ${res.depth + 1} 座岛，${res.land.name}`;
   el.innerHTML = `<header class="dh"><h1 class="k">剑断了${L.length ? '，它们还活着' : ''}</h1><p class="k">${esc(where)}。剑长 ${fmtLen(res.len)} 米</p>${res.newLen || res.newDepth ? `<div class="recs">${res.newLen ? '<b>从没这么长过</b>' : ''}${res.newDepth ? '<b>从没走这么远</b>' : ''}</div>` : ''}</header>
-    <div class="dbs"></div><div class="dlow"><div class="dpl"></div>${res.almost.length ? `<div class="dal"><b>差一步</b>${res.almost.map((s) => `<p>${esc(s)}</p>`).join('')}</div>` : ''}<nav class="dmenu"></nav></div>`;
+    <div class="dbs"></div><div class="dlow"><div class="dpl"></div>${res.almost.length ? `<div class="dal"><b>差一步</b>${res.almost.map((s) => `<p>${esc(s)}</p>`).join('')}</div>` : ''}${purse(G, res)}<nav class="dmenu"></nav></div>`;
   const row = el.querySelector('.dbs'), plate = el.querySelector('.dpl'), o = {};
   const go = (carry, sfx = 'forge') => { if (done || !lock.ok) return; done = true; G.audio.play(sfx); ui.wipe(() => G.game.begin({ carry })); };
   const nodes = L.map((b, i) => { const n = h(`<button class="db" data-n tabindex="-1" ${i === best ? 'data-first' : ''} aria-label="${esc(beadTitle(b))}"><span class="nm" style="${kc(b.k)}"><b class="k">${RANK[b.lv]}</b></span></button>`); ui.tap(n, () => go(b), null); hover(ui, n); row.append(n); return n; });
@@ -144,7 +147,7 @@ export function result(ui, el, res) {
   const go = (press) => { if (gone || !lock.ok) return; gone = true; G.audio.play('forge'); ui.wipe(() => { G.game.setPress(press); G.game.begin({ carry: null, press }); }); };
   el.innerHTML = `<header class="rh"><h1 class="k">一剑开天</h1><p class="k">${fmtTime(r.time)}，五座岛，剑长 ${fmtLen(res.len)} 米</p><div class="recs">${res.newLen ? '<b>从没这么长过</b>' : ''}${at ? `<b>剑压 ${at} 层，通了</b>` : ''}</div></header>
     <div class="rlow">${done ? '<div class="dlaw hot2"><span><em>剑压</em><b class="k">到顶</b></span><p><b>十层全通了</b><span>魔王托人带话，求你歇两天</span></p></div>'
-    : `<div class="dlaw ${res.pressUp ? 'fresh' : ''}"><span><em>剑压</em><b class="k">${next}</b></span><p><b>${esc(rule.name)}</b><span>${esc(rule.desc)}${next > 1 ? '，<i>前面几层照旧</i>' : ''}</span></p></div>`}<nav class="dmenu"></nav></div>`;
+    : `<div class="dlaw ${res.pressUp ? 'fresh' : ''}"><span><em>剑压</em><b class="k">${next}</b></span><p><b>${esc(rule.name)}</b><span>${esc(rule.desc)}${next > 1 ? '，<i>前面几层照旧</i>' : ''}</span></p></div>`}${purse(G, res)}<nav class="dmenu"></nav></div>`;
   const m = el.querySelector('.dmenu'); m.append(ui.btn(done ? '再来一把' : `带着第 ${next} 层再来`, () => go(done ? at : next), { cls: 'big yel', icon: 'sword', first: true }));
   if (!done) m.append(ui.btn(at ? `还打 ${at} 层` : '先不加', () => go(at), { cls: 'gry' }));
   m.append(ui.btn('回标题', () => { if (lock.ok && !gone) { gone = true; ui.wipe(() => G.game.toTitle()); } }, { cls: 'gry back home', icon: 'home' }));

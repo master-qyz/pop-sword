@@ -35,7 +35,7 @@ export class View {
     this.override = null;     // { x,y,z, dist, pitch, yaw, k } 演出镜头
     this.fogK = [1.35, 3.4];
     this.quality = 1;
-    this.win = this.n = this.base = this.floor = this.prev = 0; // 自适应画质的统计窗
+    this.top = 1; this.prev = 0; this.resetAdapt(); // 自适应画质的统计窗
     addEventListener('resize', () => this.resize());
     this.resize();
   }
@@ -137,12 +137,17 @@ export class View {
     if (lone || raw > 2 || this.G.save.data.settings.quality !== 'auto' || !['play', 'finisher'].includes(this.G.game.state)) return;
     this.win += raw; this.n++; if (this.win < 2.5) return;
     const fps = this.n / this.win; this.win = this.n = 0;
-    if (fps >= (this.floor || 46)) { this.base = 0; return; }
+    if (fps >= (this.floor || 46)) {
+      this.base = 0; if (this.trial) this.trial--;
+      if (this.quality < this.top && this.fails < 2 && fps >= 54) { if (++this.good >= 4) { this.good = 0; this.trial = 2; this.setQuality(Math.min(this.top, this.quality + 0.15)); } } else this.good = 0;
+      return;
+    }
+    this.good = 0; if (this.trial) { this.trial = 0; this.fails++; }
     if (this.quality > 0.56) { if (!this.base) { this.base = fps; this.q0 = this.quality; } this.setQuality(Math.max(0.55, this.quality - 0.15)); }
     else if (this.base) { if (fps < this.base * 1.15) { this.setQuality(this.q0); this.floor = this.base * 0.8; } this.base = 0; }
   }
   /** 重新选画质时清掉自适应的判断 */
-  resetAdapt() { this.win = this.n = this.base = this.floor = 0; }
+  resetAdapt() { this.win = this.n = this.base = this.floor = this.good = this.trial = this.fails = 0; }
   setQuality(q) {
     this.quality = q; lod.low = q <= 0.71; lod.q = q;
     const size = q > 0.9 ? 2048 : q > 0.6 ? 1024 : 512;

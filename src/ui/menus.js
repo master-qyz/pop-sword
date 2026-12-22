@@ -52,7 +52,7 @@ function heroShot(G, yaw, { dist, pitch, sx = 0, sy = 0, k = 3 }) { const o = G.
 const dexNew = (d) => KIND_IDS.some((k) => d.dex[k] > 0 && !d.seen[`x_${k}${d.dex[k]}`]) || LINKS.some((q) => d.links[q.id] && !d.seen['x_' + q.id]);
 export const dexCount = (d) => ({ n: KIND_IDS.reduce((n, k) => n + Math.min(4, d.dex[k] ?? 0), 0) + LINKS.filter((q) => d.links[q.id]).length, max: KIND_IDS.length * 4 + LINKS.length });
 /** 兵器架按钮上的小字：能买了就喊一声，差一点就报差多少 */
-function rackHint(d) {
+export function rackHint(d) {
   const L = swordList().filter((s) => !d.swords.includes(s.id)); if (!L.length) return '齐了';
   const open = L.filter((s) => canBuy(s, d)); if (open.some((s) => d.coins >= s.price)) return '有新货';
   return open.length ? `差 ${Math.min(...open.map((s) => s.price)) - d.coins} 金币` : `${swordList().length - L.length}/${swordList().length}`;
@@ -68,7 +68,7 @@ export function title(ui, el, data) {
   setCls(el, 'fresh', fresh);
   const m = el.querySelector('.menu'), go = ui.btn(Q ? '另开一把' : fresh ? '开打' : '再来一把', () => ui.begin(), { cls: Q ? 'org' : 'big yel go', icon: Q ? 'retry' : 'sword', first: !Q });
   if (Q) { // 上一把没打完：摆在最前面
-    const on = ui.btn('接着打', () => ui.wipe(() => G.game.pickUp()), { cls: 'big yel go', icon: 'sword', first: true, sub: `${Q.isles ? '在渡口' : STAGES.find((s) => s.id === Q.at.land).name}，剑 ${fmtLen(Q.sword.len)} 米` });
+    const on = ui.btn('接着打', () => ui.wipe(() => G.game.pickUp()), { cls: 'big yel go', icon: 'sword', first: true, sub: `${Q.skin && Q.skin !== d.sword && d.swords.includes(Q.skin) ? `还是那把${SWORDS[Q.skin].name}，` : ''}${Q.isles ? '在渡口' : STAGES.find((s) => s.id === Q.at.land).name}，剑 ${fmtLen(Q.sword.len)} 米` });
     if (Q.beads.length) on.append(h(`<i class="with">${[...Q.beads].sort((a, b) => b.lv - a.lv).slice(0, 3).map((b) => beadTag(b)).join('')}</i>`)); m.append(on); setCls(el, 'mid', true);
   }
   const mr = h('<div class="mrow"></div>'); m.append(mr); mr.append(go);
@@ -207,7 +207,7 @@ export function help(ui, el) {
   const holes = TIERS.slice(1, 4).map((t) => t.min).join(' / ');
   /** [图, 标题, 按键字段, 说明] */
   const tiles = [
-    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '活着串上剑，它的本事归你'], ['fuse', '合', '', `${few(ui.G)}颗同色合成大的，剑窜长`], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
+    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '活着串上剑，它的本事归你'], ['fuse', '合', '', `${few(ui.G)}颗同色、一样大的，合成更大一颗`], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
     ['hole', '孔', '', `${holes} 米……一路多开孔`], ['snap', '断剑', '', '挨打掉剑尖，怪会捡来砍你'], ['open', '破绽', 'stab', '老大冒星星，扯它一块肉'],
   ];
   el.append(head(ui, '怎么玩', `串${few(ui.G)}个，合一个`, false));

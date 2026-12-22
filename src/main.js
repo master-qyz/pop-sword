@@ -64,7 +64,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   if (G.manual) { last = now; return; }
   const raw = (now - last) / 1000, real = Math.min(0.05, Math.max(0.001, raw)); last = now;
-  G.game.frame(real); G.view.render(); G.view.adapt(raw);
+  G.view.adapt(raw); G.game.frame(real); G.view.render(); // 换档会清空画布，要排在画之前
 }
 requestAnimationFrame(loop);
 document.getElementById('boot')?.remove();

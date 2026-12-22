@@ -78,4 +78,4 @@ Boss：`kingslime`（已完成）、`treant`、`sandworm`、`swordsaint`、`demo
 
 ## 6. 测试
 `tools/harness.mjs`：`open({w,h,dpr,touch,save})` 打开手动步进的页面，`t.ev(fn)`、`t.step(n)`、`t.shot(path)`、`t.errors`、`installBot(t.page, skill)` 机器人试玩。软件渲染较慢：多用 `step`，少截图。
-性能预算：桌面 60fps，中端手机 40fps+；同屏敌人 ≤ 60，单个敌人模型 ≤ 1500 三角形，draw call ≤ 140。
+性能预算：桌面 60fps，中端手机 40fps+；同屏敌人 ≤ 60，单个敌人模型 ≤ 1500 三角形，draw call 清怪 ≤ 170、Boss 战 ≤ 220（含阴影）。

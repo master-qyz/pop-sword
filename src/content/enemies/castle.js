@@ -291,7 +291,7 @@ export const defs = {
       hit.amount *= 0.25;
       const x = e.x - Math.sin(hit.ang) * e.r, z = e.z - Math.cos(hit.ang) * e.r;
       G.fx.spark(x, 1.1 * e.scale, z, hit.ang + PI, 0xffe27a, 6); G.fx.spark(x, 1.1 * e.scale, z, hit.dir, W, 3);
-      if (!hit.raw) { G.audio.play('clang', { x: e.x }); hint(G, 'armor', 4, e.x, e.h + 1.4, e.z, '太硬了，捅它'); }
+      if (!hit.raw) { G.audio.play('clang', { x: e.x }); hint(G, 'armor', 4, e.x, e.h + 1.4, e.z, '太硬了，串它'); }
     },
     onDeath(e, hit, G) { if (!e.bare) G.debris.toss(G.arch.get('helm'), place(e.x, 1.4 * e.scale, e.z, rand(TAU), e.scale), { dir: hit.dir, vy: 11, vh: 4, life: 1.4 }); },
   },

@@ -60,16 +60,16 @@ export class Finisher {
       this.lift(this.len, 1);
       G.ui.mash(true, this.len, clamp(this.t / c.time, 0, 1));
       if (Math.random() < real * 30) G.fx.burst(h.x + rand(-4, 4), 0.2, h.z + rand(-4, 4), { n: 1, color: 0xffffff, speed: [0, 0.5], up: [8, 18], size: [0.15, 0.3], shape: 6, g: -6, life: [0.3, 0.6] });
-      if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); G.audio.play('finisherHold'); this.emit('hold'); }
+      if (this.t >= c.time) { this.phase = 'hold'; this.t = 0; G.ui.mash(false); if (!this.camLock) this.clear((q) => { const dx = q.x - h.x, dz = q.z - h.z + this.D * 0.6, f = dx * 0.81 + dz * 0.58; return f > -4 && f < 26 && Math.abs(dx * 0.58 - dz * 0.81) < 9 + q.r; }); G.audio.play('finisherHold'); this.emit('hold'); }
     } else if (this.phase === 'hold') {
       // 举定，手腕一翻：剑身从平面转成刃口朝前，劈下来就是剑刃朝下
       const q = clamp(this.t / 0.34, 0, 1), was = sw.forced.roll;
       sw.forced.pitch = -1.42 - 0.25 * ease.outCubic(clamp(this.t / 0.45, 0, 1)); sw.forced.roll = EDGE * ease.outBack(q);
       if (was > EDGE * 0.5 && sw.forced.roll <= EDGE * 0.5) { sw.flash = 1.2; sw.pulse = 0; G.view.shake(0.18); G.fx.ring(h.x, h.z, 7, { color: 0xffffff, life: 0.3 }); }
-      if (this.t > 0.5) { this.phase = 'slash'; this.t = 0; G.audio.play('finisherSlash'); this.emit('slash'); }
+      this.near(); if (this.t > 0.6) { this.phase = 'slash'; this.t = 0; G.audio.play('finisherSlash'); this.emit('slash'); }
     } else if (this.phase === 'slash') {
       const p = clamp(this.t / 0.15, 0, 1);
-      sw.forced.roll = EDGE; sw.forced.fan = true; // 竖着的弧光
+      this.near(); sw.forced.roll = EDGE; sw.forced.fan = true; // 竖着的弧光
       sw.forced.pitch = -1.67 + (1.67 + 0.01) * ease.inCubic(p);
       if (p >= 1) this.impact();
     } else if (this.phase === 'after') {
@@ -83,6 +83,7 @@ export class Finisher {
   clear(test) { const G = this.G; for (const p of G.world.props) if (p.alive && test(p)) G.world.cutProp(p, Math.atan2(p.x - G.hero.x, p.z - G.hero.z), { kind: 'sweep', quiet: true }); }
   /** 举剑到狂点的镜头：随剑长抬高后退，剑尖约 40 米才冲出画面，看得出在疯长。p 为 0..1 的过渡 */
   lift(len, p) { if (this.camLock) return; const m = Math.min(len, 45); this.G.view.override = { x: this.to.x, y: 2.2 + (0.4 + m * 0.33) * p, z: this.to.z - this.D * 0.62, dist: 24 + (6 + m * 1.75) * p, pitch: 0.5 - (0.14 + 0.2 * m / 45) * p, yaw: 0.42, k: 6 }; }
+  near() { if (this.camLock) return; const p = this.G.view.camera.aspect < 1; this.G.view.override = { x: this.to.x, y: 5.2, z: this.to.z - this.D * 0.6, dist: p ? 48 : 34, pitch: 0.2, yaw: p ? 0.7 : 0.95, k: 9 }; }
   cam(pitch, dist, yaw) { if (this.camLock) return; this.G.view.override = { x: this.to.x, y: 2.2, z: this.to.z - this.D * 0.62, dist, pitch, yaw, k: yaw ? 4.5 : 9 }; }
 
   impact() {

@@ -106,7 +106,7 @@ export class Hero {
   }
 
   reset(x, z) {
-    Object.assign(this, { x, z, y: 0, vx: 0, vz: 0, face: 0, aimAng: 0, scale: 1, r: 0.42, alive: true, iframe: 0, dash: null, dashCd: 0, dashN: 1, step: 0, lean: 0, flash: 0, speedNow: 0, frozen: false, pose: null });
+    Object.assign(this, { x, z, y: 0, vx: 0, vz: 0, face: 0, aimAng: 0, scale: 1, girth: 1, r: 0.42, alive: true, iframe: 0, dash: null, dashCd: 0, dashN: 1, step: 0, lean: 0, flash: 0, speedNow: 0, frozen: false, pose: null });
     this.hp = this.maxHp = this.G.stats?.maxHp ?? 4;
     this.scarf.snap(x, 1, z);
     this.visible(true);
@@ -176,12 +176,12 @@ export class Hero {
     this.iframe -= dt; this.flash = Math.max(0, this.flash - dt * 5);
     if (this.dashCd > 0 && (this.dashCd -= dt) <= 0) { this.dashN = Math.min(s.dashN, this.dashN + 1); if (this.dashN < s.dashN) this.dashCd = s.dashCd; }
     this.dashN = Math.min(this.dashN, s.dashN);
-    this.scale = damp(this.scale, 1 + Math.min(sw.shown, 40) * 0.02, 3, dt);
+    const L4 = Math.min(sw.shown, 40); this.scale = damp(this.scale, 1 + L4 * 0.034, 3, dt); this.girth = 1 + L4 * 0.02; this.r = 0.42 * this.girth / this.scale; // 画大一点好找；挨打的身板（girth）另算，不跟着胖
     const ctl = this.alive && !this.frozen && (G.game.state === 'play' || G.game.state === 'win');
     const mx = ctl ? inp.move.x : 0, mz = ctl ? inp.move.z : 0, moving = Math.hypot(mx, mz);
 
     if (ctl) this.takeAim();
-    const spd = s.speed * (1 + Math.min(sw.shown, 40) * 0.02) * (sw.swing ? 0.8 : sw.thrust ? 0.45 : sw.raise ? 0.55 : 1);
+    const spd = s.speed * this.girth * (sw.swing ? 0.8 : sw.thrust ? 0.45 : sw.raise ? 0.55 : 1);
     if (this.dash) {
       const d = this.dash; d.t += dt;
       const v = spd * 4.1;

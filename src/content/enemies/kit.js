@@ -69,7 +69,7 @@ const hintAt = {};
 export function hint(G, key, gap, x, y, z, str, o) {
   const now = G.time.now, t = hintAt[key];
   if (t !== undefined && now >= t && now - t < gap) return;
-  hintAt[key] = now; G.fx.text(x, y, z, str, { size: 21, color: '#ffe9a8', life: 1, ...o });
+  hintAt[key] = now; G.fx.text(x, y, z, str, { size: 21, color: '#ffe9a8', life: 1.5, ...o });
 }
 /** 预先建好稍后会切换的模型，避免战斗中途卡一下 */
 export const warm = (G, ...names) => { for (const n of names) G.arch.get(n); };
@@ -120,7 +120,7 @@ export function shroud(t, owner, G) {
     if (!t.ward) { off(); return was(hit); } // 当了贼、被清了罩子
     if (swept(hit)) { off(); return was(hit); }
     if (hit.kind === 'dot') return { blocked: true };
-    if (!heavy(hit)) { t.flash = 0.35; hint(G, 'ward', 5, t.x, t.h + 1, t.z, '有罩子，先捅破'); return { blocked: true }; }
+    if (!heavy(hit)) { t.flash = 0.35; hint(G, 'ward', 5, t.x, t.h + 1, t.z, '有罩子，先串破'); return { blocked: true }; }
     pop(true); G.fx.ring(t.x, t.z, 2 * t.scale, { color: 0x8dff5a, life: 0.3 }); G.fx.text(t.x, t.h + 0.8, t.z, '破', { size: 26, color: '#c8ff9a', pop: 1.9, life: 0.7 });
     hit.amount = Math.min(hit.amount, t.hp * 0.5); t.stun = Math.max(t.stun, 0.9); return was(hit); // 捅破还剩半条命，正好接着串
   };

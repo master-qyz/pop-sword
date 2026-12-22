@@ -10,8 +10,8 @@ export class Splits {
     const g = new THREE.BoxGeometry(1, 1, 1), m = toonMat({ side: THREE.DoubleSide });
     g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
     m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; m.clipShadows = true;
-    const w = this.warm = new THREE.Mesh(g, m); w.castShadow = w.receiveShadow = true; w.frustumCulled = false; w.scale.setScalar(0.001); w.visible = false; G.view.scene.add(w);
-    G.bus.on('bossWarn', () => { w.position.set(G.hero.x, 0.1, G.hero.z); w.visible = true; this.warmN = 3; });
+    const w = this.warm = new THREE.Mesh(g, m); w.castShadow = w.receiveShadow = true; w.frustumCulled = false; w.scale.setScalar(0.001); w.visible = false; G.view.scene.add(w); w.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })));
+    G.bus.on('stageStart', () => { w.position.set(G.hero.x, 0.1, G.hero.z); w.visible = true; this.warmN = 3; });
   }
   /**
    * @param group THREE.Group（会被隐藏）

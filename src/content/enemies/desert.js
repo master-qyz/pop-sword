@@ -237,7 +237,7 @@ export const defs = {
       if (!e.shield || hit.raw) return;
       if (heavy(hit) || G.stats.edge >= 2) { breakShield(e, hit, G); return; }
       if (Math.abs(angDiff(e.ang, hit.ang + Math.PI)) >= Math.PI / 3) return;
-      e.vx += Math.sin(hit.ang) * 3.5; e.vz += Math.cos(hit.ang) * 3.5; e.tiltX = -0.3; hint(G, 'shield', 2.6, e.x, e.h + 0.6, e.z, '砍不动，捅它');
+      e.vx += Math.sin(hit.ang) * 3.5; e.vz += Math.cos(hit.ang) * 3.5; e.tiltX = -0.3; hint(G, 'shield', 2.6, e.x, e.h + 0.6, e.z, '砍不动，串它');
       return { block: true };
     },
     ai(e, dt, G) {

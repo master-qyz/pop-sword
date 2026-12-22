@@ -365,16 +365,16 @@ export const SWORDS = {
     tipShape: (k) => max(0.01, 1 - k),
     colors: byTier((t, i) => ({ face: mix(0xc6cede, t.face, i ? 0.88 : 0), dark: mix(0x6a7290, t.dark, i ? 0.88 : 0) })),
     spray: { colors: [0xffffff, 0xffd86a], shape: 6 },
-    apply(s) { s.volley = 0.9; },
+    apply(s) { s.volley = 1.4; },
   },
   demon: {
-    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空孔', trait: '每空一个孔，伤害多一倍', cost: '串上的怪只教本事，不加伤害',
+    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空孔', trait: '每空一个孔，伤害多一倍半', cost: '串上的怪只教本事，不加伤害',
     goal: { text: '砍倒魔王', need: 1, have: (d) => Math.max(d.totals.wins, +!!d.stages.s5?.cleared) },
     hilt: demonHilt, width: 1.12, tip: 5, thick: 0.3,
     profile: indexed((q, i) => { const k = min(1, i / 5) * (i > BODY ? 1 - (i - BODY) / 8 : 1), a = i * 0.62; q.x = sin(a) * 0.42 * k; q.w = 1 + 0.16 * cos(a * 2) * k; }),
     colors: byTier((t, i) => ({ face: mix(0x4a2080, t.dark, i ? 0.3 : 0), dark: 0x1f0d3a, edge: i ? mix(t.trail2, 0xffffff, 0.12) : 0xc86bff, glow: i ? t.glow : 0xff8af0, trail: mix(t.trail, 0xf0d0ff, 0.5), trail2: mix(0xa03fff, t.trail2, i ? 0.55 : 0) })),
     spray: { colors: [0xc86bff, 0x6a2ad0, 0xff8af0], shape: 7 },
-    apply(s) { s.hungry = 1; },
+    apply(s) { s.hungry = 1.5; },
   },
 };
 export const swordList = () => Object.values(SWORDS);

@@ -51,6 +51,9 @@ const TYPICAL = [0, 9.5, 15, 23, 34];
 
 /** 第一座岛永远是青草岛，打过几把以后它也会带上天象，免得每把开头都一样 */
 export const openOmen = (runs) => (runs < 3 ? null : Math.random() < 0.3 ? null : pick(omensOf(Math.random() < 0.7 ? 1 : 2)));
+/** 第二把起，青草岛每把换一种外来的怪当主角，和上一把不重样 */
+let lastLead = null;
+export const openLead = (runs) => (runs < 2 ? null : lastLead = pick(Object.keys(GUESTS).filter((k) => !['slime', 'edge', 'boom', lastLead].includes(k))));
 /** 渡口摆出三座岛。返回 [{ def, need, gift, guest, omen, kinds, ok }]，从近到远：越远天象越凶，礼也越厚 */
 export function ferry(G) {
   const run = G.run, next = run.depth; // cross() 已经把站数加过了

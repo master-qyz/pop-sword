@@ -10,7 +10,7 @@ import { TAU, angDiff, angOf, clamp, damp, dist2, ease, rand } from '../core/uti
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3(), W = new THREE.Vector3();
 const C = {}; for (const k in KINDS) C[k] = new THREE.Color(KINDS[k].color);
-const GOLD = new THREE.Color(0xffd21f), GREY = new THREE.Color(0x8f88a8), PALE = new THREE.Color(0xf4f0ff), RED = new THREE.Color(0xff3b4e);
+const INKC = new THREE.Color(0x1d1238), GOLD = new THREE.Color(0xffd21f), GREY = new THREE.Color(0x8f88a8), PALE = new THREE.Color(0xf4f0ff), RED = new THREE.Color(0xff3b4e);
 
 const SIZE = [0.95, 1.45, 2.15, 3.1];    // 各级的个头（米，剑 5 米时）
 const ROOM = [1, 1.45, 2, 2.7];          // 各级在剑身上占的宽度权重
@@ -154,9 +154,9 @@ export class Beads {
     sw.spurt(SPURT[lv] * (1 + 0.25 * (this.chain - 1))); sw.addUlt([0, 0, 0.14, 0.34, 0.8][lv]); sw.hold = Math.max(sw.hold, 4); h.iframe = Math.max(h.iframe, 0.35 + lv * 0.12);
     G.time.hitstop(0.05 + lv * 0.025); if (lv >= 3) G.time.slow(lv >= 4 ? 0.18 : 0.35, lv >= 4 ? 0.7 : 0.3);
     G.view.shake(0.15 + lv * 0.16); G.view.zoomPunch(0.03 + lv * 0.03);
-    G.fx.ring(h.x, h.z, r, { color: K.color, life: 0.5, width: 0.45 }); G.fx.ring(h.x, h.z, r * 0.62, { color: 0xffffff, life: 0.38 });
-    G.fx.burst(b.x || h.x, b.y + 0.5, b.wz || h.z, { n: 14 + lv * 8, colors: [0xffffff, K.color, 0xffe14a], speed: [5, 12 + lv * 2], up: [3, 10], size: [0.2, 0.3 + lv * 0.08], shape: SH.star });
-    G.fx.text(b.x || h.x, 2.6 + lv * 0.5, b.wz || h.z, name + '！', { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8 });
+    G.fx.ring(h.x, h.z, r, { color: k === 'fire' ? 0xff8a2b : K.color, life: 0.5, width: 0.45 }); /* 火的圈偏橙，别跟红圈预警混 */ G.fx.ring(h.x, h.z, r * 0.62, { color: 0xffffff, life: 0.38 });
+    G.fx.burst(m.x || h.x, m.y + 0.5, m.wz || h.z, { n: 14 + lv * 8, colors: [0xffffff, K.color, 0xffe14a], speed: [5, 12 + lv * 2], up: [3, 10], size: [0.2, 0.3 + lv * 0.08], shape: SH.star });
+    G.fx.text(m.x || h.x, m.y + 1.6 + lv * 0.5, m.wz || h.z, name + '！', { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8, key: 'fuse' });
     G.audio.play('merge', { lv, chain: this.chain });
     G.powers.burst(k, lv, h.x, h.z, r);
     G.director.score(POINTS[lv] + (this.chain > 1 ? 1 : 0));
@@ -175,10 +175,12 @@ export class Beads {
     return d;
   }
   /** 白送一颗 */
-  gift(k, lv) { const b = this.make(k, lv, KINDS[k].food, { size: 0.3, pop: 1.5 }); if (this.want(k, lv) === 'full') return null; this.push(b); return b; }
+  gift(k, lv) { const b = this.make(k, lv, KINDS[k].food, { size: 0.3, pop: 1.5 }); if (this.kin(b)) this.push(b); else { this.list.unshift(b); this.sync(); } return b; } // 冲着它挑的岛，孔满了也得挤上去；塞在剑柄那头，甩剑尖、挨打都先轮不到它
+  /** 贼手里那颗，本来就是你的才算：仇人、路过的贼扛的是战利品，没打赢不算 */
+  get loot() { const q = this.thief?.thief; return q && !q.foe && !q.stray ? q.bead : null; }
   /** 收场（终结斩、换岛）：没合完的合完，地上、空中、贼手里的统统回到剑上 */
   settle() {
-    this.merging = null; const back = [...this.drops.map((d) => d.bead), ...this.fly.map((f) => f.b), this.thief?.thief?.bead];
+    this.merging = null; const back = [...this.drops.map((d) => d.bead), ...this.fly.map((f) => f.b), this.loot];
     if (this.thief) this.thief.thief = null; this.clearField();
     for (const b of back) if (b && this.want(b.k, b.lv) !== 'full') { b.pop = 1; this.slot(b); }
     this.sync();
@@ -189,7 +191,7 @@ export class Beads {
     if (d.len > 0) G.sword.give(d.len);
     if (b) { b.z = G.sword.shown * 1.1; b.e.squash = 0.6; this.push(b); }
     G.fx.ring(G.hero.x, G.hero.z, 3.4, { color: b ? KINDS[b.k].color : 0x9ff0ff, life: 0.35 }); G.audio.play('beadback', { lv: b?.lv ?? 0 });
-    if (!d.keep) G.fx.text(G.hero.x, 2.8, G.hero.z, o.thief ? '连本带利，还我！' : '接回来了', { size: 26, color: '#9ff0ff' });
+    if (!d.keep) G.fx.text(G.hero.x, 2.8 * G.hero.scale, G.hero.z, o.thief ? '连本带利，还我！' : '接回来了', { size: 26, color: '#9ff0ff' });
     G.bus.emit('beadback', { bead: b, thief: !!o.thief }); return true;
   }
 
@@ -223,7 +225,7 @@ export class Beads {
   swallow(b) {
     const G = this.G, h = G.hero, n = b.lv - 1; if (n) h.heal(n); else G.sword.spurt(0.12);
     h.iframe = Math.max(h.iframe, 0.4); G.audio.play('bite'); G.fx.burst(h.x, 1.4 * h.scale, h.z, { n: 6 + b.lv * 4, colors: [KINDS[b.k].color, 0xffe2a0, 0xffffff], speed: [2, 7], up: [3, 8], size: [0.12, 0.28] });
-    G.fx.text(h.x, 2.8, h.z, n ? '真香' : '塞个牙缝', { size: 24, color: '#ffe2a0', life: 1 });
+    G.fx.text(h.x, 2.8 * h.scale, h.z, n ? '真香' : '塞个牙缝', { size: 24, color: '#ffe2a0', life: 1 });
   }
   /** 鲨齿：剑尖砍死的，自己咬上剑 */
   bite(e) {
@@ -237,7 +239,7 @@ export class Beads {
   mind(e, dt) {
     const G = this.G, h = G.hero;
     if (e.steal) {
-      const d = e.steal; if (!this.drops.includes(d)) { e.steal = null; return false; }
+      const d = e.steal; if (!this.drops.includes(d) || d.thief !== e) { e.steal = null; return false; }
       const a = angOf(d.x - e.x, d.z - e.z), v = Math.max(4.6, e.def.speed * 1.2); e.ang += angDiff(e.ang, a) * Math.min(1, dt * 10); e.x += Math.sin(a) * v * dt; e.z += Math.cos(a) * v * dt;
       e.hopT = (e.hopT ?? 0) + dt * 5; e.yOff = Math.abs(Math.sin(e.hopT * Math.PI)) * 0.3; e.state = 'idle';
       if (dist2(e.x, e.z, d.x, d.z) < 1) this.arm(e, d);
@@ -267,20 +269,22 @@ export class Beads {
     e.state = 'idle'; e.st = 0; e.cd = 0.5; e.scale *= 1.4; e.r *= 1.3; e.h *= 1.4; e.hp = e.maxHp = Math.max(e.maxHp * 4, G.powers.base * 7); e.squash = 0.5; e.shield = e.ward = false;
     G.fx.ring(e.x, e.z, 4, { color: 0xff3b4e, life: 0.5 }); G.fx.text(e.x, e.h + 1.2, e.z, '你的剑，我的了', { size: 26, color: '#ff8a9a', life: 1.6 }); G.audio.play('thief', { x: e.x }); G.bus.emit('thief', { e });
   }
+  /** 扛着别的剑的来了：惦记地上那截的先散了，场上只留一个扛剑的 */
+  lead(e) { for (const d of this.drops) d.thief = null; this.thief = e; }
   /** 路过的贼：剑上挂着 b，砍死就归你 */
   bandit(id, x, z, b) {
-    const G = this.G, e = G.enemies.spawn(id, x, z, { scale: 1.4 }); e.thief = { bead: b, len: 0.12, reach: 3.2 + e.r, ang: e.ang, stray: true }; this.thief = e; e.shield = e.ward = false; e.cd = 1;
+    const G = this.G, e = G.enemies.spawn(id, x, z, { scale: 1.4 }); e.thief = { bead: b, len: 0.12, reach: 3.2 + e.r, ang: e.ang, stray: true }; this.lead(e); e.shield = e.ward = false; e.cd = 1;
     e.hp = e.maxHp = Math.max(e.maxHp * 3, G.powers.base * 7); G.fx.ring(x, z, 4, { color: 0xff3b4e, life: 0.5 }); G.audio.play('thief', { x }); G.bus.emit('thief', { e, stray: true }); return e;
   }
   /** 仇人登场：扛着你上一把的断剑，剑上挂着上把最好的那颗 */
   nemesis(f, x, z) {
     const G = this.G, e = G.enemies.spawn(f.id, x, z, { scale: 1.9, name: f.name }), b = this.make(f.bead.k, f.bead.lv, f.bead.id);
-    e.thief = { bead: b, len: 0.4, reach: 3.6 + f.bead.lv * 0.7 + e.r, ang: e.ang, foe: f }; this.thief = e; e.shield = e.ward = false; e.cd = 1.2;
+    e.thief = { bead: b, len: 0.4, reach: 3.6 + f.bead.lv * 0.7 + e.r, ang: e.ang, foe: f }; this.lead(e); e.shield = e.ward = false; e.cd = 1.2;
     e.hp = e.maxHp = 260 * G.stage.def.hpMul * (1 + f.bead.lv * 0.35); e.big = true;
     G.fx.ring(x, z, 7, { color: 0xff3b4e, life: 0.7, width: 0.5 }); G.audio.play('thief', { x }); G.bus.emit('foe', { e, foe: f }); return e;
   }
   thiefDown(e) {
-    const G = this.G, q = e.thief; e.thief = null; this.thief = null; if (!q) return;
+    const G = this.G, q = e.thief; e.thief = null; if (this.thief === e) this.thief = null; if (!q) return;
     let b = q.bead; if (q.foe) { const d = G.save.data; d.foes = d.foes.filter((o) => o !== q.foe); d.totals.foes++; G.save.write(); G.run.foe = q.foe; G.bus.emit('foeDown', { foe: q.foe }); }
     else if (b && b.lv < 3 && !q.stray && !q.won) b = this.make(b.k, b.lv + 1, b.id);
     this.drops.push({ bead: b, len: q.won ? q.len : q.len * 2, x: e.x, z: e.z, x0: e.x, z0: e.z, x1: e.x, z1: e.z, y: 1, t: 0, air: 0.3, life: 20, thief: null, home: true, won: true }); // 利息只给一回：孔满了捡不起来，会反复被偷，别越滚越长
@@ -363,10 +367,10 @@ export class Beads {
     }
     // 怪脚下的种类圆环
     if (st === 'play') {
-      const kr = A.get('kring').dyn, mk = A.get('kmark').dyn;
+      const kr = A.get('kring').dyn, mk = A.get('kmark').dyn, far = 1 + 0.35 * clamp((G.view.dist - 50) / 34, 0, 1);
       for (const e of G.enemies.list) {
         const k = KIND_OF[e.id]; if (!k || e.spawnT > 0) continue; const ripe = this.ripe(e), w = (e.lv === 2 || e.elite ? this.want2 : this.wantK)?.[k], hot = ripe && w === 'merge';
-        const r = (e.r * 1.25 + 0.18) * (hot ? 1.18 + Math.sin(t * 9) * 0.1 : 1);
+        const r = (e.r * 1.25 + 0.18) * far * (hot ? 1.18 + Math.sin(t * 9) * 0.1 : 1);
         kr.push(M.compose(P.set(e.x, 0.07, e.z), Q.identity(), S.set(r, 1, r)), null, hot ? 0.35 + 0.3 * Math.sin(t * 9) : 0, ripe ? (hot ? GOLD : C[k]) : GREY);
       }
       const q = this.look; if (q && !q.t.boss) { const e = q.t, r = e.r + 0.55 + Math.sin(t * 10) * 0.08; mk.push(M.compose(P.set(e.x, 0.3, e.z), Q.setFromAxisAngle(W.set(0, 1, 0), t * 2.4), S.set(r, 1, r)), null, 0, q.want === 'merge' ? GOLD : q.want === 'ok' ? PALE : q.want === 'full' ? RED : GREY); }
@@ -378,6 +382,7 @@ export class Beads {
       const r = 1.3 + Math.sin(d.t * 7) * 0.12, c = d.bead ? C[d.bead.k] : PALE; A.get('kring').dyn.push(M.compose(P.set(d.x, 0.08, d.z), Q.identity(), S.set(r * h.scale, 1, r * h.scale)), null, 0.4, c);
     }
     for (const f of this.fly) { const p = f.t / f.dur, y = f.y0 * (1 - p) + 0.6 * p + Math.sin(p * Math.PI) * f.top, s = SIZE[f.b.lv - 1] * (0.62 + Math.min(sw.shown, 46) * 0.05); f.b.e.tiltX = f.t * 14; this.puppet(f.b, f.x0 + (f.x1 - f.x0) * p, y, f.z0 + (f.z1 - f.z0) * p, s, 0, 0.3); f.b.e.tiltX = 0; }
+    { const k = clamp((G.sword.shown - 14) / 6, 0, 1), r = 1.25 * h.scale; if (k > 0 && h.alive && G.game.state === 'play') { const R = A.get('kring').dyn; R.push(M.compose(P.set(h.x, 0.07, h.z), Q.identity(), S.set(r * 1.1 * k, 1, r * 1.1 * k)), null, 0, INKC); R.push(M.compose(P.set(h.x, 0.1, h.z), Q.identity(), S.set(r * k, 1, r * k)), null, 0.7, PALE); } }
     const th = this.thief; if (th?.alive && th.thief) { const q = th.thief, a = q.ang, k = q.reach * 0.62; A.get('tipblade').dyn.push(M.compose(P.set(th.x + Math.sin(a) * th.r, th.h * 0.55, th.z + Math.cos(a) * th.r), Q.setFromEuler(E.set(0, a, 0)), S.set(k * 1.5, k * 1.5, k)), null, 0.1); if (q.bead) this.puppet(q.bead, th.x + Math.sin(a) * (th.r + k * 0.6), th.h * 0.55, th.z + Math.cos(a) * (th.r + k * 0.6), SIZE[q.bead.lv - 1] * 0.7, a); }
   }
 }

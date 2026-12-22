@@ -68,16 +68,17 @@ export class Input {
   bind() {
     addEventListener('keydown', (e) => {
       const k = this.map[e.code];
-      if (!k || this.listening) return;
+      if (!k || this.listening || e.metaKey) return;
       if (/^(Space|Arrow|Quote|Slash|Backquote)/.test(e.code)) e.preventDefault(); // 滚动、浏览器的页内搜索
-      if (e.repeat) return;
+      if (e.repeat) { if (/^(up|down|left|right)$/.test(k)) this.keys.add(k); return; }
       this.setMode(this.mode === 'pad' ? 'mouse' : this.mode);
       this.keys.add(k);
       this.edges.add(k);
       if (BLIND.has(e.code)) { this.kbAim = true; this.mdx = 0; }
       if (k === 'attack' || k === 'dash') this.taps++;
     });
-    addEventListener('keyup', (e) => { const k = this.map[e.code]; if (k) this.keys.delete(k); });
+    addEventListener('keyup', (e) => { if (e.key === 'Meta') this.keys.clear(); const k = this.map[e.code]; if (k) this.keys.delete(k); });
+    addEventListener('gamepaddisconnected', () => { if (this.mode === 'pad' && this.G.game.state === 'play') { this.G.game.pause(); this.G.ui.toast('手柄断开了', 4); } });
     addEventListener('blur', () => { this.reset(); this.G.bus.emit('hidden'); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.reset(); this.G.bus.emit('hidden'); } });
     document.addEventListener('contextmenu', (e) => e.preventDefault());

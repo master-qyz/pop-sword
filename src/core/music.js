@@ -323,7 +323,10 @@ export class Bank {
   constructor(ctx, worker = false) {
     this.c = ctx; this.m = new Map(); this.needs = new Map(); this.q = []; this.fly = new Set(); this.wk = null;
     if (worker) try {
-      const w = this.wk = new Worker(new URL('./music.js', import.meta.url), { type: 'module' });
+      const at = new URL('./music.js', import.meta.url).href; let w;
+      try { w = new Worker(at, { type: 'module' }); }
+      catch { w = new Worker(URL.createObjectURL(new Blob([`const q = []; self.onmessage = (e) => q.push(e); import(${JSON.stringify(at)}).then(() => q.forEach((e) => self.onmessage(e)), (e) => setTimeout(() => { throw e; }));`], { type: 'text/javascript' }))); } // 沙盒里不许直接开跨源的 worker，绕一层 Blob
+      this.wk = w;
       w.onmessage = ({ data: [k, x] }) => { this.idle = 0; this.fly.delete(k); if (!this.m.has(k)) this.put(k, x); };
       w.onerror = (e) => { e.preventDefault?.(); this.quit(); };
     } catch { this.wk = null; }

@@ -10,6 +10,7 @@ const stage = (id) => STAGES.find((s) => s.id === id), num = (v, d = 0) => (Numb
 /** 像样才认：版本一变，或被改坏了，就当没有 */
 function check(q) {
   if (!q || q.v !== 1 || !stage(q.at?.land) || !q.run || !Array.isArray(q.run.lands) || !q.sword || !Array.isArray(q.beads) || !(q.hp > 0)) return null;
+  if (![q.sword.len, q.sword.best, q.sword.peak, q.sword.top].every(Number.isFinite)) return null; q.sword.ult = num(q.sword.ult);
   q.beads = q.beads.filter((b) => b && KINDS[b.k] && b.lv >= 1 && b.lv <= MAX_LV);
   if (q.isles) { q.isles = q.isles.filter((o) => stage(o.id) && GIFTS[o.gift?.id]); if (!q.isles.length) return null; }
   return q;
@@ -26,10 +27,10 @@ export class Kept {
 
   save() {
     const G = this.G, g = G.game, S = G.sword, B = G.beads, D = G.director; if (!LIVE.has(g.state) || !G.hero.alive || !g.at) return; g.bank();
-    const slim = (b) => ({ k: b.k, lv: b.lv, id: b.id }), loose = [...B.drops.map((d) => d.bead), ...B.fly.map((f) => f.b), B.thief?.thief?.bead].filter(Boolean); // 地上、空中、贼手里的也算你的
+    const slim = (b) => ({ k: b.k, lv: b.lv, id: b.id }), loose = [...B.drops.map((d) => d.bead), ...B.fly.map((f) => f.b), B.loot].filter(Boolean); // 地上、空中、贼手里的也算你的
     const isles = g.state === 'cross' ? g.isles.map((q) => ({ id: q.def.id, need: q.need, gift: { id: q.gift.id, kind: q.gift.kind }, guest: q.guest, omen: q.omen, final: q.final })) : null;
     this.data = {
-      v: 1, at: g.at, run: { ...G.run, lands: [...G.run.lands] }, isles, hp: G.hero.hp, beads: [...B.list, ...loose].slice(0, Math.max(B.slots, B.list.length)).map(slim),
+      v: 1, skin: G.save.data.sword, at: g.at, run: { ...G.run, lands: [...G.run.lands] }, isles, hp: G.hero.hp, beads: [...B.list, ...loose].slice(0, Math.max(B.slots, B.list.length)).map(slim),
       sword: { len: S.len, best: S.best, peak: S.peak, top: S.tierBest, ult: S.ult }, hunt: { t: D.t, goal: G.run.goal, elite: D.eliteI },
     };
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* 同上：至少这次打开期间还在 */ }

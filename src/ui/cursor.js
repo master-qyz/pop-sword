@@ -42,8 +42,8 @@ export class Cursor {
     this.el.style.transform = `translate(${x}px,${y}px)`;
   }
   update(dt) {
-    const G = this.G, st = G.game.state, on = G.input.mode === 'mouse' && G.input.mouse.seen && !G.input.kbAim && (st === 'play' || st === 'finisher');
-    setCls(document.body, 'aiming', on); setCls(this.el, 'on', on); if (!on) return;
+    const G = this.G, st = G.game.state, mouse = G.input.mode === 'mouse' && G.input.mouse.seen && !G.input.kbAim, fin = st === 'finisher', mash = fin && G.finisher.phase === 'mash', on = mouse && st === 'play';
+    setCls(document.body, 'aiming', mouse && (on || mash)); setCls(document.body, 'nocur', fin && !mash); setCls(this.el, 'on', on); // 狂点时留着十字，免得鼠标飘出窗口都不知道；劈下去时什么都不留 if (!on) return;
     this.v = Math.max(0, this.v - dt * 1.9); this.hit = Math.max(0, this.hit - dt * 7);
     this.k = damp(this.k, 1 + this.v * 1.25 + (this.out ? 0.5 : 0), 18, dt);
     setCls(this.el, 'out', this.out); this.place(); this.tint();
@@ -56,9 +56,11 @@ export class Cursor {
     o.w = t.boss ? (t.owner?.openT > 0 ? 'tear' : null) : q.want; if (!o.w) return null;
     o.k = o.w === 'tear' ? null : this.G.beads.kindOf(t) ?? null; o.c = o.w === 'merge' || o.w === 'tear' ? GOLD : o.w === 'ok' ? css(KINDS[o.k].color) : o.w === 'full' ? FULL : HARD; return o;
   }
+  /** 孔满时对着同色的怪：剑上缺的是更大的那种，说“小了”而不是“满” */
+  short(k) { const B = this.G.beads, lv = B.look?.t.lv ?? 1; return B.list.some((b) => b.k === k && b.lv > lv && b.lv < this.G.stats.topLv && B.kin(b) === this.G.stats.fuse - 1); }
   tint() {
-    const o = this.out ? null : this.prey(), w = o?.w ?? ''; setVar(this.el, '--rc', o?.c ?? '#ffd21f'); setCls(this.el, 'merge', w === 'merge' || w === 'tear'); setCls(this.el, 'lock', !!o && w !== 'hard');
-    setText(this.say, w === 'merge' ? '合' : w === 'tear' ? '扯' : w === 'full' ? '满' : ''); const k = o?.k ?? ''; setCls(this.pin, 'on', !!k);
+    const o = this.out ? null : this.prey(), w = o?.w ?? ''; setVar(this.el, '--rc', o?.c ?? '#ffd21f'); setCls(this.el, 'merge', w === 'merge' || w === 'tear'); setCls(this.el, 'lock', !!o && w !== 'hard'); setCls(this.el, 'full', w === 'full');
+    setText(this.say, w === 'merge' ? '合' : w === 'tear' ? '扯' : w === 'full' ? (this.short(o.k) ? '小了' : '满') : ''); const k = o?.k ?? ''; setCls(this.pin, 'on', !!k);
     if (k && k !== this.pk) { this.pk = k; this.pin.innerHTML = icon(KINDS[k].icon); setVar(this.pin, '--kc', css(KINDS[k].color)); }
   }
 
@@ -66,14 +68,14 @@ export class Cursor {
   drawAim(cx) {
     const G = this.G, H = G.hero, sw = G.sword; if (G.game.state !== 'play' || sw.ultState || !H.alive) return;
     const a = H.aimAng, sa = Math.sin(a), ca = Math.cos(a), R = sw.reach, hw = 0.3 + Math.min(R, 30) * 0.018, p = this.p ??= [{}, {}, {}, {}, {}, {}], V = G.view;
-    const pr = this.prey(), col = pr?.c ?? '#ffe14a', up = sw.raise; if (up) this.drawToss(cx, up);
+    const pr = this.prey(), col = pr?.c ?? '#ffffff', up = sw.raise; if (up) this.drawToss(cx, up);
     const at = (o, d, w) => V.toScreen(H.x + sa * d + ca * w, 0.06, H.z + ca * d - sa * w, o);
     const n = clamp(Math.round(R / 1.5), 3, 9), r0 = 1.1 * H.scale, step = (R - r0) / n, flow = (G.time.real * 1.6) % 1;
     cx.save(); cx.lineJoin = 'round'; cx.lineCap = 'round';
     for (let i = 0; i < n; i++) { // 一串往外流动的箭头
       const d = r0 + (i + flow) * step, f = Math.min(1, (i + flow) / 1.2, (n - i - flow) / 0.8), L = Math.min(step * 0.5, hw * 1.3);
       if (f <= 0.02) continue;
-      at(p[0], d, hw); at(p[1], d + L, 0); at(p[2], d, -hw); if (p[1].behind) continue;
+      const no = pr?.w === 'full' || pr?.w === 'hard'; at(p[0], d, hw); at(p[1], no ? d : d + L, 0); at(p[2], d, -hw); if (p[1].behind) continue;
       cx.globalAlpha = 0.9 * f; cx.beginPath(); cx.moveTo(p[0].x, p[0].y); cx.lineTo(p[1].x, p[1].y); cx.lineTo(p[2].x, p[2].y);
       cx.lineWidth = 9 * this.w; cx.strokeStyle = INK; cx.stroke(); cx.lineWidth = 5 * this.w; cx.strokeStyle = col; cx.stroke();
     }
