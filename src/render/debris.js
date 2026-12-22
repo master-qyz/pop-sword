@@ -76,7 +76,7 @@ export class Debris {
   }
 
   update(dt) {
-    const G = this.G, L = this.list;
+    const G = this.G, L = this.list, landed = [];
     for (let i = L.length - 1; i >= 0; i--) {
       const d = L[i];
       d.t += dt;
@@ -97,7 +97,7 @@ export class Debris {
               G.view.shake(clamp(d.size * 0.035, 0.08, 0.5));
               G.audio.play('thud', { vol: clamp(d.size * 0.12, 0.3, 1), x: d.pos.x });
             }
-            d.onLand?.(d);
+            if (d.onLand) landed.push(d);
           }
         }
       }
@@ -109,6 +109,7 @@ export class Debris {
       M.multiply(T.makeTranslation(-d.c.x, -d.c.y, -d.c.z));
       d.arch.dyn.push(M, d.plane, d.flash, d.color);
     }
+    for (const d of landed) d.onLand(d); // 落地伤害会再产生碎块，放到遍历之后
   }
   clear() { this.list.length = 0; }
 }

@@ -96,7 +96,10 @@ export class Game {
 
   // ———————————— 结束 ————————————
   onHeroDeath() { const G = this.G; this.setState('over'); this.overT = 1.9; G.time.slow(0.2, 1.2); G.audio.play('death'); G.audio.music(null); G.debris; G.fx.pop(G.hero.x, 1, G.hero.z, 0xff3b4e, 3); G.hero.visible(false); G.sword.visible(false); }
-  onBossDown() { this.setState('win'); this.overT = 1.6; this.G.audio.music(null); this.G.audio.play('victory'); }
+  onBossDown() {
+    if (this.G.director.onBossDown?.()) { this.setState('play'); return; } // 无尽模式继续
+    this.setState('win'); this.overT = 1.6; this.G.audio.music(null); this.G.audio.play('victory');
+  }
   finish(win) {
     const G = this.G, r = G.run, d = G.save.data, def = G.stage.def;
     r.coins = Math.round(r.coins);

@@ -176,8 +176,8 @@ export class ArcTrail {
           float lim = age * 1.15 + (1.0 - r) * 0.55;
           float a = step(lim, 0.55 + k * 0.5);
           float tip = step(uTip, r);
-          vec3 c = mix(uC2, uC, clamp(step(age, 0.32) * 0.65 + tip * 0.8, 0.0, 1.0));
-          c = mix(c, vec3(1.0), step(age, 0.14) * 0.85);
+          vec3 c = mix(uC2, uC, clamp(step(age, 0.24) * 0.5 + tip * 0.65, 0.0, 1.0));
+          c = mix(c, vec3(1.0), step(age, 0.09) * 0.8);
           float al = a * (0.35 + 0.6 * smoothstep(0.1, 0.95, r)) * (1.0 - age * 0.55) * uA;
           if (al < 0.01) discard;
           gl_FragColor = vec4(c, 1.0);

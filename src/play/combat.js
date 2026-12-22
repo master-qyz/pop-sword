@@ -22,7 +22,7 @@ export class Combat {
     const T = G.enemies.targets;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
-      if (!t.alive || hits.has(t)) continue;
+      if (!t?.alive || hits.has(t)) continue; // 连锁爆炸可能在遍历中移除目标
       const d = inArc(t, t.r);
       if (d < 0) continue;
       hits.add(t);
@@ -44,7 +44,7 @@ export class Combat {
     const T = G.enemies.targets;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
-      if (!t.alive || hits.has(t)) continue;
+      if (!t?.alive || hits.has(t)) continue; // 连锁爆炸可能在遍历中移除目标
       const f = inLine(t, t.r);
       if (f < 0) continue;
       hits.add(t);
@@ -59,7 +59,7 @@ export class Combat {
     const T = this.G.enemies.targets;
     for (let i = T.length - 1; i >= 0; i--) {
       const t = T[i];
-      if (!t.alive || o.skip === t) continue;
+      if (!t?.alive || o.skip === t) continue;
       const dx = t.x - x, dz = t.z - z;
       if (Math.hypot(dx, dz) > r + t.r) continue;
       const ang = angOf(dx, dz);
@@ -85,7 +85,7 @@ export class Combat {
       const swing = hit.swing;
       const n = swing ? swing.n++ : 0;
       G.audio.play(res.killed ? 'slice' : 'hit', { n, tip: hit.tip, x: t.x });
-      if (!hit.noGrow) sw.grow((res.killed ? 0.055 : 0.025) * (hit.tip ? s.tipGrow : 1) * (t.growMul ?? 1), t.x, t.z);
+      if (!hit.noGrow) sw.grow((res.killed ? 0.03 : 0.013) * (hit.tip ? s.tipGrow : 1) * (t.growMul ?? 1), t.x, t.z);
       sw.addCombo();
       sw.addUlt(res.killed ? 0.012 * (t.ultMul ?? 1) : 0.005);
       if (hit.tip) { G.run.tips++; G.fx.burst(t.x, 1, t.z, { n: 1, shape: 1, color: 0xffffff, speed: [0, 0], up: [0, 0], g: 0, size: [0.9, 1.2], life: [0.14, 0.2] }); }

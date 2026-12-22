@@ -73,7 +73,7 @@ export class View {
     // 竖屏时按宽度补偿
     const aspectK = clamp(1.25 / this.camera.aspect, 1, 1.75);
     const o = this.override;
-    let tx = hero.x, tz = hero.z, ty = 0.8, td = (18.5 + len * 1.62) * aspectK, tp = 0.98, tyaw = 0, k = 5;
+    let tx = hero.x, tz = hero.z, ty = 0.8, td = (18.5 + len * 1.34) * aspectK, tp = 0.98, tyaw = 0, k = 5;
     if (!o) {
       const look = Math.min(3 + len * 0.22, 9);
       if (hero.aimAng !== undefined && this.G.input.mode !== 'touch') { tx += Math.sin(hero.aimAng) * look * 0.42; tz += Math.cos(hero.aimAng) * look * 0.42; }

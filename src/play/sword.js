@@ -50,17 +50,21 @@ export class Sword {
   /**
    * 剑变长。amount 为基准米数，内部按当前长度递减。
    * 递减曲线 1/(1+(len/L0)^1.35)，L0 由关卡给出，后期关卡更容易长。
+   * 连击越高长得越快（每 10 连 +4%，上限 +40%）。
    */
   grow(amount, x, z) {
     const s = this.G.stats, L0 = this.G.stage?.def.growL0 ?? 8;
-    const g = amount * s.growth / (1 + (this.len / L0) ** 1.35);
+    const g = amount * s.growth * this.comboK / (1 + (this.len / L0) ** 1.35);
     this.len += g;
+    this.vel += Math.min(amount * 40, 1.6) * (1 + this.len * 0.06); // 每次命中都"窜"一下，肉眼可见
     this.hold = s.hold;
     this.pulse = 0; this.flash = Math.max(this.flash, 0.35);
     if (this.len > this.best) this.best = this.len;
     this.checkTier();
     return g;
   }
+
+  get comboK() { return 1 + Math.min(this.combo, 100) * 0.004; }
 
   /** 被击中：断掉一截。返回失去的长度 */
   chip(frac) {
