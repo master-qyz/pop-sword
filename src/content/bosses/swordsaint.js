@@ -469,7 +469,7 @@ export class SwordSaint extends Boss {
       this.hat.updateWorldMatrix(true, false); this.hat.visible = false; this.knot.visible = true;
       this.hat.getWorldPosition(P); G.debris.cut(G.arch.get('sainthat'), this.hat.matrixWorld, { x: P.x, y: P.y, z: P.z }, { x: 1, y: 0.25, z: 0.3 }, { dir: this.toHero() + 2, power: 1.7, life: 2 }); G.fx.spark(P.x, P.y, P.z, rand(TAU), 0xffffff, 12); G.audio.play('slice', { n: 4, tip: true });
     }
-    G.pickups.drop(this.x, this.z, { coin: 14, heart: 1 });
+    G.pickups.drop(this.x, this.z, { coin: 14, heart: this.phase === 1 ? 1 : 0 });
   }
   shifting(dt) {
     const G = this.G, h = G.hero; this.turn(this.toHero(), 6, dt);

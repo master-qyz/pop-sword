@@ -11,12 +11,14 @@ import { TAU, clamp01, lerp, pick, pickWeighted, rand } from '../core/util.js';
 const MAX_ALIVE = 58; // 同屏硬上限
 const BEAT = 2.5;     // 一拍的秒数
 const SOUL_FIRST = 14, SOUL_GAP = 25;
+const MERCY = 1.8;    // 挨打后多少秒内不来新的飞扑
+const JOIN_FROM = 3;  // 第几站起（0 起），老大战里会有飞扑
 
 export class Director {
-  constructor(G) { this.G = G; }
+  constructor(G) { this.G = G; G.bus.on('hurt', () => this.mercy()); }
   start(def) {
     const G = this.G;
-    Object.assign(this, { def, t: 0, eliteI: 0, phase: 'hunt', prog: 0, bossT: 0, wave: 0, waveT: 0.5, queue: [], qT: 0, raidT: def.depth ? 5 : 10, soulT: def.depth ? 9 : SOUL_FIRST, souls: [], heat: 0, boss: null });
+    Object.assign(this, { def, t: 0, eliteI: 0, phase: 'hunt', prog: 0, bossT: 0, wave: 0, waveT: 0.5, queue: [], qT: 0, raidT: def.depth ? 5 : 10, soulT: def.depth ? 9 : SOUL_FIRST, souls: [], heat: 0, armed: false, boss: null });
     G.run.goal = 0; G.run.goalMax = def.goal;
     // 剑上最大那颗的同族会追到这座岛来：构筑不断粮
     this.foe = G.save.data.foes.find((f) => f.land === def.id && f.left > 0) ?? null; this.foeT = 16;
@@ -25,21 +27,27 @@ export class Director {
   }
   /** 0..1 离 Boss 还有多远 */
   get progress() { return clamp01(this.G.run.goal / this.def.goal); }
-  /** 合体、奇招得分。猎的阶段才算 */
+  /** 合体、奇招得分。猎的阶段才算；带着现成的三只上岸，落地那一串连环合照样长剑，但不算这座岛的分 */
   score(n) {
-    const G = this.G; if (!n || this.phase !== 'hunt' || G.game.state !== 'play') return; n += this.def.omen?.score ?? 0;
+    const G = this.G; if (!n || !this.armed || this.phase !== 'hunt' || G.game.state !== 'play') return; n += this.def.omen?.score ?? 0;
     G.run.goal = Math.min(this.def.goal, G.run.goal + n); G.bus.emit('goal', { now: G.run.goal, max: this.def.goal, add: n });
   }
-  /** 挨一下额外掉几颗心（剑压） */
-  get rage() { return this.def?.extraHurt ?? 0; }
+  /** 刚挨了一下：下一批飞扑缓一缓，身边的小怪震开，让人喘口气。倒下得是一步步输的，不能两秒连挨四下 */
+  mercy() {
+    const G = this.G, h = G.hero; this.raidT = Math.max(this.raidT ?? 0, MERCY); this.joinT = Math.max(this.joinT ?? 0, MERCY); if (G.omen) G.omen.meteorT = Math.max(G.omen.meteorT ?? 0, MERCY);
+    for (const e of G.enemies.list) { if (e.elite || e.soul || e.thief || e.leap || e.def.armor || (e.warn && e.state !== 'wind')) continue; const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz) || 1, R = 4.5 * h.scale; if (d > R) continue; e.vx += dx / d * 12; e.vz += dz / d * 12; e.stun = Math.max(e.stun, 0.6); if (e.state === 'wind') G.enemies.cancel(e); }
+  }
+  /** 挨一下额外掉几颗心（剑压第十层，只在老大战里） */
+  get rage() { return this.phase === 'boss' ? this.def?.extraHurt ?? 0 : 0; }
 
   update(dt) {
     const G = this.G, d = this.def;
     this.t += dt;
     if (this.phase === 'hunt') {
-      const h = Math.floor(this.t / d.heat); if (h > this.heat) { this.heat = h; G.bus.emit('heat', h); }
+      if (!this.armed && !G.beads.merging && G.beads.triple() < 0) this.armed = true;
+      const h = Math.floor(this.t / d.heat); if (h > this.heat) { this.heat = h; G.bus.emit('heat', h); this.riled(h); }
       const p = this.prog = clamp01(this.progress * 0.75 + this.heat * 0.09);
-      while (this.eliteI < d.elites.length && p >= d.elites[this.eliteI]) { this.eliteI++; this.elite(); }
+      while (this.eliteI < d.elites.length && p >= d.elites[this.eliteI]) { this.eliteI++; this.elite(); if (d.depth > 3 && this.eliteI === 2) this.elite(false); } // 最后一站：第二回来一对
       if (this.progress >= 1) { this.phase = 'warn'; this.bossT = 2.6; this.queue.length = 0; this.scatterSouls(); G.enemies.popAll(true); G.shots.clear(); G.bus.emit('bossWarn', BOSSES[d.boss]); G.audio.play('warning'); return; }
       if (this.foe && !G.beads.thief && (this.foeT -= dt) <= 0) { const o = G.world.randomNear(G.hero.x, G.hero.z, 8, 12); G.beads.nemesis(this.foe, o.x, o.z); this.foe = null; }
       if ((this.soulT -= dt) <= 0) this.soulTide();
@@ -49,7 +57,7 @@ export class Director {
       BOSSES[d.boss].cls.prewarm?.(G); // 警告期间备好模型，登场不卡
       if ((this.bossT -= dt) <= 0) this.spawnBoss();
     } else if (this.phase === 'boss') {
-      this.boss?.update(dt); this.feed(dt);
+      this.boss?.update(dt); this.feed(dt); this.join(dt);
     }
   }
   /** Boss 战里也得有东西可串：小怪少了就补一小群当弹药 */
@@ -59,14 +67,22 @@ export class Director {
     const pool = this.table.filter((e) => !ENEMIES[e.id].armor).map((e) => [e, e.w]); this.pack({ ...pickWeighted(pool), form: 'arc' }, 4 + Math.min(3, this.def.depth), rand(TAU));
   }
 
+  /** 又凶了一档：当场围着你跳一圈；每凶两档还派一个小头目来催（它身上没有心）。第一站只涨数，不来这套 */
+  riled(n) { if (!this.def.depth) return; this.raidT = Math.min(this.raidT, 0.5); this.ringNext = true; if (n % 2 === 0) this.elite(false); }
+  /** 后几站的老大有帮手：打着打着就有小怪从天上扑下来。躲开它，它就摔懵在脚边，正好串走 */
+  join(dt) {
+    const b = this.boss, d = this.def.depth; if (d < JOIN_FROM || !b?.alive || b.dying || b.state === 'intro' || b.openT > 0) return;
+    if ((this.joinT -= dt) <= 0) { this.joinT = [0, 0, 0, 7, 5.5][d] * rand(0.85, 1.2); this.raid(d - 1); }
+  }
+
   // ———————————— 突袭 ————————————
   /** 剑再长也挡不住从天上来的：隔几秒点几只小怪扑过来。越往后、待得越久，扑得越勤越多 */
-  raid() {
-    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = this.heat; this.raidT = Math.max(0.9, [4.2, 3.4, 2.7, 2.2, 1.8][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
+  raid(cap = 7) {
+    const G = this.G, E = G.enemies, h = G.hero, d = this.def.depth, k = Math.min(this.heat, 6); this.raidT = Math.max(1.1, [4.4, 3.4, 2.6, 2.2, 1.7][d] * 0.9 ** k) * (this.def.omen?.raidK ?? 1) * rand(0.85, 1.15);
     // 剑底下的小怪活不到起跳，只点剑外面的；人不够，后几站就从剑外现叫（第一站不叫）
     const R = Math.max(14, G.sword.reach + 6), r0 = d ? Math.max(3, G.sword.reach * 0.9) : 3, pool = E.list.filter((e) => { const q = Math.hypot(e.x - h.x, e.z - h.z); return q < R && q > r0 && E.canLeap(e); });
     const more = d ? this.table.filter((q) => { const D = ENEMIES[q.id]; return this.prog >= (q.from ?? 0) && this.prog < (q.to ?? 2) && !D.armor && !D.ghost && !D.noLeap && D.speed > 0; }).map((q) => [q.id, q.w]) : []; if (!pool.length && !more.length) { this.raidT = 0.8; return; }
-    const n = Math.min(pool.length + (more.length ? Math.max(0, MAX_ALIVE - E.count) : 0), 9, Math.floor([1, 1.6, 2.2, 2.8, 3.4][d] + k * 0.5 + rand(0.9))), mode = n >= 3 && Math.random() < 0.4 ? 'ring' : Math.random() < 0.6 ? 'lead' : 'chase', a0 = rand(TAU), v = Math.min(1, 12 / (Math.hypot(h.vx, h.vz) || 1));
+    const riled = this.ringNext, n = Math.min(pool.length + (more.length ? Math.max(0, MAX_ALIVE - E.count) : 0), cap, Math.floor([1, 1.6, 2.2, 2.7, 3.6][d] + k * 0.5 + rand(0.9)) + (riled ? 1 : 0) + (this.def.raidN ?? 0)), mode = n >= 3 && (riled || Math.random() < 0.4) ? 'ring' : Math.random() < 0.6 ? 'lead' : 'chase', a0 = rand(TAU), v = Math.min(1, 12 / (Math.hypot(h.vx, h.vz) || 1)); this.ringNext = false;
     for (let i = 0; i < n; i++) {
       const e = pool.splice(Math.floor(rand(pool.length)), 1)[0] ?? this.diver(pickWeighted(more)), wait = mode === 'ring' ? 0 : i * 0.22, a = a0 + i / n * TAU, q = mode === 'ring' && i ? 3 * h.scale : i ? rand(0.4, 1.4) : 0;
       const T = mode === 'chase' ? 0 : (wait + E.leapTime(Math.hypot(e.x - h.x, e.z - h.z))) * v; // 照你现在跑的方向，算准落地那一刻你在哪儿：一直往前跑躲不掉，得拐弯
@@ -90,6 +106,7 @@ export class Director {
       const a = a0 + i / N * TAU, o = { x: G.hero.x + Math.sin(a) * R, z: G.hero.z + Math.cos(a) * R }; G.world.clampIn(o, 2);
       const e = G.enemies.spawn(KINDS[k].food, o.x, o.z, { scale: 1.5, soul: true, lv: 2 }); G.fx.ring(o.x, o.z, 3, { color: KINDS[k].color, life: 0.5 }); G.fx.stars(o.x, 1, o.z, 12, KINDS[k].color); return e;
     });
+    if (this.def.depth > 2) this.raidT = Math.min(this.raidT, 1.6); // 后两站：发光怪一来，天上也跟着来，串哪只得边躲边挑
     G.audio.play('soul'); G.bus.emit('soul', { list: this.souls });
   }
   soulTaken(e) { for (const o of this.souls) if (o !== e && o.alive) o.soul.flee = true; }
@@ -159,18 +176,19 @@ export class Director {
   }
 
   /** 越待越硬，硬到头为止：再往后只加快出手和飞扑，不然剑满了的人会被一堆砍不动的怪耗在岛上 */
-  get hpK() { return 1.2 ** Math.min(this.heat, 5); }
+  get hpK() { return 1.12 ** Math.min(this.heat, 5); }
 
-  elite() {
+  /** heart：身上揣不揣心。一座岛只有头一个小头目揣着（头目团建个个都揣） */
+  elite(heart = this.eliteI === 1 || !!this.def.omen?.elites) {
     const G = this.G, p = this.prog, pool = this.table.filter((e) => p >= (e.from ?? 0) && !ENEMIES[e.id].noElite).map((e) => [e, e.w]);
     const e = pickWeighted(pool), o = G.world.randomNear(G.hero.x, G.hero.z, 9, 14);
-    G.enemies.spawn(e.id, o.x, o.z, { elite: true, scale: (e.scale ?? 1) * Math.min(1, this.def.omen?.scale ?? 1), hpMul: this.hpK * 0.7 });
+    G.enemies.spawn(e.id, o.x, o.z, { elite: true, heart, scale: (e.scale ?? 1) * Math.min(1, this.def.omen?.scale ?? 1), hpMul: this.hpK * 0.7 });
     // 精英带一圈小弟，砍它顺手扫一片
     const esc = this.table.find((q) => q.id !== e.id && p >= (q.from ?? 0) && !q.max) ?? e; this.pack({ ...esc, form: 'arc' }, 5, Math.atan2(o.x - G.hero.x, o.z - G.hero.z));
     G.bus.emit('elite', ENEMIES[e.id]); G.audio.play('elite');
   }
   spawnBoss() {
-    const G = this.G; this.phase = 'boss'; this.feedT = 4;
+    const G = this.G; this.phase = 'boss'; this.feedT = 4; this.joinT = 7;
     const o = G.world.randomNear(G.hero.x * 0.4, G.hero.z * 0.4, 8, 12);
     this.boss = new BOSSES[this.def.boss].cls(G, o.x, o.z);
     G.bus.emit('boss', this.boss);

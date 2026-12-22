@@ -173,7 +173,7 @@ function stumpAI(e, dt, G) {
   if (e.state === 'wind' && e.deep) { // 扎根：双臂插地，浑身发抖。这时候有霸体，砍不断，捅得断
     const p = Math.min(1, e.st / 0.9); e.yOff = 0; e.tiltX = 0.34 * Math.min(1, p * 3); e.tiltZ = Math.sin(e.st * 40) * 0.05 * p; e.squash = 1 - 0.26 * p; e.sqV = 0;
     if (Math.random() < dt * 16) G.fx.dust(e.x + Math.sin(e.ang) * 0.7, 0.1, e.z + Math.cos(e.ang) * 0.7, 1, 0.4, 0xb98a5a);
-    if (p >= 1) { unwarn(e); ai.set(e, 'hit'); e.squash = 1.3; e.dig = rand(3.2, 5); roots(G, e); }
+    if (p >= 1) { e.warn = null; ai.set(e, 'hit'); e.squash = 1.3; e.dig = rand(3.2, 5); roots(G, e); } // 红线留在地上，等根刺真的穿过去了才灭
   } else if (e.state === 'wind') { // 蹲 → 蹦 → 一屁股砸下
     const p = clamp((e.st - 0.38) / 0.3, 0, 1);
     if (p <= 0) { e.squash = 1 - 0.4 * Math.min(1, e.st / 0.3); e.sqV = 0; e.yOff = 0; ai.turn(e, ai.toHero(e, G), 5, dt); }
@@ -189,7 +189,7 @@ function stumpAI(e, dt, G) {
     const far = lurk(G, 6.5), hold = e.dig < 1.6 && d > R + 2 && d < far; // 快能扎根了就别再往剑底下送
     if (e.dig <= 0 && d > R + 2 && inAim(G, d, far)) {
       let n = 0; for (const o of G.enemies.list) if (o.deep && o.warn) n++;
-      if (n < 3) { const o = ahead(G, 0.35); ai.set(e, 'wind'); e.deep = true; e.ang = Math.atan2(o.x - e.x, o.z - e.z); e.reach = d + 3.5; telegraph(e, G, 'line', { ang: e.ang, len: e.reach + e.r, half: 0.62 * e.scale, life: 0.9, color: 0xff7a2a }); G.audio.play('charge', { x: e.x, vol: 0.5 }); return; }
+      if (n < 3) { const o = ahead(G, 0.35); ai.set(e, 'wind'); e.deep = true; e.ang = Math.atan2(o.x - e.x, o.z - e.z); e.reach = d + 3.5; telegraph(e, G, 'line', { ang: e.ang, len: e.reach + e.r, half: 0.62 * e.scale, life: 0.9 + (e.reach + e.r) / 62 / (G.stage.def.wind ?? 1), color: 0xff7a2a }); G.audio.play('charge', { x: e.x, vol: 0.5 }); return; }
       e.dig = rand(0.4, 1);
     }
     if (hold) { e.yOff = 0; e.tiltZ = Math.sin(e.t * 5) * 0.06; }

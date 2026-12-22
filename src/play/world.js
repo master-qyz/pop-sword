@@ -275,7 +275,7 @@ export class World {
     // 奥义一招扫半座岛：风景只给四分之一生长，否则会自己滚雪球；复生的东西奖励打折，不能刷
     const again = p.again ? 0.4 : 1;
     G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.feedUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
-    G.pickups.drop(p.x, p.z, { coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? G.pickups.luck(0.012 + def.tier * 0.006) });
+    G.pickups.drop(p.x, p.z, { coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? G.pickups.luck(0.005 + def.tier * 0.002) });
     G.run.cuts++;
     if (def.landmark) {
       G.run.landmarks++;

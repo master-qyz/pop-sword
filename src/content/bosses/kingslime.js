@@ -160,7 +160,7 @@ export class KingSlime extends Boss {
     const G = this.G, k = this.gk; this.splits++; this.size *= 0.86; this.seq = 0;
     G.time.slow(0.25, 0.35); G.view.shake(0.6); G.audio.play('bosssplit'); G.fx.pop(this.x, 2, this.z, 0x6fc4ff, 4 * k);
     for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; G.enemies.spawn('slime', this.x + Math.sin(a) * 2 * k, this.z + Math.cos(a) * 2 * k, { scale: i % 3 === 0 ? 1.9 : 1.2, hpMul: i % 3 === 0 ? 3 : 1, vx: Math.sin(a) * 14, vz: Math.cos(a) * 14, instant: true, minion: true }); }
-    this.sq = 0.4; G.pickups.drop(this.x, this.z, { coin: 4, heart: 1 });
+    this.sq = 0.4; G.pickups.drop(this.x, this.z, { coin: 4, heart: this.splits > 1 || !this.depth ? 1 : 0 });
   }
   pose(dt) {
     const f = Math.min(dt, 0.03), st = this.state, flat = st === 'splat' || st === 'soar' && this.y < 0.1;

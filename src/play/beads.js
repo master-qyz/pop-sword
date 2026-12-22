@@ -295,7 +295,7 @@ export class Beads {
     const span = len * 0.85, z0 = len * 0.1; let z = z0; this.cells ??= []; this.cells.length = 0;
     const big = 0.62 + Math.min(len, 46) * 0.05;
     for (let i = 0; i < Math.max(n, L.length); i++) { const b = L[i], w = span * (b ? ROOM[b.lv - 1] : 1) / sum; this.cells.push({ z: z + w / 2, w, b }); z += w; }
-    const m = this.merging;
+    let m = this.merging; if (m && (m.i = this.triple()) < 0) m = this.merging = null; // 挤成一团的那一下里，剑上可能又插进来一颗：每帧重新数一遍位置，不然会拿不相干的三颗去合，合出没有的第五级，剑长变成 NaN
     L.forEach((b, i) => {
       const c = this.cells[i]; b.t += dt; let tz = c.z;
       if (m && i >= m.i && i < m.i + G.stats.fuse) tz += (this.cells[m.i + 1].z - tz) * ease.inCubic(clamp(m.t / 0.17, 0, 1));

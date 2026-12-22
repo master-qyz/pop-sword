@@ -7,10 +7,10 @@ export const OMENS = {
   jump:    { id: 'jump',    tier: 1, name: '蹦床岛', icon: 'o_jump',    color: 0x6fd8ff, desc: '怪全爱往你头上跳，摔得也更懵', raidK: 0.5, daze: 1.1 },
   souls:   { id: 'souls',   tier: 1, name: '魂月',   icon: 'o_souls',   color: 0xfff08a, desc: '发光怪来得快一倍，怪也厚实三成', tideK: 0.55, souls: 4, hpK: 1.3 },
   twins:   { id: 'twins',   tier: 1, name: '头目团建', icon: 'o_twins', color: 0xffa23a, desc: '小头目多出一倍，个个揣着一颗心', elites: [0.12, 0.32, 0.52, 0.72, 0.9] },
-  giant:   { id: 'giant',   tier: 2, name: '巨人岛', icon: 'o_giant',   color: 0xff7a5a, desc: '怪又大又硬，串上就算大的', scale: 1.5, hpK: 2.3, nK: 0.6, lv: 2, goalK: 1.5 },
+  giant:   { id: 'giant',   tier: 2, name: '巨人岛', icon: 'o_giant',   color: 0xff7a5a, desc: '怪又大又硬，串上就算大的', scale: 1.5, hpK: 2.3, nK: 0.6, lv: 2, goalK: 2.2 },
   thieves: { id: 'thieves', tier: 2, name: '贼窝',   icon: 'o_thieves', color: 0xc98bff, desc: '不停有贼扛着剑来，剑上挂着大的', stray: 17 },
-  meteor:  { id: 'meteor',  tier: 2, name: '流星雨', icon: 'o_meteor',  color: 0xff9a3a, desc: '天上往下砸石头，谁站着砸谁', meteor: 2.6 },
-  rush:    { id: 'rush',    tier: 2, name: '急鼓',   icon: 'o_rush',    color: 0xff4a6a, desc: '怪凶得快一倍，合一次多给一分', heatK: 0.5, score: 1 },
+  meteor:  { id: 'meteor',  tier: 2, name: '流星雨', icon: 'o_meteor',  color: 0xff9a3a, desc: '天上往下砸石头，谁站着砸谁', meteor: 3 },
+  rush:    { id: 'rush',    tier: 2, name: '急鼓',   icon: 'o_rush',    color: 0xff4a6a, desc: '怪凶得快一倍，合一次多给一分', heatK: 0.5, score: 1, goalK: 1.3 },
   dusk:    { id: 'dusk',    tier: 2, name: '月黑',   icon: 'o_dusk',    color: 0x8a86ff, desc: '天黑了，剑有多长就看得多远', dusk: true, tideK: 0.75 },
 };
 const OMEN_IDS = Object.keys(OMENS);

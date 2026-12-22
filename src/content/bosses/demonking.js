@@ -218,7 +218,7 @@ export class DemonKing extends Boss {
     this.updateRocks(dt);
   }
   next() {
-    const L = PLAN[this.big ? 1 : 0]; let a = L[this.plan++ % L.length];
+    const L = PLAN[this.mad ? 2 : this.big ? 1 : 0]; let a = L[this.plan++ % L.length];
     if (a === 'slap' && !this.freeHands.length) a = 'shock'; if (a === 'summon' && this.G.enemies.count > 8) a = 'spiral';
     this.stake();
     if (a === 'slap') { this.slaps = this.big ? 4 : 3; this.slapT = 0; this.set('slap'); }
@@ -273,7 +273,7 @@ export class DemonKing extends Boss {
     G.fx.pop(q.x, 1.6, q.z, 0xff5ab0, 5); G.fx.ring(q.x, q.z, 9, { color: 0xff5ab0, life: 0.5 }); G.fx.burst(q.x, 1.4, q.z, { n: 26, colors: [0xffffff, 0xff5ab0, 0xb45cff], ang: dir, spread: 0.6, speed: [8, 24], up: [2, 10], size: [0.25, 0.55], shape: 6 });
     const s = G.sword, g = s.gain(1.5); s.addUlt(0.15); G.pickups.shards(q.x, q.z, 1.6);
     G.fx.text(q.x, 4, q.z, '断掌！', { size: 44, color: '#ffe14a', life: 1.2, pop: 2 }); G.fx.text(G.hero.x, 2.8 * G.hero.scale, G.hero.z, `+${g.toFixed(1)} 米`, { size: 28, color: '#9ff0ff', life: 1.1 });
-    G.pickups.drop(q.x, q.z, { coin: 10, heart: 1 }); G.bus.emit('sever', { boss: this, hand: q.i });
+    G.pickups.drop(q.x, q.z, { coin: 10, heart: this.freeHands.length === 1 ? 1 : 0 }); G.bus.emit('sever', { boss: this, hand: q.i });
     if (['drift', 'slap', 'summon', 'spiral', 'stuck'].includes(this.state)) { this.slaps = 0; for (const o of this.hands) if (o.mode === 'raise') { o.mode = 'idle'; } this.held = null; this.clearWarns(); this.expose(1.9); this.set('stun'); G.audio.play('roar', { x: this.x }); }
   }
 

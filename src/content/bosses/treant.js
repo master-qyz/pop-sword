@@ -426,7 +426,7 @@ export class Treant extends Boss {
     G.fx.text(this.x + Math.sin(dir) * 3.5 * K, 1.4, this.z + 3.2 * K, '斩落一截！', { size: 34, color: '#ffe14a', life: 1.1, pop: 1.9 });
     G.fx.text(G.hero.x, 3, G.hero.z, `剑长 +${g.toFixed(1)} 米`, { size: 24, color: '#9ff0ff', life: 1.2 });
     G.fx.text(this.x, this.height + 0.4, this.z, QUOTE[p - 1], { size: 24, color: '#ffd1d9', life: 1.5, vy: 1.2 });
-    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { coin: 14 }); G.pickups.drop(G.hero.x + 2, G.hero.z, { heart: 1 });
+    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { coin: 14 }); if (p === 2) G.pickups.drop(G.hero.x + 2, G.hero.z, { heart: 1 });
     this.warn('circle', this.x, this.z, { r: 5 * K, life: 0.58 });
     if (this.birdT < 0) this.birdT = 0;
   }

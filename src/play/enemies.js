@@ -18,7 +18,7 @@ export class Enemies {
   addTarget(t) { this.targets.push(t); return t; }
   removeTarget(t) { const i = this.targets.indexOf(t); if (i >= 0) this.targets.splice(i, 1); }
 
-  /** 生成敌人。o: { scale, elite, hpMul, instant, y, vx, vz, lv 串上算几级, soul 魂潮里的发光怪 } */
+  /** 生成敌人。o: { scale, elite, heart 死了掉不掉心, hpMul, instant, y, vx, vz, lv 串上算几级, soul 魂潮里的发光怪 } */
   spawn(id, x, z, o = {}) {
     const def = ENEMIES[id];
     if (!def) throw new Error(`未知敌人: ${id}`);
@@ -30,7 +30,7 @@ export class Enemies {
       scale: scale * (o.elite ? 1.6 : 1), elite: !!o.elite, alive: true, t: rand(10), state: 'idle', st: 0, flash: 0, spawnT: o.instant ? 0 : 0.45,
       squash: 1, sqV: 0, tiltX: 0, tiltZ: 0, yOff: 0, stun: 0, slow: 0, slowT: 0, burn: 0, burnT: 0, burnTick: 0, frozenT: 0, cd: rand(0.4, 1.4), warn: null,
       growMul: (def.growMul ?? 1) * (o.elite ? 4 : 1), ultMul: o.elite ? 8 : def.ultMul ?? 1, tint: null, minion: o.minion,
-      lv: o.lv ?? (o.elite ? 2 : 1), soul: o.soul ? { t: 0, flee: false, side: Math.random() < 0.5 ? 1 : -1 } : null, thief: null, steal: null, name: o.name ?? null,
+      lv: o.lv ?? (o.elite ? 2 : 1), soul: o.soul ? { t: 0, flee: false, side: Math.random() < 0.5 ? 1 : -1 } : null, thief: null, steal: null, name: o.name ?? null, heart: !!o.heart,
       takeHit: null,
     };
     e.takeHit = (hit) => this.damage(e, hit);
@@ -84,7 +84,7 @@ export class Enemies {
     if (!hit || hit.kind !== 'silent') {
       if (!e.minion) G.run.kills++; else G.run.kills += 0.25;
       const st = G.stage?.def ?? {};
-      G.pickups.drop(e.x, e.z, { coin: (Math.random() < (e.def.coinP ?? 0.22) * (st.coinK ?? 1) || e.elite ? (e.def.coin ?? 1) * (st.coinMul ?? 1) : 0) * (e.elite ? 10 : 1), heart: e.elite ? 1 : 0 });
+      G.pickups.drop(e.x, e.z, { coin: (Math.random() < (e.def.coinP ?? 0.22) * (st.coinK ?? 1) || e.elite ? (e.def.coin ?? 1) * (st.coinMul ?? 1) : 0) * (e.elite ? 10 : 1), heart: e.heart ? 1 : 0 });
       if (e.elite) { G.time.slow(0.3, 0.25); G.view.shake(0.4); G.audio.play('eliteDown'); G.fx.ring(e.x, e.z, 5, { color: 0xffe14a }); }
       e.def.onDeath?.(e, hit ?? {}, G);
       G.bus.emit('kill', { e, hit });

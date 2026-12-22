@@ -311,11 +311,11 @@ export const defs = {
       switch (e.state) {
         case 'aim': // 收住身形，剑尖转向主角
           ai.turn(e, a, 11, dt); e.yOff = damp(e.yOff, 1.35, 8, dt); e.tiltZ = damp(e.tiltZ, 0, 10, dt); e.tiltX = damp(e.tiltX, 0.05, 10, dt);
-          if (e.st > 0.38) { const o = ahead(G, 0.4); ai.set(e, 'wind'); e.ang = angOf(o.x - e.x, o.z - e.z); e.len = Math.max(11, d + 4.5); telegraph(e, G, 'line', { len: e.len, ang: e.ang, half: 0.42 * k, life: 0.62 }); G.audio.play('charge', { x: e.x }); }
+          if (e.st > 0.38) { const o = ahead(G, 0.4); ai.set(e, 'wind'); e.ang = angOf(o.x - e.x, o.z - e.z); e.len = Math.max(11, d + 4.5); telegraph(e, G, 'line', { len: e.len, ang: e.ang, half: 0.42 * k, life: 0.62 + e.len / (31 + (e.len - 11) * 1.4) / (G.stage.def.haste ?? 1) / (G.stage.def.wind ?? 1) }); G.audio.play('charge', { x: e.x }); }
           break;
         case 'wind': // 蓄力后撤，剑身嗡嗡发抖
           pace(e); ai.walk(e, 1.9 * (1 - e.st / 0.62), dt, e.ang + PI); e.tiltZ = Math.sin(e.st * 70) * 0.13; e.yOff = damp(e.yOff, 0.95, 8, dt);
-          if (e.st >= 0.62) { unwarn(e); ai.set(e, 'dash'); e.run = 0; e.hitHero = false; e.squash = 0.7; G.audio.play('thrust', { x: e.x, len: 4 }); }
+          if (e.st >= 0.62) { e.warn = null; /* 红线等它飞过去才灭 */ ai.set(e, 'dash'); e.run = 0; e.hitHero = false; e.squash = 0.7; G.audio.play('thrust', { x: e.x, len: 4 }); }
           break;
         case 'dash': {
           const V = 31 + (e.len - 11) * 1.4; ai.walk(e, V, dt); e.run += V * dt; e.tiltZ += dt * 26; e.yOff = 0.85;
@@ -340,7 +340,7 @@ export const defs = {
           e.act = false; e.orb += e.side * dt * 6.7 / Math.max(6.4, d); const far = lurk(G, 6.4), R = far + Math.sin(e.t * 1.3) * 0.9, tx = h.x + Math.sin(e.orb) * R, tz = h.z + Math.cos(e.orb) * R, dx = tx - e.x, dz = tz - e.z, l = Math.hypot(dx, dz), v = Math.min(l * 3.5, e.def.speed * (d > far + 5 ? 1.6 : 1));
           if (l > 0.05) { e.x += dx / l * v * dt; e.z += dz / l * v * dt; ai.turn(e, l > 0.6 ? angOf(dx, dz) : e.orb + e.side * PI / 2, 6, dt); }
           e.tiltZ = damp(e.tiltZ, -e.side * 0.55, 5, dt); e.tiltX = Math.sin(e.t * 2.6) * 0.12; e.yOff = damp(e.yOff, 1.15 + Math.sin(e.t * 3.1) * 0.22, 8, dt);
-          if (e.cd <= 0) { if (inAim(G, d, far) && busy(G, 'swordling') < 3) { ai.set(e, 'aim'); e.act = true; } else e.cd = rand(0.2, 0.6); }
+          if (e.cd <= 0) { if (inAim(G, d, far) && busy(G, 'swordling') < 1 + Math.min(2, G.stage.def.depth ?? 2)) { ai.set(e, 'aim'); e.act = true; } else e.cd = rand(0.2, 0.6); }
         }
       }
     },

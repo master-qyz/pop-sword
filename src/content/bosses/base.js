@@ -6,7 +6,7 @@ import { merge, ext } from '../../render/geo.js';
 
 const GOLD = 0xffc21a, V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** 每个 Boss 在第 1～5 站的血量系数。整体血量在 islands.js 的 DEPTH.bossHp，这里只管这一只打起来该有多长 */
-const HP = { kingslime: [0.85, 0.6, 0.42, 0.3, 0.27], treant: [0.8, 0.68, 0.45, 0.3, 0.27], sandworm: [0.85, 0.82, 0.56, 0.35, 0.31], swordsaint: [0.8, 0.68, 0.48, 0.34, 0.3], demonking: [0.5, 0.45, 0.4, 0.34, 0.3] };
+const HP = { kingslime: [0.85, 0.75, 0.5, 0.4, 0.35], treant: [0.8, 0.8, 0.58, 0.4, 0.35], sandworm: [0.85, 0.9, 0.7, 0.46, 0.4], swordsaint: [0.8, 0.8, 0.6, 0.45, 0.4], demonking: [0.5, 0.5, 0.48, 0.44, 0.4] };
 
 let markGeo = null;
 const star = (r) => Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, q = i % 2 ? r * 0.46 : r; return [Math.sin(a) * q, Math.cos(a) * q]; });

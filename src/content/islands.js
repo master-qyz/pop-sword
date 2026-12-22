@@ -10,11 +10,11 @@ import { pick, rand } from '../core/util.js';
  * coinMul 越往后越小：剑长了一刀砍倒一片，不压住的话一把能挣上万，名剑全成了白送
  */
 export const DEPTH = [
-  { hp: 1.4, bossHp: 3600,   goal: 10, cap: 8,  alive: [13, 28], rate: [3.2, 4.4], size: 1,    wind: 1,    haste: 1,    tough: 0,    swarm: 3, killK: 0.5,  ultK: 1,    coinMul: 0.6,  heat: 26 },
-  { hp: 7,   bossHp: 14000,  goal: 15, cap: 11, alive: [18, 38], rate: [4.4, 5.8], size: 1.08, wind: 0.9,  haste: 1.12, tough: 0.35, swarm: 4, killK: 0.32, ultK: 0.5,  coinMul: 0.12, heat: 25 },
-  { hp: 28,  bossHp: 56000,  goal: 20, cap: 15, alive: [22, 45], rate: [5, 6.8],   size: 1.2,  wind: 0.8,  haste: 1.24, tough: 0.55, swarm: 5, killK: 0.24, ultK: 0.3,  coinMul: 0.08, heat: 24 },
-  { hp: 80,  bossHp: 200000, goal: 25, cap: 20, alive: [26, 50], rate: [5.8, 7.8], size: 1.32, wind: 0.72, haste: 1.38, tough: 0.7,  swarm: 6, killK: 0.18, ultK: 0.2,  coinMul: 0.05, heat: 23 },
-  { hp: 190, bossHp: 520000, goal: 26, cap: 27, alive: [30, 54], rate: [6.6, 9],   size: 1.45, wind: 0.64, haste: 1.52, tough: 0.8,  swarm: 7, killK: 0.14, ultK: 0.14, coinMul: 0.03, heat: 22 },
+  { hp: 1.4, bossHp: 3600,   goal: 11, cap: 8,  alive: [13, 28], rate: [3.2, 4.4], size: 1,    wind: 1.1,  haste: 0.95,  tough: 0,    swarm: 3, killK: 0.5,  ultK: 1,    coinMul: 0.6,  heat: 28 },
+  { hp: 7,   bossHp: 14000,  goal: 19, cap: 11, alive: [18, 38], rate: [4.4, 5.8], size: 1.08, wind: 0.94, haste: 1.1,  tough: 0.35, swarm: 4, killK: 0.32, ultK: 0.5,  coinMul: 0.12, heat: 25 },
+  { hp: 28,  bossHp: 56000,  goal: 27, cap: 15, alive: [22, 45], rate: [5, 6.8],   size: 1.2,  wind: 0.82, haste: 1.24, tough: 0.55, swarm: 5, killK: 0.24, ultK: 0.3,  coinMul: 0.08, heat: 24 },
+  { hp: 80,  bossHp: 200000, goal: 28, cap: 20, alive: [26, 50], rate: [5.8, 7.8], size: 1.32, wind: 0.74, haste: 1.38, tough: 0.7,  swarm: 6, killK: 0.18, ultK: 0.2,  coinMul: 0.05, heat: 23 },
+  { hp: 190, bossHp: 520000, goal: 31, cap: 27, alive: [30, 54], rate: [6.6, 9],   size: 1.45, wind: 0.6,  haste: 1.52, tough: 0.8,  swarm: 7, killK: 0.14, ultK: 0.14, coinMul: 0.03, heat: 20 },
 ];
 /** 各 Boss 自己写死的基准血量，用来换算成"第几站该有多硬" */
 const BOSS_BASE = { kingslime: 1500, treant: 2600, sandworm: 3600, swordsaint: 4600, demonking: 6500 };

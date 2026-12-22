@@ -209,10 +209,11 @@ export class Powers {
     if (n && this.take('spread', 5, 8)) for (const o of G.enemies.list) if (o.alive && !(o.burnT > 0) && dist2(o.x, o.z, e.x, e.z) < r * r) { this.ignite(o); G.fx.burst(e.x, 0.8, e.z, { n: 3, color: 0xffb02e, ang: angOf(o.x - e.x, o.z - e.z), spread: 0.15, speed: [8, 14], up: [2, 4], size: [0.2, 0.36], shape: SH.streak, g: 6 }); if (--n <= 0) break; }
     if (s.burn >= 4 && this.take('pillar', 4, 3.5)) this.pillar(e.x, e.z);
   }
-  /** 饮血：攒够数回一颗心，满血时改喂剑。回血那一跳会把近处的怪震开 */
+  /** 饮血：攒够数回一颗心，满血或这座岛已经喝够了就改喂剑。回血那一跳会把近处的怪震开 */
   drink(n) {
     const G = this.G, s = G.stats, h = G.hero, sw = G.sword; if ((this.blood += n) < at(LV.leech.n, s.leech) || !this.take('beat', 1, 0.6)) return; // 杀得再快，也得等上一跳落下去
-    this.blood = 0; if (!h.heal(1)) { const g = sw.grow(0.9); G.audio.play('shard'); if (g > 0.05) G.fx.text(h.x, 2.4, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
+    if (this.sipAt !== G.stage.def) { this.sipAt = G.stage.def; this.sips = 0; }
+    this.blood = 0; if (this.sips < at(LV.leech.cap, s.leech) && h.heal(1)) this.sips++; else { const g = sw.grow(0.9); G.audio.play('shard'); if (g > 0.05) G.fx.text(h.x, 2.4, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
     const r = 2.2 + s.leech * 0.6 + this.L * 0.16; this.mark(K.heart, h.x, h.z, 0, r, r, 0.45, ROSE, PINK, { grow: true }); this.smite(this.circle(h.x, h.z, r), { kind: 'burst', dmg: this.base * at(LV.leech.beat, s.leech), x: h.x, z: h.z, knock: 1.5 }); this.snd('thud', 0.1, { pitch: 0.7 });
   }
 
