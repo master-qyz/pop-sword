@@ -16,7 +16,7 @@ class Particles {
     g.setAttribute('iPos', this.aPos); g.setAttribute('iCol', this.aCol); g.setAttribute('iMisc', this.aMisc); g.setAttribute('iVel', this.aVel);
     this.geo = g;
     const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, // 拉长火花的面朝向不定
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
       vertexShader: /* glsl */`
         attribute vec4 iPos, iCol, iMisc; attribute vec3 iVel;
@@ -95,8 +95,8 @@ class Particles {
 class Decals {
   constructor(scene) { this.scene = scene; this.pool = []; this.live = []; this.geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); }
   get() {
-    let d = this.pool.pop();
-    if (!d) {
+    let res = this.pool.pop();
+    if (!res) {
       const m = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         uniforms: { uC: { value: new THREE.Color() }, uT: { value: 0 }, uK: { value: 0 }, uP: { value: new THREE.Vector4() }, uA: { value: 1 }, uS: { value: new THREE.Vector2(1, 1) } },
@@ -124,8 +124,10 @@ class Decals {
       });
       const mesh = new THREE.Mesh(this.geo, m);
       mesh.renderOrder = 5;
-      d = { mesh, u: m.uniforms };
+      res = { mesh, u: m.uniforms };
     }
+    // 句柄每次新建：旧句柄的 cancelled 不会误伤已被复用的贴花
+    const d = { mesh: res.mesh, u: res.u };
     this.scene.add(d.mesh);
     this.live.push(d);
     d.t = 0; d.cancelled = false; d.follow = null; d.onDone = null; d.u.uA.value = 1;

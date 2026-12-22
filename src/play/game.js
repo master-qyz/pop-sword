@@ -46,7 +46,7 @@ export class Game {
     this.loadStage(STAGES[Math.min(STAGES.length - 1, this.unlocked() - 1)]);
     this.refreshStats(); G.hero.reset(0, 2); G.sword.reset(); G.powers.reset();
     G.sword.len = G.sword.best = 9; G.sword.checkTier();
-    G.view.override = { x: 0, y: 1.6, z: 2, dist: 15, pitch: 0.4, yaw: 0.5, k: 2.2 };
+    G.view.override = { x: 0, y: 1.6, z: 2, dist: 15, pitch: 0.24, yaw: 0.5, k: 2.2 };
     this.setState('title'); G.ui.hud(false); G.ui.show('title'); G.audio.music('title');
   }
   unlocked() { const s = this.G.save.data.stages; let n = 1; for (let i = 0; i < STAGES.length; i++) if (s[STAGES[i].id]?.cleared) n = i + 2; return Math.min(n, STAGES.length); }
@@ -69,7 +69,7 @@ export class Game {
 
   // ———————————— 经验与升级 ————————————
   addXp(v) {
-    const r = this.G.run; r.xp += v * this.G.stats.xpMul;
+    const r = this.G.run; r.xp += v * this.G.stats.xpMul / (this.G.stage.def.xpK ?? 1);
     while (r.xp >= xpNeed(r.lvl)) { r.xp -= xpNeed(r.lvl); r.lvl++; r.pending++; }
   }
   openLevelUp() {
@@ -99,7 +99,7 @@ export class Game {
   // ———————————— 结束 ————————————
   onHeroDeath() { const G = this.G; this.setState('over'); this.overT = 1.9; G.time.slow(0.2, 1.2); G.audio.play('death'); G.audio.music(null); G.debris; G.fx.pop(G.hero.x, 1, G.hero.z, 0xff3b4e, 3); G.hero.visible(false); G.sword.visible(false); }
   onBossDown() {
-    if (this.G.director.onBossDown?.()) { this.setState('play'); return; } // 无尽模式继续
+    if (this.G.director.onBossDown?.()) { this.G.input.reset(); this.setState('play'); return; } // 无尽模式继续
     this.setState('win'); this.overT = 1.6; this.G.audio.music(null); this.G.audio.play('victory');
   }
   finish(win) {

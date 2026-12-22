@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TIERS } from '../content/tiers.js';
 import { outlineMat, toonMesh } from '../render/toon.js';
 import { clamp } from '../core/util.js';
+import { dressSword } from '../content/swords.js';
 
 const N = 60;             // 截面数
 const V = 8;              // 每截面顶点（菱形四个面 × 2）
@@ -113,7 +114,8 @@ export class SwordMesh {
     this.mat.uniforms.uLen.value = len;
     const hs = clamp(1 + (len - 3) * 0.035, 0.9, 2.2);
     this.hilt.scale.setScalar(hs);
+    dressSword(this, len, widthK, bend); // 竹节、面包等立体刃身
   }
 
-  dispose() { this.parent.remove(this.group); this.geo.dispose(); this.mat.dispose(); }
+  dispose() { this.dress?.dispose(); this.dress = null; this.parent.remove(this.group); this.geo.dispose(); this.mat.dispose(); }
 }

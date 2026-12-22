@@ -41,7 +41,7 @@ Three.js r185（`vendor/`），纯 ES 模块，无构建步骤。`node tools/ser
 敌人实例常用字段：`x z y yOff ang tiltX tiltZ squash scale r h hp state st cd t stun elite warn`。
 
 ### 总线事件 `G.bus.on(type, fn)`
-`state{state,prev} stageStart(def) tier{tier,first,down} hit{t,hit,res} kill{e,hit} cut(prop) landmark(prop) combo(n) comboEnd(n) multikill(n) swing(w) swingEnd(w) thrust(T) dash(d) dashEnd(d) ult ultReady parry(shot) prehurt{dmg,cancel} hurt{dmg,lost} predeath{cancel} heal(n) perk(id) coin(v) elite(def) bossWarn(bossInfo) boss(boss) finisher{phase,len,boss} inputmode(mode) stick(stick) hidden`
+`state{state,prev} stageStart(def) tier{tier,first,down} hit{t,hit,res} kill{e,hit} cut(prop) landmark(prop) combo(n) comboEnd(n) multikill(n) swing(w) swingEnd(w) thrust(T) dash(d) dashEnd(d) ult ultReady parry(shot) prehurt{dmg,cancel} hurt{dmg,lost} predeath{cancel} heal(n) perk(id) coin(v) elite(def) bossWarn(bossInfo) boss(boss) finisher{phase,len,boss} inputmode(mode) stick(stick) hidden nav('left'|'right'|'up'|'down'|'ok'|'back'|'alt') clash{boss,lost,n} bossPhase{boss,phase} sever{boss,hand}`
 
 ### UI 接口（`src/ui/ui.js` 的 `class UI`，构造参数 G）
 - `show(name, data)`：全屏面板，`null` 关闭。name：`title stages forge swords settings help pause levelup{choices:[{perk,lv}]} result(res) ending`。

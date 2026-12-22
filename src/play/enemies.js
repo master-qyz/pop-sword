@@ -51,7 +51,7 @@ export class Enemies {
     e.vx += kx * kb; e.vz += kz * kb;
     if (!e.elite && (e.def.weight ?? 1) < 2.5) { e.stun = Math.max(e.stun, 0.22); if (e.state === 'wind' && !e.def.armor) this.cancel(e); }
     if (e.hp <= 0) { this.kill(e, hit); return { killed: true }; }
-    G.fx.burst(e.x, e.h * 0.5, e.z, { n: 3, color: e.def.color, ang: hit.dir, spread: 0.8, speed: [3, 8], size: [0.08, 0.18] });
+    G.fx.burst(e.x, e.y + e.yOff + e.h * 0.5, e.z, { n: 3, color: e.def.color, ang: hit.dir, spread: 0.8, speed: [3, 8], size: [0.08, 0.18] });
     return {};
   }
 
@@ -65,14 +65,14 @@ export class Enemies {
     const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1);
     this.removeTarget(e);
     this.matrix(e, M);
-    const c = new THREE.Color(e.def.color);
+    const c = new THREE.Color(e.def.color), fy = e.y + e.yOff + e.h * 0.5;
     if (hit && hit.kind !== 'silent') {
       const n = hit.kind === 'thrust' ? { x: Math.cos(hit.ang), y: 0.15, z: -Math.sin(hit.ang) } : { x: rand(-0.5, 0.5), y: 1, z: rand(-0.5, 0.5) };
       const pt = { x: e.x, y: e.y + e.yOff + e.h * rand(0.36, 0.62), z: e.z };
       G.debris.cut(e.arch, M, pt, n, { dir: hit.dir, power: clamp(0.8 + (hit.amount / e.maxHp) * 0.08, 0.8, 1.5) * (e.elite ? 0.8 : 1), life: e.elite ? 1.8 : undefined });
-      G.fx.pop(e.x, e.h * 0.5, e.z, e.def.juice ?? e.def.color, e.elite ? 2.6 : 1);
-      if (hit.dir !== undefined) G.fx.spark(e.x, e.h * 0.5, e.z, hit.dir, 0xffffff, 3);
-    } else G.fx.puff(e.x, e.h * 0.5, e.z, 5, c, 0.6);
+      G.fx.pop(e.x, fy, e.z, e.def.juice ?? e.def.color, e.elite ? 2.6 : 1);
+      if (hit.dir !== undefined) G.fx.spark(e.x, fy, e.z, hit.dir, 0xffffff, 3);
+    } else G.fx.puff(e.x, fy, e.z, 5, c, 0.6);
     if (!hit || hit.kind !== 'silent') {
       if (!e.minion) G.run.kills++; else G.run.kills += 0.25;
       const st = G.stage?.def ?? {};

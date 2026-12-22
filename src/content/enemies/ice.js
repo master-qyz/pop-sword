@@ -175,11 +175,10 @@ export function register(arch) {
 const G0 = 2.05; // 举过头顶的高度
 /** 起手就把雪球举在头上：既是预警，也能提前斩碎。出手后走抛物线，空中不碰人，落地才算 */
 function snowball(e, G) {
-  const k = e.scale, s = G.shots.fire({ x: e.x, z: e.z, y: G0 * k, ang: e.ang, speed: 0, color: 0xdff1ff, arch: 'snowball', scale: 0.05, life: 9, spin: 5, fly: 0, k });
+  const k = e.scale, s = G.shots.fire({ x: e.x, z: e.z, y: G0 * k, ang: e.ang, speed: 0, color: 0xdff1ff, arch: 'snowball', scale: 0.05, life: 9, spin: 5, fly: 0, k, air: true, r: 0.45 });
   s.onEnd = (q) => { q.r = 0.4; if (q.fly && q.t >= q.life) splash(q.x, q.z, 1.5 * k, G); };
   every(G, () => {
     if (!G.shots.list.includes(s)) { unwarn(s); return true; }
-    s.r = -G.hero.r * G.hero.scale / 0.8; // 抵消主角半径：飞行途中不判定碰撞，但仍可被剑斩碎
     if (s.fly) { const p = clamp(s.t / s.fly, 0, 1); s.y = G0 * k * (1 - p) + 4 * s.top * p * (1 - p) + 0.3 * p; return false; }
     if (!e.alive || e.state !== 'wind') { G.shots.list.splice(G.shots.list.indexOf(s), 1); G.fx.puff(s.x, s.y, s.z, 4, W, 0.4 * k); return true; }
     const p = ease.outBack(clamp(e.st / 0.5, 0, 1));

@@ -12,7 +12,7 @@ export class Shots {
   }
   clear() { this.list.length = 0; }
   /**
-   * o: { x, z, y, ang, speed, r, dmg, color, life, arch(可选自定义原型), spin, friendly, pierce, onHit(target), onEnd(s), homing, accel, solid(不可斩), arc:{h}（抛物线） }
+   * o: { x, z, y, ang, speed, r, dmg, color, life, arch(可选自定义原型), spin, friendly, pierce, onHit(target), onEnd(s), homing, accel, solid(不可斩), air:true（抛物线，空中不碰主角） }
    */
   fire(o) {
     const s = { y: 0.9, r: 0.25, dmg: 1, life: 4, speed: 8, color: 0xff5aa0, t: 0, hits: null, ...o };
@@ -48,7 +48,7 @@ export class Shots {
           const rr = s.r + t.r;
           if (dist2(s.x, s.z, t.x, t.z) < rr * rr) { s.onHit?.(t, s); if (s.pierce) s.hits.add(t); else { dead = true; break; } }
         }
-      } else if (h.alive) {
+      } else if (h.alive && !s.air) {
         const rr = s.r * 0.8 + h.r * h.scale;
         if (dist2(s.x, s.z, h.x, h.z) < rr * rr && h.hurt(s.dmg, s.x - Math.sin(s.ang), s.z - Math.cos(s.ang))) dead = true;
       }

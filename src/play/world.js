@@ -1,6 +1,7 @@
 // 世界：浮岛地形、小路与水面、草地、可斩物、碰撞与查询。关卡内容来自 content/stages/*.js 的 build(w, rng)。
 import * as THREE from 'three';
 import { PROPS } from '../content/props.js';
+import { BAL } from '../content/balance.js';
 import { Decor } from '../content/decor.js';
 import { SliceBatch } from '../render/batch.js';
 import { gradientMap, outlineMat, shared } from '../render/toon.js';
@@ -258,8 +259,8 @@ export class World {
     if (big && !o.quiet) G.time.hitstop(0.02 + def.tier * 0.012);
     // 奥义一招扫半座岛：风景只给四分之一生长，否则会自己滚雪球；复生的东西奖励打折，不能刷
     const again = p.again ? 0.4 : 1;
-    G.sword.grow((def.grow ?? 0.03) * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.addUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
-    G.pickups.drop(p.x, p.z, { xp: (def.xp ?? 0) * again, coin: def.coin && (big || Math.random() < 0.4) ? def.coin * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? (Math.random() < 0.012 * (1 + def.tier) ? 1 : 0) });
+    G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.addUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
+    G.pickups.drop(p.x, p.z, { xp: (def.xp ?? 0) * BAL.propXp * again, coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? (Math.random() < 0.012 * (1 + def.tier) ? 1 : 0) });
     G.run.cuts++;
     if (def.landmark) {
       G.run.landmarks++; if (!o.quiet) { G.time.slow(0.3, 0.35); G.view.zoomPunch(0.12); }
@@ -436,7 +437,7 @@ class Grass {
         if (Math.random() < 0.008) G.pickups.add('coin', T.x, T.z, 1);
       }
     }
-    if (cut) { this.dirty = true; G.sword.grow(0.0012 * Math.min(cut, 25)); G.audio.play('grass', { n: cut }); }
+    if (cut) { this.dirty = true; G.sword.grow(BAL.grassGrow * Math.min(cut, 25)); G.audio.play('grass', { n: cut }); }
   }
   /** 轮流让 n 株被割掉的草长回来 */
   regrow(n) { for (let k = 0; k < 400 && n > 0; k++) { const i = this.ri = (this.ri + 1) % this.n; if (!this.up[i]) { this.up[i] = 1; this.a.array[i * 4 + 2] /= 0.22; this.dirty = true; n--; } } }

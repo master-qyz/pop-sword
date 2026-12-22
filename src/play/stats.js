@@ -23,7 +23,7 @@ export const BASE = {
   spin: 1,            // 第三式旋转圈数
   back: 0,            // 双刃：背剑长度比例
   // 下列为触发型天赋等级，由 play/powers.js 消费
-  wave: 0, chain: 0, burn: 0, frost: 0, boom: 0, leech: 0, orbit: 0, shadow: 0, quake: 0, guard: 0,
+  wave: 0, chain: 0, burn: 0, frost: 0, boom: 0, leech: 0, orbit: 0, shadow: 0, quake: 0, guard: 0, revive: 0, bread: 0,
 };
 
 export function computeStats(G) {

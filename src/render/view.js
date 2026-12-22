@@ -101,8 +101,8 @@ export class View {
     cam.lookAt(f.x + kx, f.y, f.z + kz);
     cam.rotateZ(nr * this.trauma * this.trauma * 0.025);
 
-    this.scene.fog.near = this.dist * this.fogK[0];
-    this.scene.fog.far = this.dist * this.fogK[1];
+    this.scene.fog.near = Math.max(this.dist * this.fogK[0], 45);
+    this.scene.fog.far = Math.max(this.dist * this.fogK[1], 150);
     // 描边随视距变细，保证远景干净
     shared.uOutPx.value = clamp(62 / this.dist, 0.9, 2.6) * this.dpr;
     // 阴影相机跟随，范围随视野放大

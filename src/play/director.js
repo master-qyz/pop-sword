@@ -29,6 +29,7 @@ export class Director {
       if (d.endless && G.run.kills >= this.seasonAt) this.season();
       this.runWaves(dt, p);
     } else if (this.phase === 'warn') {
+      BOSSES[d.boss].cls.prewarm?.(); BOSSES[d.boss].cls.warm?.(); // 警告期间备好模型，登场不卡
       if ((this.bossT -= dt) <= 0) this.spawnBoss();
     } else if (this.phase === 'boss') this.boss?.update(dt);
   }

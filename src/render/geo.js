@@ -62,7 +62,7 @@ export function merge(parts) {
       col[i * 3] = C.r + (C2.r - C.r) * t; col[i * 3 + 1] = C.g + (C2.g - C.g) * t; col[i * 3 + 2] = C.b + (C2.b - C.b) * t;
     }
     g.applyMatrix4(M);
-    if (M.determinant() < 0) flip(g);
+    if (M.determinant() < 0) { flip(g); for (let i = 0; i < col.length; i += 9) for (let j = 0; j < 3; j++) { const t = col[i + 3 + j]; col[i + 3 + j] = col[i + 6 + j]; col[i + 6 + j] = t; } }
     geos.push({ pos: g.attributes.position.array, nor: g.attributes.normal.array, col, smo: smoothNormals(g) });
     total += n;
   }

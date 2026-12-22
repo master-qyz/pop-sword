@@ -15,10 +15,10 @@ export default {
   ground: { top: 0x7ed957, top2: 0x68c94c, top3: 0xa4e86a, edge: 0x4fae3e, rim: 0xb8f07a, side: 0xc08050, side2: 0x8a5540, deep: 0x8fd0ee, path: 0xf0d49a, path2: 0xc89a58, water: 0x5fd4fa, water2: 0x3aa8f0 },
   grass: { n: 6200, c0: 0x3d9e3f, c1: 0x9bec5a, c2: 0xffe45c, h: 1 },
   finisher: { pitch: 0.25 },
-  music: 'meadow', growL0: 6, hpMul: 1, bossHpMul: 1, coinMul: 1, goalLen: 10,
+  music: 'meadow', growL0: 4.8, xpK: 1, hpMul: 1, bossHpMul: 1.15, coinMul: 1, goalLen: 12,
   // 导演参数：quota 为召出 Boss 所需击杀；alive 为场上同时存在数；
   // rate 为刷怪速率（只/秒，随进度从前到后）；regrow 为风景被砍后几秒重新冒出来（地标除外）；table 按进度(0-1)解锁：{ id, w 权重, from, to, n:[最少,最多] 一群几只, form 队形, max 同屏上限 }
-  quota: 160, alive: [11, 32], rate: [2.1, 3.0], regrow: 34,
+  quota: 300, alive: [11, 32], rate: [2.1, 3.0], regrow: 34,
   table: [{ id: 'slime', w: 5, from: 0, n: [5, 9] }, { id: 'goblin', w: 4, from: 0.12, n: [4, 7], form: 'arc' }, { id: 'shroom', w: 1.8, from: 0.35, n: [2, 4], max: 7 }],
   elites: [0.38, 0.76],
   boss: 'kingslime',
