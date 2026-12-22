@@ -27,11 +27,14 @@ export class Input {
     this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.touchAttack = false;
-    /** 自动攻击：触屏默认开启 */
-    this.auto = this.mode === 'touch';
+    this.navDir = null; this.navT = 0; this.padOff = false;
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
     this.bind();
   }
+
+  /** 自动攻击：玩家没设置过时，触屏默认开启；改动即写入存档 */
+  get auto() { return this.G.save.data.settings.auto ?? this.mode === 'touch'; }
+  set auto(v) { this.G.save.data.settings.auto = v; this.G.save.write(); }
 
   bind() {
     addEventListener('keydown', (e) => {
@@ -47,7 +50,7 @@ export class Input {
     addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) this.keys.delete(k); });
     addEventListener('blur', () => this.reset());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.reset(); this.G.bus.emit('hidden'); } });
-    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return this.stickMove(e);
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
@@ -56,6 +59,7 @@ export class Input {
     this.el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') { this.setMode('touch'); return this.stickDown(e); }
       this.setMode('mouse');
+      try { this.el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } // 拖出窗口松手也能收到
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
       if (e.button === 0) { this.mouse.down = true; this.taps++; this.edges.add('attack'); }
       if (e.button === 2) this.edges.add('thrust');
@@ -72,14 +76,13 @@ export class Input {
   setMode(m) {
     if (this.mode === m) return;
     this.mode = m;
-    if (m === 'touch') this.auto = true;
     this.G.bus.emit('inputmode', m);
   }
 
-  // —— 触屏左侧浮动摇杆：画布上任意位置按下即为摇杆原点 ——
+  // —— 触屏：左侧六成是浮动摇杆（按下处即原点）；右侧空白处点一下当作挥剑，按钮没点准也不会变成走路 ——
   stickDown(e) {
     this.taps++;
-    if (this.stick.id !== null) return;
+    if (this.stick.id !== null || e.clientX > innerWidth * 0.6) { this.edges.add('attack'); return; }
     Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
     this.G.bus.emit('stick', this.stick);
   }
@@ -119,9 +122,9 @@ export class Input {
     let attack = this.keys.has('attack') || this.mouse.down || this.touchAttack;
     if (this.stick.x || this.stick.y) { x = this.stick.x; z = this.stick.y; }
 
-    const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
+    const pad = this.gamepad();
     if (pad) {
-      const [lx, ly, rx, ry] = pad.axes;
+      const [lx = 0, ly = 0, rx, ry] = pad.axes;
       const dead = 0.22;
       if (Math.hypot(lx, ly) > dead) { x = lx; z = ly; this.setMode('pad'); }
       if (Math.hypot(rx || 0, ry || 0) > 0.35) { aim = angOf(rx, ry); this.setMode('pad'); }
@@ -131,6 +134,7 @@ export class Input {
       for (const k in cur) if (cur[k] && !prev[k]) { this.edges.add(k); this.setMode('pad'); if (k === 'attack' || k === 'dash') this.taps++; }
       if (cur.attack) attack = true;
       this.padPrev = cur;
+      this.padNav(lx, ly, b, prev, cur);
     }
 
     const l = Math.hypot(x, z);
@@ -144,6 +148,22 @@ export class Input {
     }
     this.aim = aim;
     this.attack = attack;
+  }
+
+  /** 沙盒 iframe 可能禁用手柄接口并抛错，抛过一次就不再读 */
+  gamepad() {
+    if (this.padOff || !navigator.getGamepads) return null;
+    try { for (const p of navigator.getGamepads()) if (p?.connected) return p; } catch { this.padOff = true; }
+    return null;
+  }
+  /** 手柄操作菜单：总线事件 'nav'，值为 left/right/up/down/ok/back/alt；方向按住会连发 */
+  padNav(lx, ly, b, prev, cur) {
+    const d = b(14) || lx < -0.6 ? 'left' : b(15) || lx > 0.6 ? 'right' : b(12) || ly < -0.6 ? 'up' : b(13) || ly > 0.6 ? 'down' : null;
+    const now = this.G.time.real;
+    if (d && (d !== this.navDir || now > this.navT)) { this.navT = now + (d !== this.navDir ? 0.4 : 0.14); this.G.bus.emit('nav', d); }
+    this.navDir = d;
+    const p = prev.nav ?? {}, n = cur.nav = { ok: b(0), back: b(1), alt: b(3) };
+    for (const k in n) if (n[k] && !p[k]) { this.setMode('pad'); this.G.bus.emit('nav', k); }
   }
 
   groundPoint(px, py) {
