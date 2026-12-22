@@ -18,6 +18,7 @@ export class Shots {
     const s = { y: 0.9, r: 0.25, dmg: 1, life: 4, speed: 8, color: 0xff5aa0, t: 0, hits: null, ...o };
     if (!this.colors.has(s.color)) this.colors.set(s.color, new THREE.Color(s.color));
     s.c = this.colors.get(s.color);
+    if (!s.friendly) s.by ??= this.G.enemies.acting;
     if (s.pierce) s.hits = new Set();
     this.list.push(s);
     return s;
@@ -50,6 +51,7 @@ export class Shots {
         }
       } else if (h.alive && !s.air) {
         const rr = s.r * 0.8 + h.r * h.scale;
+        G.enemies.acting = s.by;
         if (dist2(s.x, s.z, h.x, h.z) < rr * rr && h.hurt(s.dmg, s.x - Math.sin(s.ang), s.z - Math.cos(s.ang))) dead = true;
       }
       if (dead) { const j = this.list.indexOf(s); if (j < 0) continue; this.list.splice(j, 1); s.onEnd?.(s); if (!s.friendly) G.fx.puff(s.x, s.y, s.z, 2, s.color, s.r); }

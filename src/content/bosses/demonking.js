@@ -244,12 +244,12 @@ export class DemonKing extends Boss {
   sever(q, hit) {
     const G = this.G; q.alive = false; q.mode = 'gone'; q.part.alive = false; q.mesh.updateWorldMatrix(true, false);
     const a = q.ang, dir = hit.dir ?? a, w = { x: q.x - Math.sin(a) * 0.6 * this.k, y: q.y + 0.7, z: q.z - Math.cos(a) * 0.6 * this.k };
-    G.debris.cut(G.arch.get('demonhand' + q.i), q.mesh.matrixWorld, w, { x: Math.sin(a), y: 0.35, z: Math.cos(a) }, { dir, power: 1.9, life: 2.6, big: true, onLand: (d) => { G.fx.stars(d.pos.x, 1, d.pos.z, 8); G.pickups.drop(d.pos.x, d.pos.z, { xp: 10, coin: 12 }); } });
+    G.debris.cut(G.arch.get('demonhand' + q.i), q.mesh.matrixWorld, w, { x: Math.sin(a), y: 0.35, z: Math.cos(a) }, { dir, power: 1.9, life: 2.6, big: true, onLand: (d) => { G.fx.stars(d.pos.x, 1, d.pos.z, 8); G.pickups.drop(d.pos.x, d.pos.z, { coin: 12 }); } });
     q.mesh.visible = false; G.time.hitstop(0.14); G.time.slow(0.2, 0.55); G.view.shake(0.8); G.view.zoomPunch(0.12); G.audio.play('bosssplit', { x: q.x }); G.audio.play('slice', { n: 8, tip: true, x: q.x });
     G.fx.pop(q.x, 1.6, q.z, 0xff5ab0, 5); G.fx.ring(q.x, q.z, 9, { color: 0xff5ab0, life: 0.5 }); G.fx.burst(q.x, 1.4, q.z, { n: 26, colors: [0xffffff, 0xff5ab0, 0xb45cff], ang: dir, spread: 0.6, speed: [8, 24], up: [2, 10], size: [0.25, 0.55], shape: 6 });
-    const s = G.sword, L0 = G.stage?.def.growL0 ?? 8, g = s.grow(1.5 * (1 + (s.len / L0) ** 1.35)); s.addUlt(0.15); G.pickups.shards(q.x, q.z, 1.6);
+    const s = G.sword, g = s.gain(1.5); s.addUlt(0.15); G.pickups.shards(q.x, q.z, 1.6);
     G.fx.text(q.x, 4, q.z, '断掌！', { size: 44, color: '#ffe14a', life: 1.2, pop: 2 }); G.fx.text(G.hero.x, 2.8 * G.hero.scale, G.hero.z, `+${g.toFixed(1)} 米`, { size: 28, color: '#9ff0ff', life: 1.1 });
-    G.pickups.drop(q.x, q.z, { xp: 14, coin: 10, heart: 1 }); G.bus.emit('sever', { boss: this, hand: q.i });
+    G.pickups.drop(q.x, q.z, { coin: 10, heart: 1 }); G.bus.emit('sever', { boss: this, hand: q.i });
     if (['drift', 'slap', 'summon', 'spiral'].includes(this.state)) { this.slaps = 0; for (const o of this.hands) if (o.mode === 'raise') { o.mode = 'idle'; } this.clearWarns(); this.open = 1.5; this.set('stun'); G.audio.play('roar', { x: this.x }); }
   }
 
@@ -339,7 +339,7 @@ export class DemonKing extends Boss {
   eclipse() {
     const G = this.G; this.plan = 0; this.open = 0; this.beamOn = 0; this.slaps = 0; this.clearWarns(); this.y = 0; this.rocks.length = 0; for (const s of this.shocks) s.stop(); G.shots.clear(); G.enemies.popAll(true); this.set('eclipse'); this.big = true;
     for (const q of this.hands) if (q.mode !== 'gone') q.mode = 'idle';
-    G.time.slow(0.25, 0.6); G.view.shake(0.5); G.audio.play('roar', { x: this.x }); this.say('月亮……归我了！', { size: 38 }); G.pickups.drop(this.x, this.z + 3, { xp: 24, coin: 18, heart: 1 });
+    G.time.slow(0.25, 0.6); G.view.shake(0.5); G.audio.play('roar', { x: this.x }); this.say('月亮……归我了！', { size: 38 }); G.pickups.drop(this.x, this.z + 3, { coin: 18, heart: 1 });
     G.bus.emit('bossPhase', { boss: this, phase: 1 });
   }
   eclipsing(dt) {

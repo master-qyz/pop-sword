@@ -32,7 +32,7 @@ export class Boss {
     const G = this.G;
     G.fx.burst(t.x, Math.min(t.h * 0.6, 2.5), t.z, { n: 5, color: this.o.color ?? 0xffffff, ang: hit.dir, spread: 0.9, speed: [4, 11], size: [0.12, 0.26] });
     this.onDamage?.(hit, t);
-    if (Math.random() < 0.18) G.pickups.drop(t.x, t.z, { xp: 1.5, coin: 1 });
+    if (Math.random() < 0.18) G.pickups.drop(t.x, t.z, { coin: 1 });
     if (this.hp <= 0) this.defeat();
     return { killed: false };
   }

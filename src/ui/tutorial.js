@@ -1,5 +1,4 @@
-// 第一关情境提示：做到了就消失，做过的记在 save.data.seen，不再出现。
-import { STAGES } from '../content/stages/index.js';
+// 头两座岛的情境提示：做到了就消失，做过的记在 save.data.seen，不再出现。
 import { icon } from './icons.js';
 import { h, setCls, anim } from './dom.js';
 
@@ -8,12 +7,12 @@ const k = (...a) => a.map((t) => `<kbd>${t}</kbd>`).join('');
 const STEPS = [
   { id: 'move', html: { mouse: `${k('W', 'A', 'S', 'D')}走两步`, pad: `${k('左摇杆')}走两步`, touch: `${icon('tap')}左边拖一拖，走两步` }, done: (s) => s.dist > 4 },
   { id: 'attack', html: { mouse: `${icon('mouseL')}按住左键，朝鼠标砍`, pad: `按住${k('RT')}挥剑`, touch: `按住${icon('sword')}挥剑，靠近也会自动砍` }, done: (s) => s.swing >= 2 },
-  { id: 'grow', html: { mouse: '砍中一下，剑就长一截' }, point: true, wait: (s) => s.hit >= 1, done: () => true, free: true, must: true, min: 3 },
-  { id: 'tip', html: { mouse: `${icon('tip')}用剑尖砍：更疼，长得更快` }, wait: (s) => s.hit >= 12, done: (s) => s.tip - s.tip0 >= 3, must: true, min: 3, max: 10 },
+  { id: 'skewer', html: { mouse: `${icon('mouseR')}右键，把怪串到剑上`, pad: `按${k('LT')}，把怪串到剑上`, touch: `点${icon('thrust')}，把怪串到剑上` }, wait: (s) => s.hit >= 3, done: (s) => s.skewer >= 1 },
+  { id: 'merge', html: { mouse: '三只一样颜色的挨着，就合体' }, done: (s) => s.merge >= 1, max: 40 },
+  { id: 'full', html: { mouse: `孔满了：按住${k('E')}，把剑尖那只甩出去`, pad: `孔满了：按住${k('B')}，把剑尖那只甩出去`, touch: `孔满了：按住${icon('slam')}，把剑尖那只甩出去` }, wait: (s) => s.full >= 1, done: (s) => s.throw >= 1, free: true, max: 12 },
   { id: 'dash', html: { mouse: `${k('空格')}闪避，这一下打不着你`, pad: `${k('A')}闪避，这一下打不着你`, touch: `点${icon('dash')}闪避，这一下打不着你` }, done: (s) => s.dash >= 1, max: 7 },
-  { id: 'thrust', html: { mouse: `${icon('mouseR')}右键突刺，一戳一串`, pad: `${k('B')}突刺，一戳一串`, touch: `点${icon('thrust')}突刺，一戳一串` }, done: (s) => s.thrust >= 1, max: 14 },
-  { id: 'stop', html: { mouse: `${icon('hourglass')}停手太久，剑会缩回去` }, wait: (s, G) => G.sword.hold <= 0 && G.sword.len < G.sword.best - 0.4, free: true, max: 4.5 },
-  { id: 'broke', html: { mouse: `${icon('blood')}挨打会断剑，碎片能捡回来` }, wait: (s) => s.hurt >= 1, free: true, max: 5 },
+  { id: 'broke', html: { mouse: `${icon('blood')}剑尖被打掉了，快去捡，晚了有怪来抢` }, wait: (s) => s.lost >= 1, done: (s) => s.back >= 1, free: true, max: 8 },
+  { id: 'soul', html: { mouse: `${icon('star')}发光的三只砍不死，串一只走，另外两只会跑` }, wait: (s) => s.soul >= 1, free: true, must: true, min: 4, max: 9 },
   { id: 'ult', html: { mouse: `剑意满了，${k('Q')}放「万丈」`, pad: `剑意满了，${k('Y')}放「万丈」`, touch: `剑意满了，点${icon('aura')}放「万丈」` }, wait: (s, G) => G.sword.ult >= 1, done: (s) => s.ult >= 1, free: true, max: 20 },
 ];
 
@@ -23,12 +22,13 @@ export class Tutorial {
     this.el = h('<div class="tut"><div class="tin"></div></div>'); this.in = this.el.firstChild; ui.hudView.el.append(this.el);
     const on = (t, f) => G.bus.on(t, f), s = this.s = {};
     on('stageStart', (d) => this.start(d));
-    on('swing', () => s.swing++); on('hit', (e) => { s.hit++; if (e.hit.tip) s.tip++; }); on('dash', () => s.dash++); on('thrust', () => s.thrust++); on('ult', () => s.ult++); on('hurt', () => s.hurt++);
+    on('swing', () => s.swing++); on('hit', (e) => { s.hit++; if (e.hit.tip) s.tip++; }); on('dash', () => s.dash++); on('ult', () => s.ult++);
+    on('skewer', () => s.skewer++); on('merge', () => s.merge++); on('beadfull', () => s.full++); on('throw', () => s.throw++); on('beadlost', (e) => e.bead && s.lost++); on('beadback', () => s.back++); on('soul', () => s.soul++);
     on('inputmode', () => { if (this.cur) this.fill(); });
   }
   start(def) {
-    const seen = this.G.save.data.seen; Object.assign(this.s, { swing: 0, hit: 0, tip: 0, dash: 0, thrust: 0, ult: 0, hurt: 0, dist: 0 });
-    this.left = STEPS.filter((q) => !seen['t_' + q.id]); this.on = def === STAGES[0] && this.left.length > 0;
+    const seen = this.G.save.data.seen; Object.assign(this.s, { swing: 0, hit: 0, tip: 0, dash: 0, ult: 0, dist: 0, skewer: 0, merge: 0, full: 0, throw: 0, lost: 0, back: 0, soul: 0 });
+    this.left = STEPS.filter((q) => !seen['t_' + q.id]); this.on = this.left.length > 0 && def.depth < 2;
     this.gap = 1.6; this.px = this.pz = 0; this.hide();
   }
   hide() { this.cur = null; setCls(this.el, 'on', false); setCls(this.ui.hudView.el, 'pointlen', false); }

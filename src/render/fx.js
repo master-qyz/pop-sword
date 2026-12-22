@@ -323,7 +323,7 @@ export class FX {
   /** 攻击预警。kind: circle(r) / sector(r, ang, half) / line(len, ang, half=半宽)。填满即触发 onDone；返回句柄可 .cancelled = true */
   warn(kind, x, z, o) {
     const d = this.decals.get(); d.mesh.renderOrder = 14; // 盖在自己的剑弧之上
-    d.kind = kind; d.life = o.life ?? 0.8; d.onDone = o.onDone; d.follow = o.follow ?? null;
+    d.kind = kind; d.life = (o.life ?? 0.8) * (this.G.enemies?.acting ? this.G.stage.def.wind ?? 1 : 1); d.onDone = o.onDone; d.follow = o.follow ?? null;
     d.u.uC.value.set(o.color ?? 0xff3355); d.u.uT.value = 0;
     d.mesh.rotation.y = o.ang ?? 0;
     if (kind === 'circle') { d.u.uK.value = 1; d.u.uS.value.set(o.r, o.r); d.mesh.position.set(x, 0.06, z); d.mesh.scale.set(o.r, 1, o.r); }

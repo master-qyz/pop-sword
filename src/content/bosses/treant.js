@@ -151,7 +151,7 @@ export function crushProps(G, x, z, r) {
 }
 
 /** 从 Boss 身上"偷"来的长度：抵消生长递减，实打实长出 m 米（再乘生长倍率）。返回实际增量 */
-export const stealLen = (G, m) => G.sword.grow(m * (1 + (G.sword.len / (G.stage?.def.growL0 ?? 8)) ** 1.35));
+export const stealLen = (G, m) => G.sword.gain(m);
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
 
@@ -382,7 +382,7 @@ export class Treant extends Boss {
     G.fx.text(this.x + Math.sin(dir) * 3.5, 1.4, this.z + 3.2, '斩落一截！', { size: 34, color: '#ffe14a', life: 1.1, pop: 1.9 });
     G.fx.text(G.hero.x, 3, G.hero.z, `剑长 +${g.toFixed(1)} 米`, { size: 24, color: '#9ff0ff', life: 1.2 });
     G.fx.text(this.x, this.height + 0.4, this.z, QUOTE[p - 1], { size: 24, color: '#ffd1d9', life: 1.5, vy: 1.2 });
-    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { xp: 14, coin: 14 }); G.pickups.drop(G.hero.x + 2, G.hero.z, { heart: 1 });
+    G.pickups.drop(this.x + Math.sin(dir) * 3, this.z + Math.cos(dir) * 3, { coin: 14 }); G.pickups.drop(G.hero.x + 2, G.hero.z, { heart: 1 });
     this.warn('circle', this.x, this.z, { r: 5, life: 0.58 });
     if (this.birdT < 0) this.birdT = 0;
   }

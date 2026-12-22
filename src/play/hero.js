@@ -104,7 +104,7 @@ export class Hero {
 
   reset(x, z) {
     Object.assign(this, { x, z, y: 0, vx: 0, vz: 0, face: 0, aimAng: 0, scale: 1, r: 0.42, alive: true, iframe: 0, dash: null, dashCd: 0, dashN: 1, step: 0, lean: 0, flash: 0, speedNow: 0, frozen: false, pose: null });
-    this.hp = this.maxHp = this.G.stats?.maxHp ?? 5;
+    this.hp = this.maxHp = this.G.stats?.maxHp ?? 4;
     this.scarf.snap(x, 1, z);
     this.visible(true);
   }
@@ -143,7 +143,7 @@ export class Hero {
     return true;
   }
 
-  /** 受伤：扣血 + 剑断一截（断片可捡回）。o.push 把主角推到离 (fx,fz) 至少这么远；o.iframe 无敌秒数 */
+  /** 受伤：扣血，剑断一截，剑尖那颗跟着飞出去（可捡回）。o.push 把主角推到离 (fx,fz) 至少这么远；o.iframe 无敌秒数 */
   hurt(dmg, fx, fz, o = {}) {
     const G = this.G;
     if (!this.alive || this.iframe > 0 || this.dash || G.game.state !== 'play') return false;
@@ -154,9 +154,8 @@ export class Hero {
     const a = angOf(this.x - fx, this.z - fz);
     const kick = Math.max(11, ((o.push ?? 0) - Math.hypot(this.x - fx, this.z - fz)) * 13);
     this.vx += Math.sin(a) * kick; this.vz += Math.cos(a) * kick;
-    const lost = G.sword.chip(G.stats.chipFrac);
-    if (lost > 0.1) G.pickups.shards(this.x, this.z, lost * 0.75);
-    G.sword.swing = null;
+    const lost = G.sword.chip(G.stats.chipFrac); G.beads.knock(fx, fz, lost);
+    G.sword.swing = G.sword.raise = null; G.run.killer = G.enemies.acting?.id ?? G.director.boss?.id ?? null;
     G.run.hurts++;
     G.time.hitstop(0.1); G.view.shake(0.55); G.audio.play('hurt');
     G.fx.burst(this.x, 1, this.z, { n: 14, color: 0xff4a5e, speed: [4, 11], up: [2, 7], size: [0.12, 0.28] });
@@ -179,7 +178,7 @@ export class Hero {
     const mx = ctl ? inp.move.x : 0, mz = ctl ? inp.move.z : 0, moving = Math.hypot(mx, mz);
 
     if (ctl) this.takeAim();
-    const spd = s.speed * (1 + Math.min(sw.shown, 40) * 0.02) * (sw.swing ? 0.78 : sw.thrust ? 0.4 : 1);
+    const spd = s.speed * (1 + Math.min(sw.shown, 40) * 0.02) * (sw.swing ? 0.8 : sw.thrust ? 0.45 : sw.raise ? 0.55 : 1);
     if (this.dash) {
       const d = this.dash; d.t += dt;
       const v = spd * 4.1;

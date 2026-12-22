@@ -51,6 +51,13 @@ const I = {
   clover: () => l('M34 38C36 48 42 55 50 58', '#1f8f4a', 5) + [[21, 20], [43, 20], [21, 41], [43, 41]].map((q) => c(q[0], q[1], 12.5, '#37d67a')).join('') + [[21, 20], [43, 20], [21, 41], [43, 41]].map((q) => c(q[0], q[1], 10.5, '#37d67a', 'stroke="none"')).join('') + n('M22 22H42V40H22Z', '#37d67a') + hi('M14 19C14 15 17 12 21 12', 4),
   hammer: () => `<g transform="rotate(-32 32 32)">${l('M32 28V62', '#a8562e', 7)}${p('M9 6H47L58 16V31H9Z', '#b9c6e6')}${n('M11.5 21H55.5V28.5H11.5Z', '#7f8fbf')}${p('M9 6H20V31H9Z', '#ffc21f')}</g>`,
   coin: () => c(32, 32, 26, '#ffc21f') + c(32, 32, 17, '#ffe27a', 'stroke="#e08a00" stroke-width="3.5"') + p('M27 22H37V42H27Z', '#e08a00', 'stroke="none"') + hi('M12 28C13 21 18 15 24 13', 4),
+  // —— 九种怪 ——
+  k_slime: () => p('M6 52C4 26 20 10 32 6C44 10 60 26 58 52C50 60 14 60 6 52Z', '#8fd0ff') + c(23, 36, 4.5, K, 'stroke="none"') + c(41, 36, 4.5, K, 'stroke="none"') + hi('M17 24C20 18 24 15 28 13'),
+  k_edge: () => sword('#d8ffc4', '#7fd45a'),
+  k_boom: () => I.bomb(), k_blood: () => I.blood(), k_rock: () => p('M4 58L20 22L30 42L40 8L60 58Z', '#ffd98a') + n('M40 8L60 58H46Z', '#d99a3a') + p('M4 58L20 22L30 42L40 8L60 58Z'),
+  k_bolt: () => I.bolt(), k_frost: () => I.snow(), k_fire: () => I.flame(), k_wave: () => I.wave(),
+  slam: () => l('M8 20C12 8 28 4 40 12', '#fff', 5) + p('M32 14L52 14L44 32Z', '#fff') + p(starD(44, 46, 17, 8, 6), '#ffd21f'),
+  ring: () => c(32, 32, 24, '#fff') + c(32, 32, 12, '#4a3d6e'),
   // —— 界面 ——
   skull: () => p(PATHS.skull, '#fff') + c(21, 30, 7, K, 'stroke="none"') + c(43, 30, 7, K, 'stroke="none"') + n('M32 36L27.5 44H36.5Z', K) + `<path d="M26 57V50M38 57V50" fill="none"/>`,
   crown: () => p(PATHS.crown, '#ffc21f') + n('M10.5 43H53.5L52 50.5H12Z', '#ff8a1f') + c(32, 38, 5, '#ff3b4e', 'stroke-width="3"'),

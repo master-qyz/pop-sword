@@ -1,20 +1,20 @@
-// 局内 HUD：剑长条（主角）、血量、经验、讨伐进度 / Boss 血条、连击、技能区与触屏按键。
+// 局内 HUD：剑长条与剑上的怪（主角）、血量、合体进度 / Boss 血条、连击、技能区与触屏按键。
 import { TIERS, tierOf } from '../content/tiers.js';
-import { PERKS } from '../content/perks.js';
+import { KINDS, RANK } from '../content/kinds.js';
 import { BOSSES } from '../content/bosses/index.js';
-import { xpNeed } from '../play/game.js';
 import { clamp, clamp01, damp, fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
-import { h, refs, setText, setCls, setVar, setScaleX, setScaleY, css, anim, POP, SHAKE, fmtTime } from './dom.js';
+import { h, refs, setText, setCls, setVar, setScaleX, setScaleY, css, anim, POP, SHAKE } from './dom.js';
 
 /** 连击评语：[起始连击, 评语, 颜色] */
 const PRAISE = [[10, '不错', '#ffffff'], [25, '漂亮', '#ffe14a'], [50, '割草机', '#ffb02e'], [90, '人形风车', '#ff7a2b'], [140, '停不下来', '#ff4a4a'], [220, '草都怕你', '#ff3f9a'], [320, '剑都烫手', '#d44bff'], [500, '你先歇会儿', '#7af6ff']];
 /** 按键提示随输入设备切换 */
 export const KEYS = {
-  mouse: { attack: '左键', thrust: '右键', dash: '空格', ult: 'Q' },
-  pad: { attack: 'RT', thrust: 'B', dash: 'A', ult: 'Y' },
-  touch: { attack: '', thrust: '', dash: '', ult: '' },
+  mouse: { attack: '左键', thrust: '右键', throw: 'E', dash: '空格', ult: 'Q' },
+  pad: { attack: 'RT', thrust: 'LT', throw: 'B', dash: 'A', ult: 'Y' },
+  touch: { attack: '', thrust: '', throw: '', dash: '', ult: '' },
 };
+const HOLD = new Set(['attack', 'thrust', 'throw']); // 按住持续生效的键
 const SEG = TIERS.length - 1 + 0.55; // 剑条总格数：每个剑阶一格，末尾留半格给"开天"之后
 /** 剑长 → 剑条占比（每个剑阶等宽，超过最后一阶后渐近到满） */
 export const barPos = (len) => {
@@ -28,16 +28,16 @@ export class Hud {
     this.el = h(`<div class="hud off">
       <div class="tl">
         <div class="hearts" data-r="hearts"></div>
-        <div class="lv"><b class="k" data-r="lv">1</b><div class="xp"><i data-r="xp"></i></div></div>
-        <div class="learnt" data-r="own"></div>
+        <div class="heat" data-r="heat"></div>
+        <div class="linkrow" data-r="links"></div>
       </div>
       <div class="tc">
-        <div class="quest" data-r="quest"><span class="cap k">讨伐</span><div class="qbar"><i data-r="qfill"></i></div><div class="qmarks" data-r="marks"></div><span class="qend" data-r="qend">${icon('crown')}</span></div>
-        <div class="endl" data-r="endl"><b class="k" data-r="time">0:00</b></div>
+        <div class="quest" data-r="quest"><span class="cap k">合体</span><div class="qbar"><i data-r="qfill"></i></div><div class="qmarks" data-r="marks"></div><span class="qend" data-r="qend">${icon('crown')}</span></div>
         <div class="boss" data-r="boss"><div class="bname"><b class="k" data-r="bname"></b><span class="k" data-r="btitle"></span></div><div class="bbar"><i class="lag" data-r="blag"></i><i class="hp" data-r="bhp"></i></div></div>
       </div>
       <div class="tr"><div class="cnt coin">${icon('coin')}<b class="k" data-r="coin">0</b></div><div class="cnt kill">${icon('skull')}<b class="k" data-r="kill">0</b></div><button class="pz" data-r="pause" aria-label="暂停">${icon('pause')}</button></div>
       <div class="combo" data-r="combo"><div class="cin" data-r="cin"><b class="k" data-r="cn">0</b><span class="k">连击</span></div><div class="ctime"><i data-r="ct"></i></div><em class="k" data-r="praise"></em></div>
+      <div class="beads" data-r="beads"></div>
       <div class="sbar" data-r="sbar">
         <div class="track" data-r="track">
           <div class="groove"></div>
@@ -50,7 +50,7 @@ export class Hud {
         <div class="lost k" data-r="lost"></div>
       </div>
       <div class="skills" data-r="skills">
-        ${this.skill('attack', 'sword', '斩')}${this.skill('thrust', 'thrust', '刺')}${this.skill('dash', 'dash', '闪')}${this.skill('ult', 'aura', '万丈')}
+        ${this.skill('attack', 'sword', '斩')}${this.skill('thrust', 'thrust', '串')}${this.skill('throw', 'slam', '甩')}${this.skill('dash', 'dash', '闪')}${this.skill('ult', 'aura', '万丈')}
       </div>
       <div class="stick" data-r="stick"><i data-r="knob"></i></div>
     </div>`);
@@ -63,7 +63,8 @@ export class Hud {
     on('hurt', (e) => this.onHurt(e));
     on('heal', () => anim(this.r.hearts, POP, 300));
     on('combo', (n) => this.onCombo(n)); on('comboEnd', () => { setCls(this.r.combo, 'on', false); this.praiseI = -1; });
-    on('perk', () => this.drawPerks());
+    for (const t of ['skewer', 'merge', 'link', 'beadlost', 'beadback', 'throw', 'tier']) on(t, () => { this.beadQ = null; });
+    on('goal', () => anim(this.r.qend, POP, 300)); on('heat', (n) => this.drawHeat(n)); on('beadfull', () => anim(this.r.beads, SHAKE, 320, { easing: 'linear' }));
     on('tier', (e) => this.onTier(e));
     on('coin', () => { if (this.popT <= 0) { this.popT = 0.09; anim(this.r.coin, POP, 180); } });
     on('ultReady', () => anim(this.sk.ult.el, [{ transform: 'scale(2.2)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }], 380));
@@ -85,9 +86,9 @@ export class Hud {
         try { el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ }
         if (e.pointerType === 'touch') G.input.setMode('touch');
         setCls(el, 'dn', true);
-        if (id === 'attack') G.input.hold('attack', true); else G.input.press(id);
+        if (HOLD.has(id)) G.input.hold(id, true); if (id !== 'attack') G.input.press(id);
       });
-      const up = () => { setCls(el, 'dn', false); if (id === 'attack') G.input.hold('attack', false); };
+      const up = () => { setCls(el, 'dn', false); if (HOLD.has(id)) G.input.hold(id, false); };
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
       s.ready = true;
     }
@@ -100,18 +101,28 @@ export class Hud {
   }
   reset(def) {
     this.def = def; this.hpShown = -1; this.bossLag = 1; this.lenLast = this.G.sword.len; this.pulse = this.jit = 0; this.tier = -1; this.praiseI = -1;
-    setCls(this.r.combo, 'on', false); setCls(this.r.boss, 'on', false); setCls(this.el, 'endless', def.endless);
-    this.r.marks.innerHTML = def.endless ? '' : (def.elites ?? []).map((e) => `<span style="left:${e * 100}%">${icon('oni')}</span>`).join('');
+    setCls(this.r.combo, 'on', false); setCls(this.r.boss, 'on', false);
+    this.r.marks.innerHTML = (def.elites ?? []).map((e) => `<span style="left:${e * 100}%">${icon('oni')}</span>`).join('');
     this.marks = [...this.r.marks.children];
-    this.bossRef = null; this.drawPerks();
+    this.bossRef = null; this.beadQ = null; this.drawHeat(0);
   }
   keys() {
     const k = KEYS[this.G.input.mode] ?? KEYS.mouse;
     for (const id in this.sk) setText(this.sk[id].key, k[id]);
   }
-  drawPerks() {
-    const own = this.G.run?.perks ?? {};
-    this.r.own.innerHTML = Object.keys(own).filter((id) => PERKS[id]).map((id) => `<span class="rar${PERKS[id].rarity ?? 1}">${icon(PERKS[id].icon)}${own[id] > 1 ? `<b class="k">${own[id]}</b>` : ''}</span>`).join('');
+  /** 凶度：待得越久火苗越多 */
+  drawHeat(n) { const r = this.r; r.heat.innerHTML = n ? icon('flame').repeat(Math.min(n, 6)) + (n > 6 ? `<b class="k">+${n - 6}</b>` : '') : ''; if (n) anim(r.heat, POP, 400); }
+  /** 剑上的怪：一排孔，从剑柄到剑尖 */
+  drawBeads() {
+    const G = this.G, B = G.beads, L = B.list, n = Math.max(B.slots, L.length), q = `${n}|${L.map((b) => b.k + b.lv).join()}|${B.links.map((o) => o.link.id + o.lv).join()}`;
+    if (q === this.beadQ) return; this.beadQ = q;
+    const twin = (i) => i >= 0 && i + 1 < L.length && L[i].k === L[i + 1].k && L[i].lv === L[i + 1].lv;
+    let out = ''; for (let i = 0; i < n; i++) {
+      const b = L[i]; if (!b) { out += '<span class="bead no"></span>'; continue; } const K = KINDS[b.k];
+      out += `<span class="bead l${b.lv} ${twin(i) || twin(i - 1) ? 'twin' : ''}" style="--kc:${css(K.color)};--kd:${css(K.dark)}">${icon(K.icon)}${b.lv > 1 ? `<b class="k">${RANK[b.lv]}</b>` : ''}</span>`;
+    }
+    this.r.beads.innerHTML = out; const last = this.r.beads.children[L.length - 1]; if (last && L.length !== this.beadN) anim(last, POP, 260); this.beadN = L.length;
+    this.r.links.innerHTML = B.links.map((o) => `<span>${icon(o.link.icon)}<b class="k">${o.link.name}</b></span>`).join('');
   }
   drawHearts(hp, max) {
     const box = this.r.hearts;
@@ -171,22 +182,21 @@ export class Hud {
     if (!run || !this.def) return;
     this.popT -= dt;
     if (hero.hp !== this.hpShown || hero.maxHp !== this.hearts.length) this.drawHearts(hero.hp, hero.maxHp);
-    setText(r.lv, String(run.lvl)); setScaleX(r.xp, clamp01(run.xp / xpNeed(run.lvl)));
+    this.drawBeads();
     this.coinN = Math.abs(run.coins - this.coinN) < 1 ? run.coins : damp(this.coinN, run.coins, 12, dt);
     setText(r.coin, String(Math.round(this.coinN))); setText(r.kill, String(Math.floor(run.kills)));
     // —— 讨伐进度 / Boss ——
     const boss = D.boss && D.boss.alive && !D.boss.dying ? D.boss : null;
-    setCls(r.boss, 'on', !!boss); setCls(r.quest, 'on', !boss && !this.def.endless); setCls(r.endl, 'on', !!this.def.endless);
+    setCls(r.boss, 'on', !!boss); setCls(r.quest, 'on', !boss);
     if (boss) {
       if (this.bossRef !== boss) { this.bossRef = boss; this.bossLag = 1; setText(r.bname, boss.name); setText(r.btitle, BOSSES[boss.id]?.title ?? boss.o?.title ?? ''); this.bossF = 1; }
       const f = boss.frac;
       if (f < this.bossF - 0.0005) { this.bossF = f; this.lagT = 0.35; } else if ((this.lagT -= dt) <= 0) this.bossLag = damp(this.bossLag, f, 6, dt); // 白条延迟追上
       setScaleX(r.bhp, f); setScaleX(r.blag, Math.max(f, this.bossLag));
-    } else if (!this.def.endless) {
+    } else {
       const p = D.progress ?? 0; setScaleX(r.qfill, p); setCls(r.qend, 'hot', D.phase === 'warn');
-      for (let i = 0; i < this.marks.length; i++) setCls(this.marks[i], 'done', p >= this.def.elites[i]);
+      for (let i = 0; i < this.marks.length; i++) setCls(this.marks[i], 'done', D.eliteI > i);
     }
-    if (this.def.endless) setText(r.time, fmtTime(run.time));
     // —— 连击计时 ——
     if (sw.combo >= 3) setScaleX(r.ct, clamp01(sw.comboT / (2.6 + G.stats.hold * 0.3)));
     this.updateSword(dt, sw);
@@ -213,7 +223,7 @@ export class Hud {
   updateSkills(sw, hero, s) {
     const k = this.sk;
     const cd = (o, f, n) => { setScaleY(o.cd, f); const ready = f <= 0.001; if (ready !== o.ready) { o.ready = ready; setCls(o.el, 'wait', !ready); if (ready) anim(o.el, POP, 240); } if (n !== undefined) setText(o.num, n); };
-    cd(k.thrust, clamp(sw.thrustCd / s.thrustCd, 0, 1));
+    cd(k.thrust, clamp(sw.thrustCd / s.thrustCd, 0, 1)); cd(k.throw, this.G.beads.list.length ? 0 : 1);
     cd(k.dash, hero.dashN > 0 ? 0 : clamp(hero.dashCd / s.dashCd, 0, 1), s.dashN > 1 ? String(hero.dashN) : '');
     setScaleY(k.ult.fill, sw.ultState ? 1 : sw.ult); setCls(k.ult.el, 'full', sw.ult >= 1); setText(k.ult.num, sw.ult >= 1 || sw.ultState ? '' : String(Math.floor(sw.ult * 100)));
   }

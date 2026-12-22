@@ -1,10 +1,10 @@
-// 剑的核心逻辑：长度（生长 / 缩短 / 剑阶）、挥砍、突刺、奥义，以及命中判定的发起。
+// 剑的核心逻辑：长度（生长 / 缩短 / 剑阶）、挥砍、串、甩、奥义，以及命中判定的发起。
 import * as THREE from 'three';
 import { SwordMesh } from './swordmesh.js';
 import { ArcTrail } from '../render/fx.js';
 import { TIERS, tierOf } from '../content/tiers.js';
 import { SWORDS } from '../content/swords.js';
-import { TAU, angDiff, clamp, damp, dampAng, ease, rand } from '../core/util.js';
+import { TAU, angDiff, angOf, clamp, damp, dampAng, ease, rand } from '../core/util.js';
 
 export const HAND = 0.5;   // 剑身起点离主角中心的距离
 const C = new THREE.Color();
@@ -30,6 +30,7 @@ export class Sword {
     this.bend = 0; this.flash = 0; this.pulse = 9; this.heat = 0;
     this.swing = null; this.seq = 0; this.cool = 0; this.queue = 0;
     this.thrust = null; this.thrustCd = 0;
+    this.raise = null; this.raiseCd = 0;  // 举剑过顶准备甩
     this.ult = 0; this.ultState = null;   // ult: 0..1 剑意槽
     this.combo = 0; this.comboT = 0; this.swingKills = 0;
     this.overrideLen = null;              // 演出时强制长度
@@ -47,14 +48,12 @@ export class Sword {
   /** 当前实际触及半径 */
   get reach() { return HAND + this.shown; }
 
-  /**
-   * 剑变长。amount 为基准米数，内部按当前长度递减。
-   * 递减曲线 1/(1+(len/L0)^1.35)，L0 由关卡给出，后期关卡更容易长。
-   * 连击越高长得越快（每 10 连 +4%，上限 +40%）。
-   */
+  /** 这座岛大概能长到多长：越接近长得越慢，超过了也还在长，只是很慢 */
+  get cap() { return this.G.stage?.def.cap ?? 40; }
+  soft(k) { return 1 / (1 + (this.len / (this.cap * k)) ** 5); }
+  /** 剑变长。amount 为基准米数（剑长 8 米的岛），连击越高长得越快（每 10 连 +4%，上限 +40%） */
   grow(amount, x, z) {
-    const s = this.G.stats, L0 = this.G.stage?.def.growL0 ?? 8;
-    const g = amount * s.growth * this.comboK / (1 + (this.len / L0) ** 1.35) * (this.tierBest === 0 ? 1.3 : 1); // 第一次升阶前长得快些
+    const s = this.G.stats, g = amount * (this.cap / 8) * s.growth * this.comboK * this.soft(0.75) * (this.tierBest === 0 ? 1.3 : 1); // 第一次升阶前长得快些
     this.len += g;
     this.vel += Math.min(amount * 40, 1.6) * (1 + this.len * 0.06); // 每次命中都"窜"一下，肉眼可见
     this.hold = s.hold;
@@ -64,6 +63,15 @@ export class Sword {
     return g;
   }
 
+  /** 合体时窜长：定额加按比例，越长窜得越多 */
+  spurt(v) {
+    const g = (v * 0.9 + this.len * v * 0.11) * this.G.stats.growth * this.soft(1.1);
+    this.len += g; this.vel += this.len * (2 + v * 3); this.pulse = 0; this.flash = 1; this.record(); this.checkTier(); return g;
+  }
+  /** 大口长：斩断地标、从 Boss 身上夺来的，按米给 */
+  gain(m) { const g = m * (0.35 + 0.65 * this.soft(1.1)) * this.G.stats.growth; this.give(g); this.flash = 1; return g; }
+  /** 接回断尖：原样加回 */
+  give(v) { this.len += v; this.hold = Math.max(this.hold, 1); this.record(); this.pulse = 0; this.vel += v * 6; this.checkTier(); }
   record() { if (this.len > this.best) this.best = this.len; if (this.len > this.peak) this.peak = this.len; }
   /** 首次升阶：剑猛地窜出一截再弹回 */
   surge() { this.len += this.len * 0.06; this.record(); this.vel += this.len * 7; this.pulse = 0; this.flash = 1; }
@@ -91,10 +99,12 @@ export class Sword {
   }
 
   // ———————————— 动作 ————————————
-  get busy() { return !!(this.swing || this.thrust || this.ultState || this.forced); }
+  get busy() { return !!(this.swing || this.thrust || this.raise || this.ultState || this.forced); }
+  /** 右键能够到多远 */
+  get stabReach() { return HAND + this.shown * 1.12 + 2.2 * this.G.stats.thrustLen; }
 
   tryAttack() {
-    if (this.busy) { this.queue = 0.18; return; }
+    if (this.busy) { if (!this.raise) this.queue = 0.18; return; }
     if (this.cool > 0) return;
     const s = this.G.stats, h = this.G.hero;
     const aim = h.aimAng, spin = this.seq === 2;
@@ -113,26 +123,51 @@ export class Sword {
     this.G.bus.emit('swing', this.swing);
   }
 
-  /** 突刺：剑瞬间伸长贯穿一条直线 */
+  /**
+   * 串：剑伸出去，把准线上第一只活着挂到剑尖。
+   * 出手瞬间就锁定目标，伸到头时才摘，不会因为它挪了半步而落空。硬家伙挡在前面则是一记重击。
+   */
   tryThrust() {
-    if (this.thrustCd > 0 || this.thrust || this.ultState) return false;
-    const s = this.G.stats, h = this.G.hero;
-    this.swing = null;
-    this.thrustCd = s.thrustCd;
-    this.thrust = { t: 0, dur: 0.42, ang: h.aimAng, hits: new Set(), ext: 1, mul: s.thrustLen, kills: 0 };
-    this.ang = h.aimAng;
-    h.lunge(h.aimAng, 9);
-    this.G.audio.play('thrust', { len: this.shown });
-    this.G.view.push(h.aimAng, 1.2);
-    this.G.bus.emit('thrust', this.thrust);
+    if (this.thrustCd > 0 || this.thrust || this.raise || this.ultState) return false;
+    const G = this.G, s = G.stats, h = G.hero, B = G.beads, loose = G.input.aim === null || G.input.mode !== 'mouse';
+    this.swing = null; this.thrustCd = s.thrustCd;
+    const near = B.scan(h.aimAng, this.stabReach, loose), t = near[0], picks = [];
+    if (t && B.ripe(t)) for (const e of near) { if (!B.ripe(e) || picks.length >= B.grabN) break; picks.push(e); }
+    const ang = t ? angOf(t.x - h.x, t.z - h.z) : h.aimAng, far = picks.at(-1) ?? t, D = far ? Math.hypot(far.x - h.x, far.z - h.z) : this.stabReach;
+    this.thrust = { t: 0, dur: 0.3, ang, hits: new Set(), ext: 1, mul: Math.max(0.8, (D - HAND + (far?.r ?? 0) * 0.4) / this.shown), kills: 0, target: t ?? null, picks, done: false };
+    this.ang = ang; h.lunge(ang, picks.length ? 6 : 8);
+    G.audio.play('thrust', { len: this.shown }); G.view.push(ang, 1); G.bus.emit('thrust', this.thrust);
     return true;
   }
+  /** 剑伸到头：该串的串走，该捅的捅 */
+  stab(T) {
+    const G = this.G, B = G.beads, h = G.hero; T.done = true; let got = 0, full = null;
+    for (const e of T.picks) { if (!e.alive || !B.ripe(e)) continue; if (B.want(B.kindOf(e), e.lv ?? (e.elite ? 2 : 1)) === 'full') { full ??= e; break; } B.grab(e); got++; }
+    const hard = full ?? (got ? null : T.target);
+    if (got) { h.iframe = Math.max(h.iframe, 0.28); G.time.hitstop(0.045); G.view.shake(0.12); }
+    if (hard?.alive) {
+      T.hits.add(hard); G.combat.strike(hard, { kind: 'thrust', dmg: full ? 1.8 : 3, ang: T.ang, dir: T.ang, sign: 1, tip: true, knock: 1.6 });
+      if (full) { G.bus.emit('beadfull', { e: full }); G.fx.text(h.x, 2.8, h.z, '孔满了', { size: 24, color: '#ffd1d9', life: 0.8 }); }
+    }
+    const len = HAND + this.shown * T.mul; G.world.arc(h.x, h.z, len, (q, r) => { const dx = q.x - h.x, dz = q.z - h.z, s = Math.sin(T.ang), c = Math.cos(T.ang), f = dx * s + dz * c; return f > -r && f < len + r && Math.abs(dx * c - dz * s) < 0.5 + r ? f : -1; }, T.hits, { kind: 'thrust', sign: 1, ang: T.ang });
+  }
+
+  /** 甩：举剑过顶、刃口朝下，松手劈下，把剑尖那颗甩出去 */
+  tryRaise() {
+    if (this.raise || this.raiseCd > 0 || this.ultState) return false;
+    const G = this.G;
+    if (!G.beads.list.length) { G.audio.play('deny'); G.fx.text(G.hero.x, 2.6, G.hero.z, '剑上是空的', { size: 22, color: '#e6ecff', life: 0.8 }); return false; }
+    this.swing = this.thrust = null; this.queue = 0; this.raise = { t: 0, real: 0, phase: 'up', p0: this.pitch, hits: new Set() };
+    G.audio.play('raise', { len: this.shown }); return true;
+  }
+  /** 甩多远：鼠标按光标距离，其余按剑长 */
+  throwDist() { const G = this.G, I = G.input, h = G.hero, far = this.reach + 11; if (I.mode === 'mouse' && I.mouse.seen && !I.kbAim) { const p = I.groundPoint(I.mouse.x, I.mouse.y); if (p) return clamp(Math.hypot(p.x - h.x, p.z - h.z), 3, far); } const t = G.enemies.autoAim(h, far - 3.5); return clamp(t ? Math.hypot(t.x - h.x, t.z - h.z) : this.reach + 4, 3, far); }
 
   /** 奥义「万丈」：剑暴涨并横扫数周 */
   tryUlt() {
     if (this.ult < 1 || this.ultState) return false;
     const G = this.G;
-    this.ult = 0; this.swing = null; this.thrust = null;
+    this.ult = 0; this.swing = this.thrust = this.raise = null;
     const mul = Math.max(2.1, (this.shown + 7) / this.shown) * (1 + (G.stats.ultMul ?? 0));
     this.ultState = { t: 0, dur: 1.55, mul, k: 1, hits: new Set(), a0: this.ang, last: this.ang, turn: 0 };
     G.hero.iframe = Math.max(G.hero.iframe, 1.9);
@@ -147,7 +182,7 @@ export class Sword {
   // ———————————— 每帧 ————————————
   update(dt) {
     const G = this.G, h = G.hero, s = G.stats;
-    this.cool -= dt; this.thrustCd = Math.max(0, this.thrustCd - dt); this.queue -= dt;
+    this.cool -= dt; this.thrustCd = Math.max(0, this.thrustCd - dt); this.raiseCd -= dt; this.queue -= dt;
     // 连击计时
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) { G.bus.emit('comboEnd', this.combo); this.combo = 0; }
     // 停手后缩短
@@ -184,11 +219,22 @@ export class Sword {
     } else if (this.thrust) {
       const T = this.thrust; T.t += dt;
       const p = T.t / T.dur;
-      T.ext = p < 0.3 ? 1 + (T.mul - 1) * ease.outExpo(p / 0.3) : p < 0.5 ? T.mul : 1 + (T.mul - 1) * (1 - ease.inOutCubic((p - 0.5) / 0.5));
+      T.ext = p < 0.24 ? 0.7 + (T.mul - 0.7) * ease.outQuad(p / 0.24) : p < 0.44 ? T.mul : 1 + (T.mul - 1) * (1 - ease.inOutCubic((p - 0.44) / 0.56));
       extK = T.ext;
       this.ang = T.ang; pitch = 0.0;
-      if (p < 0.5) G.combat.line(h.x, h.z, T.ang, HAND + this.shown * T.ext, width, T.hits, { kind: 'thrust', dmg: 1.6 });
+      if (p >= 0.24 && !T.done) this.stab(T);
       if (p >= 1) { this.thrust = null; this.cool = 0.02; }
+    } else if (this.raise) {
+      const R = this.raise; R.t += dt; this.ang = h.aimAng;
+      if (R.phase === 'up') {
+        const k = clamp(R.t / 0.12, 0, 1); pitch = R.p0 + (-1.35 - R.p0) * ease.outQuad(k); R.roll = -Math.PI / 2 * ease.outQuad(k);
+        if (R.t > 0.12 && (!G.input.held.throw || R.t > 1.1)) { R.phase = 'chop'; R.t = 0; G.audio.play('swing', { len: this.shown, pitch: 0.8 }); G.time.slowT = 0; }
+        else if (R.t > 0.12 && !R.slow) { R.slow = true; G.time.slow(0.4, 0.55); }
+      } else {
+        const k = clamp(R.t / 0.1, 0, 1), was = this.pitch; pitch = -1.35 + 1.36 * ease.inQuad(k); this.addFan(was, pitch, this.shown);
+        if (k >= 0.55 && !R.out) { R.out = true; G.beads.throw(this.ang, this.throwDist()); G.combat.line(h.x, h.z, this.ang, this.reach, width, R.hits, { kind: 'thrust', dmg: 1.2, noGrow: true }); G.view.shake(0.2); }
+        if (R.t > 0.24) { this.raise = null; this.raiseCd = 0.5; this.cool = 0.04; }
+      }
     } else if (this.swing) {
       const w = this.swing; w.t += dt;
       if (w.t < w.wind) { this.ang = w.a0 + angDiff(w.a0, w.from) * ease.outQuad(w.t / w.wind); w.last = w.from; }
@@ -224,7 +270,7 @@ export class Sword {
     this.bend = damp(this.bend, clamp(-this.angVel * 0.011, -0.22, 0.22) * L, 20, dt);
     const m = this.mesh, g = m.group;
     g.position.set(h.x + Math.sin(this.ang) * HAND * h.scale, h.y + y * h.scale, h.z + Math.cos(this.ang) * HAND * h.scale);
-    g.rotation.set(this.pitch, this.ang, this.forced?.roll ?? 0); // roll 绕剑身长轴翻转：0 平放，π/2 刃口朝下
+    g.rotation.set(this.pitch, this.ang, this.forced?.roll ?? this.raise?.roll ?? 0); // roll 绕剑身长轴翻转：0 平放，π/2 刃口朝下
     m.shape(L, width, this.bend);
     this.pulse += dt * 3.2; this.flash = Math.max(0, this.flash - dt * 4); this.heat = Math.max(0, this.heat - dt * 2.2);
     const u = m.mat.uniforms;

@@ -6,7 +6,7 @@ const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyE: 'thrust', KeyQ: 'ult', KeyR: 'ult', KeyJ: 'attack', KeyK: 'thrust', KeyL: 'dash', KeyU: 'ult',
+  KeyE: 'throw', KeyQ: 'ult', KeyR: 'ult', KeyJ: 'attack', KeyK: 'thrust', KeyL: 'dash', KeyU: 'ult', KeyI: 'throw',
   Escape: 'pause', KeyP: 'pause', KeyF: 'auto',
 };
 const ray = new THREE.Raycaster();
@@ -27,6 +27,7 @@ export class Input {
     this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.touchAttack = false;
+    this.held = { thrust: false, throw: false }; this.btn = { thrust: false, throw: false }; // 按住状态；btn 来自触屏按钮
     this.navDir = null; this.navT = 0; this.padOff = false;
     this.kbAim = false; this.mdx = 0; // 用 J/K/U 攻击时朝移动方向挥，鼠标动了再交还给光标
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
@@ -46,7 +47,7 @@ export class Input {
       this.setMode(this.mode === 'pad' ? 'mouse' : this.mode);
       this.keys.add(k);
       this.edges.add(k);
-      if (['KeyJ', 'KeyK', 'KeyL', 'KeyU'].includes(e.code)) { this.kbAim = true; this.mdx = 0; }
+      if (['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI'].includes(e.code)) { this.kbAim = true; this.mdx = 0; }
       if (k === 'attack' || k === 'dash') this.taps++;
     });
     addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) this.keys.delete(k); });
@@ -70,16 +71,16 @@ export class Input {
     });
     const up = (e) => {
       if (e.pointerType === 'touch') return this.stickUp(e);
-      this.mouse.down = false; // 鼠标的 pointerup 只在所有键都松开时才发
+      this.mouse.down = this.mouse.right = false; // 鼠标的 pointerup 只在所有键都松开时才发
     };
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   }
 
-  /** 左键斩（按住）、右键刺、中键万丈 */
+  /** 左键斩、右键串（都可按住）、中键万丈 */
   mouseBtn(e) {
     const on = e.buttons & [1, 4, 2][e.button];
-    if (e.button === 0) this.mouse.down = !!on && e.target === this.el;
+    if (e.button === 0) this.mouse.down = !!on && e.target === this.el; else if (e.button === 2) this.mouse.right = !!on && e.target === this.el;
     if (!on || e.target !== this.el) return;
     if (e.button === 0) { this.taps++; this.edges.add('attack'); } else if (e.button === 2) this.edges.add('thrust'); else if (e.button === 1) this.edges.add('ult');
   }
@@ -116,12 +117,12 @@ export class Input {
 
   /** 触屏按钮由 UI 调用 */
   press(name) { this.edges.add(name); if (name === 'attack') this.taps++; }
-  hold(name, on) { if (name === 'attack') { this.touchAttack = on; if (on) this.taps++; } }
+  hold(name, on) { if (name === 'attack') { this.touchAttack = on; if (on) this.taps++; } else { this.btn[name] = on; if (on) { this.edges.add(name); if (name === 'thrust') this.taps++; } } }
 
   pressed(name) { return this.edges.has(name); }
   /** 每个模拟帧结束后清空边沿 */
   flush() { this.edges.clear(); }
-  reset() { this.keys.clear(); this.edges.clear(); this.mouse.down = false; this.touchAttack = false; this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
+  reset() { this.keys.clear(); this.edges.clear(); this.mouse.down = this.mouse.right = this.btn.thrust = this.btn.throw = this.held.thrust = this.held.throw = false; this.touchAttack = false; this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
 
   update() {
     let x = 0, z = 0;
@@ -131,6 +132,7 @@ export class Input {
     if (this.keys.has('down')) z += 1;
     let aim = null;
     let attack = this.keys.has('attack') || this.mouse.down || this.touchAttack;
+    let stab = this.keys.has('thrust') || !!this.mouse.right || this.btn.thrust, toss = this.keys.has('throw') || this.btn.throw;
     if (this.stick.x || this.stick.y) { x = this.stick.x; z = this.stick.y; }
 
     const pad = this.gamepad();
@@ -141,9 +143,9 @@ export class Input {
       if (Math.hypot(rx || 0, ry || 0) > 0.35) { aim = angOf(rx, ry); this.setMode('pad'); }
       const b = (i) => pad.buttons[i]?.pressed;
       const prev = this.padPrev || {};
-      const cur = { attack: b(7) || b(2), dash: b(0) || b(5), thrust: b(6) || b(1), ult: b(3) || b(4), pause: b(9) };
+      const cur = { attack: b(7) || b(2), dash: b(0) || b(5), thrust: b(6), throw: b(1), ult: b(3) || b(4), pause: b(9) };
       for (const k in cur) if (cur[k] && !prev[k]) { this.edges.add(k); this.setMode('pad'); if (k === 'attack' || k === 'dash') this.taps++; }
-      if (cur.attack) attack = true;
+      if (cur.attack) attack = true; if (cur.thrust) stab = true; if (cur.throw) toss = true;
       this.padPrev = cur;
       this.padNav(lx, ly, b, prev, cur);
     }
@@ -158,7 +160,7 @@ export class Input {
       if (p && h) aim = angOf(p.x - h.x, p.z - h.z);
     }
     this.aim = aim;
-    this.attack = attack;
+    this.attack = attack; this.held.thrust = stab; this.held.throw = toss;
   }
 
   /** 沙盒 iframe 可能禁用手柄接口并抛错，抛过一次就不再读 */

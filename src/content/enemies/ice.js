@@ -23,7 +23,7 @@ export function warnOn(o, G, kind, x, z, cfg) {
   return (o.warn = d);
 }
 /** 让预警填充跟随敌人自己的蓄力进度（被减速时不会先满后打）；出手时记得 unwarn */
-export function pace(e) { if (e.warn) e.warn.t = Math.min(e.st, e.warn.life - 0.03); }
+export function pace(e) { if (e.warn) e.warn.t = Math.min(e.st * (e.G.stage.def.wind ?? 1), e.warn.life - 0.03); }
 export function unwarn(o) { if (o.warn) { o.warn.cancelled = true; o.warn = null; } }
 
 const L = new THREE.Matrix4(), LM = new THREE.Matrix4(), LP = new THREE.Vector3(), LQ = new THREE.Quaternion(), LE = new THREE.Euler(), LS = new THREE.Vector3();

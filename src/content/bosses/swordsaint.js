@@ -328,7 +328,7 @@ export class SwordSaint extends Boss {
     // 他断一截，主角长一截
     const lost = Math.max(1.2, this.len * 0.32), was = this.len; this.len = Math.max(FLOOR[this.phase], this.len - lost); this.lenV = 0; this.shown = Math.min(this.shown, this.len); this.heat = 1;
     this.fling(this.sa, HAND + this.len + lost * 0.4, clamp(was - this.len, 1.2, 4.5));
-    const L0 = G.stage?.def.growL0 ?? 8, g = s.grow((0.65 + lost * 0.14) * (1 + (s.len / L0) ** 1.35)); s.addCombo(3); s.addUlt(0.07); s.flash = 1;
+    const g = s.gain(0.65 + lost * 0.14); s.addCombo(3); s.addUlt(0.07); s.flash = 1;
     s.swing = null; s.cool = 0.05; h.iframe = Math.max(h.iframe, 0.75);
     h.vx += Math.sin(a) * 9; h.vz += Math.cos(a) * 9; this.vx -= Math.sin(a) * 15; this.vz -= Math.cos(a) * 15;
     // 反馈：顿帧 → 慢动作 → 火花炸开
@@ -341,7 +341,7 @@ export class SwordSaint extends Boss {
     G.fx.text(mx, 3.2, mz, '拼刀！', { size: 46, color: '#ffe14a', life: 1, pop: 2.3, rot: -0.1 });
     G.fx.text(h.x, 2.6 * h.scale, h.z, `+${g.toFixed(1)} 米`, { size: 26, color: '#9ff0ff', life: 1 });
     G.fx.text(this.x, 7.6, this.z, this.clashes === 1 ? '他剑断了，趁现在！' : `-${(was - this.len).toFixed(1)} 米`, { size: this.clashes === 1 ? 28 : 26, color: '#ff8a9a', life: 1.3, vy: 1 });
-    G.pickups.drop(mx, mz, { xp: 4, coin: 3 });
+    G.pickups.drop(mx, mz, { coin: 3 });
     this.open = 1.2; this.set('stagger'); G.bus.emit('clash', { boss: this, lost, n: this.clashes });
   }
   /** 断剑残片：旋转飞出，插地后消失 */
@@ -429,7 +429,7 @@ export class SwordSaint extends Boss {
     const G = this.G, i = this.rain.indexOf(s); if (i < 0) return; this.rain.splice(i, 1);
     if (s.part) { s.part.alive = false; G.enemies.removeTarget(s.part); }
     G.debris.cut(G.arch.get('saintsword'), this.matrixOf(s), { x: s.x, y: s.y + rand(0.8, 1.5), z: s.z }, { x: rand(-0.4, 0.4), y: 1, z: rand(-0.4, 0.4) }, { dir: hit?.dir, power: 1.1 });
-    G.fx.spark(s.x, 1.2, s.z, hit?.dir ?? rand(TAU), 0xffd0d8, 8); G.pickups.drop(s.x, s.z, { xp: 2, coin: 1 });
+    G.fx.spark(s.x, 1.2, s.z, hit?.dir ?? rand(TAU), 0xffd0d8, 8); G.pickups.drop(s.x, s.z, { coin: 1 });
   }
 
   // —— 换式：举剑向天，剑身暴涨 ——
@@ -441,7 +441,7 @@ export class SwordSaint extends Boss {
       this.hat.updateWorldMatrix(true, false); this.hat.visible = false; this.knot.visible = true;
       this.hat.getWorldPosition(P); G.debris.cut(G.arch.get('sainthat'), this.hat.matrixWorld, { x: P.x, y: P.y, z: P.z }, { x: 1, y: 0.25, z: 0.3 }, { dir: this.toHero() + 2, power: 1.7, life: 2 }); G.fx.spark(P.x, P.y, P.z, rand(TAU), 0xffffff, 12); G.audio.play('slice', { n: 4, tip: true });
     }
-    G.pickups.drop(this.x, this.z, { xp: 18, coin: 14, heart: 1 });
+    G.pickups.drop(this.x, this.z, { coin: 14, heart: 1 });
   }
   shifting(dt) {
     const G = this.G, h = G.hero; this.turn(this.toHero(), 6, dt);

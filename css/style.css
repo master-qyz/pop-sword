@@ -504,3 +504,27 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .port .p-pause .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem .6rem}.port .p-pause .menu .big{grid-column:1/-1}.port .p-pause .menu .btn:not(.big){font-size:1.45rem;padding-left:.7em;padding-right:.4em;gap:.3em}
 .port:not(.m-touch) .tut{top:62%}
 @media (prefers-reduced-motion:reduce){#ui *,#ui *::before,#ui *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.ban.on .btx b,.ban.on .btx span,.ban.on .strip,.card.on,.toast.on span,.multi.on b,.warnb.on{animation:none!important}}
+
+/* ———————————— 剑上的怪 ———————————— */
+.bead{position:relative;display:inline-grid;place-items:center;width:3.4rem;height:3.4rem;font-size:2.1rem;border-radius:50%;background:var(--kc);border:.24rem solid var(--ink);box-shadow:inset 0 -.45rem 0 var(--kd);flex:none}
+.bead.l2{width:4rem;height:4rem;font-size:2.5rem}.bead.l3{width:4.8rem;height:4.8rem;font-size:3.1rem}.bead.l4{width:5.6rem;height:5.6rem;font-size:3.7rem;outline:.22rem solid var(--yel)}
+.bead>b{position:absolute;right:-.45rem;bottom:-.4rem;font-size:1.5rem}
+.bead.no{width:2.3rem;height:2.3rem;background:rgba(29,18,56,.55);box-shadow:none;border-color:rgba(255,255,255,.8);border-width:.2rem}
+.bead .lk{position:absolute;left:calc(100% - .5rem);top:-.9rem;font-size:1.9rem;z-index:2}
+.bead.twin{animation:twin .4s infinite alternate}@keyframes twin{to{transform:translateY(-.35rem)}}
+.beads{position:absolute;left:calc(1.6rem + var(--sl));bottom:calc(7.6rem + var(--sb));display:flex;align-items:flex-end;gap:.35rem}
+.heat{display:flex;font-size:1.9rem;align-items:center}.heat b{font-size:1.4rem}
+.linkrow{display:flex;flex-direction:column;gap:.25rem;align-items:flex-start}.linkrow span{display:flex;align-items:center;gap:.3rem;font-size:1.9rem;padding:.05rem .7rem .1rem .3rem;background:var(--yel);border:.2rem solid var(--ink)}.linkrow b{font-size:1.4rem}
+.sk.throw{--c:#ffb347}
+.m-touch .sk.throw{right:172px;bottom:66px;width:60px;height:60px}
+.port .beads{left:calc(.8rem + var(--sl));bottom:calc(9.4rem + var(--sb))}.port .bead{zoom:.8}
+.press{display:flex;align-items:center;gap:.5rem;justify-content:center}.press button{width:3rem;height:3rem;font-size:2rem;background:var(--red);border:.22rem solid var(--ink)}.press p{text-align:center;min-width:16rem}.press b{font-size:1.7rem;display:block}.press em{font-size:1.15rem}
+/* 渡口与倒下（灰盒） */
+.p-ferry,.p-dead,.p-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem}
+.fh,.dh{text-align:center}.fh h1,.dh h1{font-size:4rem}.fh p,.dh p,.dalm p{font-size:1.7rem;margin-top:.4rem}.dalm{text-align:center}
+.isles{display:flex;gap:1.6rem}.iscard{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:17rem;padding:1.4rem 1rem;background:var(--paper);border:.3rem solid var(--ink);box-shadow:0 .5rem 0 var(--ink)}.iscard.far{filter:grayscale(.8) brightness(.8)}.iscard.on{outline:.3rem solid var(--yel)}
+.iscard .nm{font-size:2.2rem}.iscard em{font-size:1.3rem}.ks{display:flex;gap:.3rem}.ks i{width:2.6rem;height:2.6rem;display:grid;place-items:center;font-size:1.7rem;border-radius:50%;background:var(--kc);border:.2rem solid var(--ink)}.ks .gs{outline:.2rem dashed var(--red)}.gift{display:flex;align-items:center;gap:.4rem;font-size:1.6rem}
+.dsword{display:flex;align-items:center;gap:1rem}.dbead{display:flex;flex-direction:column;align-items:center;gap:.5rem;font-size:1.3rem;color:#fff}.dbead.on .bead{outline:.3rem solid #fff}
+.dmenu{flex-direction:row}
+.port .isles{flex-direction:column}
+.dexg{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}.dk{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;background:var(--paper);border:.22rem solid var(--ink);padding:.6rem}.dk em{font-size:1.1rem;width:100%}.dexl{display:grid;grid-template-columns:repeat(5,1fr);gap:.6rem}.dexl div{background:var(--paper);border:.22rem solid var(--ink);padding:.4rem;font-size:1.6rem}.dexl .no{opacity:.6}.dexl em{font-size:1rem}

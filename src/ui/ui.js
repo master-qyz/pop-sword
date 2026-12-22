@@ -1,7 +1,6 @@
 // UI 总入口：面板路由、菜单导航（鼠标 / 键盘 / 手柄 / 触屏）、计时器，并把 HUD、演出层、教程、屏外指示串起来。
 // 对外接口见 docs/DESIGN.md「UI 接口」。
 import { BOSSES } from '../content/bosses/index.js';
-import { STAGES } from '../content/stages/index.js';
 import { clamp } from '../core/util.js';
 import { icon } from './icons.js';
 import { h, setCls, esc } from './dom.js';
@@ -10,10 +9,11 @@ import { Marks } from './marks.js';
 import { Show } from './show.js';
 import { Tutorial } from './tutorial.js';
 import { Cursor } from './cursor.js';
-import { title, stages, forge, swords, settings, help } from './menus.js';
-import { pause, levelup, result, ending } from './runs.js';
+import { title, swords, settings, help } from './menus.js';
+import { pause, ending } from './runs.js';
+import { ferryPanel, dead, result, dex } from './journey.js';
 
-const PANELS = { title, stages, forge, swords, settings, help, pause, levelup, result, ending };
+const PANELS = { title, swords, settings, help, pause, ending, ferry: ferryPanel, dead, result, dex };
 const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyR: 'alt' };
 
 export class UI {
@@ -48,8 +48,7 @@ export class UI {
   // ———————————— 对外接口 ————————————
   show(name, data) {
     this.stack.length = 0;
-    // 第五关首次通关：先看结局，再结算
-    if (name === 'result' && data?.win && data.first && data.def === STAGES[STAGES.length - 1]) name = 'ending';
+    if (name === 'result' && this.G.save.data.totals.wins === 1) name = 'ending'; // 头一次通关：先看结局
     this.open(name, data);
   }
   hud(on) { this.hudOn = on; setCls(this.hudView.el, 'off', !on); }
@@ -84,7 +83,7 @@ export class UI {
   after(sec, fn, keep = false) { this.tasks.push({ t: sec, fn, keep }); }
   /** 斜切转场后执行，用来遮住场景加载 */
   wipe(fn) { this.showView.wipe(fn); }
-  play(i) { this.G.audio.play('thrust', { len: 9 }); this.wipe(() => (i === 'endless' ? this.G.game.start(this.endless) : this.G.game.startStage(i))); }
+  begin(o) { this.G.audio.play('thrust', { len: 9 }); this.wipe(() => this.G.game.begin(o)); }
   bossInfo(b) { const o = BOSSES[b?.id] ?? b?.o ?? {}; return { name: b?.name ?? o.name ?? 'Boss', title: o.title ?? b?.o?.title ?? '' }; }
 
   // ———————————— 按钮与导航 ————————————

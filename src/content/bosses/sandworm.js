@@ -155,7 +155,7 @@ export class Sandworm extends Boss {
     // 偷来的长度化作光点飞向主角
     G.fx.burst(s.x, y + 0.3, s.z, { n: 14, color: 0x9ff0ff, ang: a, spread: 0.3, speed: [12, 26], up: [1, 5], size: [0.2, 0.42], life: [0.3, 0.55], shape: 6, g: 4, drag: 1 });
     G.fx.text(s.x, y + 1.6, s.z, `偷来 ${g.toFixed(1)} 米！`, { size: 27, color: '#9ff0ff', life: 1.1, pop: 1.8 });
-    G.pickups.drop(s.x, s.z, { xp: 4, coin: 4, heart: this.lost % 6 === 0 ? 1 : 0 });
+    G.pickups.drop(s.x, s.z, { coin: 4, heart: this.lost % 6 === 0 ? 1 : 0 });
     if (!this.segs.length && this.hp > 0) this.say('光头也要咬你！');
     else if (this.lost % 4 === 0 && this.hp > 0 && this.state !== 'shock') this.say(`只剩 ${this.length.toFixed(0)} 米了！`);
   }

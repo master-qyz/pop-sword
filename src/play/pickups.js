@@ -15,14 +15,12 @@ export class Pickups {
   }
   clear() { this.list.length = 0; this.shardSum = this.shardT = 0; }
   add(kind, x, z, v, o = {}) {
-    if (this.list.length > 380 && (kind === 'xp' || kind === 'coin')) { const m = this.list.find((p) => p.kind === kind); if (m) { m.v += v; return; } }
+    if (this.list.length > 380 && kind === 'coin') { const m = this.list.find((p) => p.kind === kind); if (m) { m.v += v; return; } }
     const a = o.ang ?? rand(TAU), sp = o.sp ?? rand(1.5, 4.5);
     this.list.push({ kind, x, z, y: 0.6, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, vy: rand(4, 7), v, t: 0, fly: 0, life: o.life ?? 30, wait: o.wait ?? rand(0.35, 0.6) });
   }
-  drop(x, z, { xp = 0, coin = 0, heart = 0 }) {
+  drop(x, z, { coin = 0, heart = 0 }) {
     const G = this.G;
-    let left = xp;
-    for (let n = Math.min(6, Math.ceil(xp / 3)); n > 0 && left > 0; n--) { const v = left / n; this.add('xp', x, z, v); left -= v; }
     coin = coin * G.stats.coinMul; const n = Math.min(8, Math.ceil(coin / 2));
     for (let i = 0; i < n; i++) this.add('coin', x, z, coin / n);
     for (let i = 0; i < heart; i++) this.add('heart', x, z, 1);
@@ -44,7 +42,7 @@ export class Pickups {
       const p = L[i];
       p.t += dt;
       const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz);
-      const auto = p.kind === 'xp' || p.kind === 'coin' || p.force;
+      const auto = p.kind === 'coin' || p.force;
       if (p.t > p.wait && h.alive && (auto || d < reach * (p.kind === 'shard' ? 0.8 : 0.6))) {
         p.fly = Math.min(1, p.fly + dt * 2.4);
         const v = 6 + p.fly * (26 + d * 1.4);
@@ -60,8 +58,7 @@ export class Pickups {
   }
   take(p) {
     const G = this.G;
-    if (p.kind === 'xp') { G.game.addXp(p.v); G.audio.play('xp'); }
-    else if (p.kind === 'coin') { G.run.coins += p.v; G.audio.play('coin'); G.bus.emit('coin', p.v); }
+    if (p.kind === 'coin') { G.run.coins += p.v; G.audio.play('coin'); G.bus.emit('coin', p.v); }
     else if (p.kind === 'heart') { if (!G.hero.heal(1)) G.run.coins += 5; }
     else if (p.kind === 'shard') { G.sword.len += p.v; G.sword.hold = Math.max(G.sword.hold, 1); G.sword.record(); G.sword.pulse = 0; G.sword.checkTier(); G.audio.play('shard'); this.shardSum += p.v; this.shardT = 0.35; }
   }
@@ -71,7 +68,7 @@ export class Pickups {
       if (p.life - p.t < 1.5 && Math.sin(p.t * 24) < 0) continue;
       const k = this.G.fx.sizeK() * (p.kind === 'heart' ? 1.5 : p.kind === 'shard' ? 2.2 : p.v > 6 ? 1.5 : 1);
       M.compose(P.set(p.x, p.y + Math.sin(t * 4 + p.x) * 0.06, p.z), Q.setFromEuler(p.kind === 'heart' ? E.set(-0.85, Math.sin(t * 3 + p.z) * 0.45, 0) : E.set(0, t * 3 + p.z, 0)) /* 爱心仰起来正对镜头 */, S.setScalar(k));
-      A.get(p.kind === 'xp' ? 'gem' : p.kind === 'shard' ? 'shardp' : p.kind).dyn.push(M, null, p.kind === 'shard' ? 0.3 + 0.3 * Math.sin(t * 14) : 0);
+      A.get(p.kind === 'shard' ? 'shardp' : p.kind).dyn.push(M, null, p.kind === 'shard' ? 0.3 + 0.3 * Math.sin(t * 14) : 0);
     }
   }
 }

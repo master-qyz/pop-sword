@@ -1,4 +1,4 @@
-// 触发型天赋与名剑特性的运行时效果。读取 G.stats 上的等级字段，监听总线事件。
+// 剑上的怪、奇招与名剑特性的运行时效果，以及合体那一下的爆发（burst）。读取 G.stats 上的等级字段，监听总线事件。
 // 三条原则：
 //  1. 一切尺寸都跟着剑长走（剑气弧宽、飞剑、爆裂半径、地裂长度……），让"长"贯穿始终。
 //  2. 只有主命中（MAIN）才引出触发效果；衍生伤害一律带 raw 与专属 kind，不会递归。
@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { SwordMesh } from './swordmesh.js';
 import { HAND } from './sword.js';
-import { LV, at } from '../content/perks.js';
+import { LV, at } from '../content/kinds.js';
 import { dressSword } from '../content/swords.js';
 import { SH } from '../render/fx.js';
 import { outlineMat } from '../render/toon.js';
@@ -15,7 +15,7 @@ import { TAU, angOf, clamp, damp, dist2, ease, rand } from '../core/util.js';
 
 const MAIN = new Set(['sweep', 'spin', 'back', 'thrust', 'ult']);           // 剑身直接命中
 const ELEM = new Set(['wave', 'orbit', 'quake', 'shadow']);                 // 可附带冰火、可引爆的衍生命中
-const MINE = new Set([...ELEM, 'zap', 'boom', 'shatter', 'guard', 'phoenix', 'dot']); // 衍生击杀也喂剑
+const MINE = new Set([...ELEM, 'zap', 'boom', 'shatter', 'guard', 'phoenix', 'dot', 'bowl', 'burst', 'throw']); // 衍生击杀也喂剑
 const WHITE = new THREE.Color(1, 1, 1), GOLD = new THREE.Color(0xffc93a), AMBER = new THREE.Color(0xff9a1f), CYAN = new THREE.Color(0x6fe9ff), SKY = new THREE.Color(0x4aa8ff), CREAM = new THREE.Color(0xfff3b8);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3();
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -251,7 +251,7 @@ export class Powers {
     const on = (t, fn) => G.bus.on(t, (e) => { if (G.game?.state === 'play') fn.call(this, e); });
     on('swing', (w) => { w.wn = w.turns = 0; });
     on('swingEnd', (w) => { this.swingTick(w); if (w.kind === 'spin') this.quake(w.aim, G.sword.shown * 1.1 + 3); });
-    on('thrust', (T) => this.quake(T.ang, G.sword.shown * T.mul * 0.95 + 3, 0.12));
+    on('skewer', () => { if (this.take('quake', 1, 0.9)) this.quake(G.sword.thrust?.ang ?? G.hero.aimAng, G.sword.shown * 0.95 + 4, 0.05); });
     on('dashEnd', this.shadow); on('hit', this.onHit); on('kill', this.onKill); on('prehurt', this.onPrehurt); on('predeath', this.onPredeath);
     on('ult', (u) => { u.wt = 0; });
     G.bus.on('finisher', ({ phase }) => { if (phase === 'start') this.clearFx(); });
@@ -301,10 +301,13 @@ export class Powers {
   // ———————————— 事件 ————————————
   onHit({ t, hit, res }) {
     const s = this.G.stats, main = MAIN.has(hit.kind);
+    if (s.storm && hit.kind === 'zap' && !res.blocked && !res.killed) this.chill(t, 1.5); // 霜雷：被雷劈到也会冻
+    if (s.blaze && hit.kind === 'boom' && !res.blocked && !res.killed) this.ignite(t);    // 燎原：炸到就着火
     if (res.blocked || !(main || ELEM.has(hit.kind))) return;
+    if (s.chillwave && hit.kind === 'wave' && !res.killed) this.chill(t, 3);              // 寒锋
     if (main) this.spray(t);
     // 冰雕被砍：碎一地，寒气溅给旁边的敌人
-    if (s.frost && t.frozenT > 0 && (main || res.killed) && this.take('shatter', 6, 10)) { t.frozenT = 0; t.frost = 0; t.slowT = 0.3; this.later(0.02, 'shatter', { x: t.x, z: t.z, src: t }); }
+    if (s.frost && t.frozenT > 0 && (main || res.killed) && this.take('shatter', 6, 10)) { t.frozenT = 0; t.frost = 0; t.slowT = 0.3; this.later(0.02, 'shatter', { x: t.x, z: t.z, src: t }); if (s.storm && this.take('storm', 3, 2 + s.storm)) this.later(0.08, 'sky', { x: t.x, z: t.z, h: t.h ?? 1 }); }
     else if (!res.killed && s.frost) this.chill(t, main ? 1 : 0.5);
     if (!res.killed && s.burn) this.ignite(t);
     if (main && s.chain && Math.random() < at(LV.chain.p, s.chain) && this.take('chain', 2, 3.5)) this.later(0, 'sky', { x: t.x, z: t.z, h: t.h ?? 1 });
@@ -316,6 +319,8 @@ export class Powers {
     // 衍生击杀：也让剑长一点、续连击、攒剑意（比亲手砍少一半）
     if (mine) { if (this.take('feed', 10, 16)) sw.grow(0.028 * (e.growMul ?? 1), e.x, e.z); sw.addCombo(); sw.addUlt(0.006 * (e.ultMul ?? 1)); this.snd('slice', 0.05, { n: 2, x: e.x }); }
     if (s.boom && (main || ELEM.has(hit.kind) || (s.boom >= 3 && hit.kind === 'boom')) && Math.random() < at(LV.boom.p, s.boom) * (hit.kind === 'boom' ? 0.6 : 1) && this.take('boom', 5, 8)) this.later(0.05 + rand(0.1), 'boom', { x: e.x, z: e.z });
+    // 弹：被砍死的怪整只飞出去，一路砸过去
+    if (s.bowl && main && !e.soul && this.take('bowl', 3 + s.bowl, 3 + s.bowl * 2)) this.bowl(e, hit.dir);
     // 业火传染
     const sp = s.burn ? at(LV.burn.spread, s.burn) : 0;
     if (sp && e.burnT > 0 && this.take('spread', 5, 8)) { let n = sp; const r = 2.4 + this.L * 0.08; for (const o of G.enemies.list) if (o.alive && !(o.burnT > 0) && dist2(o.x, o.z, e.x, e.z) < r * r) { this.ignite(o); G.fx.burst(e.x, 0.8, e.z, { n: 3, color: 0xffb02e, ang: angOf(o.x - e.x, o.z - e.z), spread: 0.15, speed: [8, 14], up: [2, 4], size: [0.2, 0.36], shape: SH.streak, g: 6 }); if (--n <= 0) break; } }
@@ -325,6 +330,35 @@ export class Powers {
       if (++this.blood >= at(LV.leech.n, s.leech)) { this.blood = 0; const h = G.hero; if (!h.heal(1)) { const g = sw.grow(0.9); G.audio.play('shard'); if (g > 0.05) G.fx.text(h.x, 2.4, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); } G.fx.ring(h.x, h.z, 2.6, { color: 0xff8ab8, life: 0.4 }); }
     }
     if (s.bread && Math.random() < s.bread) { G.pickups.add('heart', e.x, e.z, 1); G.fx.text(e.x, 1.6, e.z, '掉渣啦', { size: 20, color: '#ffe2a0' }); }
+  }
+
+  bowl(e, dir) {
+    const G = this.G, s = G.stats; let left = at(LV.bowl.n, s.bowl); const raw = this.base * at(LV.bowl.dmg, s.bowl);
+    const q = G.shots.fire({ x: e.x, z: e.z, y: 0.45, ang: dir + rand(-0.2, 0.2), speed: 24 + this.L * 0.5, r: Math.max(0.6, e.r) + this.L * 0.015, arch: e.arch.name, scale: e.scale * 0.9, spin: 22, life: 0.5 + s.bowl * 0.1, friendly: true, pierce: true, color: e.def.color });
+    q.onHit = (t) => { G.combat.strike(t, { kind: 'bowl', raw, ang: q.ang, dir: q.ang, sign: 1, knock: 1.6, noGrow: true }); G.fx.pop(q.x, 0.8, q.z, e.def.color, 0.8); this.snd('hit', 0.05, { n: 4, x: q.x }); if (--left <= 0 || t.boss) q.life = 0; };
+    q.onEnd = () => G.fx.puff(q.x, 0.6, q.z, 4, e.def.color, 0.6);
+  }
+
+  // ———————————— 合体爆发 ————————————
+  /** 以 (x,z) 为心按种爆发一圈。lv 为合出来的等级；甩出去砸地时也走这里（lv 1 起） */
+  burst(k, lv, x, z, r) {
+    const G = this.G, base = this.base * [1.4, 2.4, 5, 12][lv - 1], c = this.circle(x, z, r), o = { kind: 'burst', dmg: base, x, z, knock: 1.4 };
+    G.shots.cut(c);
+    if (k === 'slime') { this.smite(c, { ...o, knock: 4.5 }); this.mark(K.blast, x, z, 0, r, r, 0.4, WHITE, SKY, { grow: true }); }
+    else if (k === 'edge') { this.smite(c, { ...o, dmg: base * 1.6 }); this.mark(K.swirl, x, z, 0, r, r, 0.45, WHITE, new THREE.Color(0x5fd63a), { grow: true }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; this.mark(K.slash, x + Math.sin(a) * r * 0.5, z + Math.cos(a) * r * 0.5, a + 0.9, 0.5 + lv * 0.25, r * 0.55, 0.32, this.c1, this.c2, { y: 0.95, delay: i * 0.02 }); } this.chop(this.circle(x, z, r), x, z, r, undefined, { max: 8 }); }
+    else if (k === 'boom') { const n = 4 + lv * 3; this.smite(c, { ...o, dmg: base * 0.6 }); for (let i = 0; i < n; i++) { const a = i / n * TAU * (1 + Math.floor(lv / 3)) + rand(0.4), d = r * (0.35 + 0.6 * (i % 3) / 2); this.later(0.05 + i * 0.05, 'boom', { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, lv }); } }
+    else if (k === 'blood') { const n = this.smite(c, o); for (let i = 0; i < Math.min(8, n); i++) this.sip(G.enemies.targets[i] ?? { x, z }); this.mark(K.blast, x, z, 0, r, r, 0.4, new THREE.Color(0xffd0e4), new THREE.Color(0xff4a8e), { grow: true }); if (lv >= 3) G.hero.heal(lv - 2); }
+    else if (k === 'rock') { this.smite(c, { ...o, dmg: base * 0.7 }); const n = lv >= 3 ? 8 : 6, m = 3 + lv; for (let i = 0; i < n; i++) { const a = i / n * TAU, hits = new Set(); for (let j = 0; j < m; j++) { const d = r * (j + 1) / m; this.later(0.03 + j * 0.05, 'spike', { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, r: 0.9 + lv * 0.25 + d * 0.07, dmg: base, hits, ang: a, i: j, n: m }); } } this.mark(K.crack, x, z, 0, r * 0.5, r, 1, CREAM, GOLD, { y: 0.07 }); }
+    else if (k === 'bolt') { this.smite(c, { ...o, dmg: base * 0.5 }); const T = G.enemies.targets.filter((t) => t.alive && dist2(t.x, t.z, x, z) < (r * 1.3) ** 2), n = Math.min(T.length, 3 + lv * 3); for (let i = 0; i < n; i++) { const t = T.splice(Math.floor(Math.random() * T.length), 1)[0]; this.later(0.04 + i * 0.05, 'smiteSky', { t, dmg: base * 1.3 }); } }
+    else if (k === 'frost') { this.smite(c, { ...o, dmg: base * 0.7, knock: 0.2 }); this.mark(K.frost, x, z, rand(TAU), r, r, 0.8, WHITE, CYAN, { y: 0.09 }); for (const t of G.enemies.list) if (t.alive && !t.soul && dist2(t.x, t.z, x, z) < r * r) { t.frozenT = (0.8 + lv * 0.6) * (t.elite ? 0.5 : 1); t.stun = Math.max(t.stun, t.frozenT); t.iceT = 0; t.slow = 0.3; t.slowT = 2; if (t.state === 'wind' && !t.def.armor) G.enemies.cancel(t); } this.snd('freeze', 0.1); }
+    else if (k === 'fire') { this.smite(c, { ...o, dmg: base * 0.7 }); this.mark(K.blast, x, z, 0, r, r, 0.45, CREAM, AMBER, { grow: true }); for (const t of G.enemies.targets) if (t.alive && !t.soul && dist2(t.x, t.z, x, z) < (r + t.r) ** 2) { t.burn = Math.max(t.burn ?? 0, base * 0.35); t.burnT = 3; } this.snd('burn', 0.1); }
+    else if (k === 'wave') { const n = 4 + lv * 2; this.smite(c, { ...o, dmg: base * 0.4 }); for (let i = 0; i < Math.min(n, 12); i++) this.wave(i / n * TAU, 1, 0.55 + lv * 0.08, { x, z, dmg: base }); }
+  }
+  /** 点名落雷 */
+  smiteSky(q) {
+    const G = this.G, t = q.t; if (!t.alive) return;
+    this.bolts.add(t.x + rand(-1.5, 1.5), 10 + this.L * 0.35, t.z - 1, t.x, 0.4, t.z, 0.85, 0.3); this.mark(K.glow, t.x, t.z, 0, 2.6, 2.6, 0.3, WHITE, CYAN, { a: 0.9 });
+    G.fx.ring(t.x, t.z, 2.2, { color: 0xc79bff, life: 0.25 }); this.snd('zap', 0.05, { x: t.x }); this.smite(this.circle(t.x, t.z, 1.6), { kind: 'zap', dmg: q.dmg, x: t.x, z: t.z, knock: 0.5, max: 4 });
   }
 
   /** 护盾：抵消一次伤害，震开四周并清掉附近的子弹 */
@@ -397,12 +431,12 @@ export class Powers {
       G.audio.play('swing', { len: sw.shown, pitch: 1 + k * 0.12 });
     }
   }
-  wave(ang, sign = 1, k = 1) {
+  wave(ang, sign = 1, k = 1, o = null) {
     const G = this.G, s = G.stats, h = G.hero, w = this.waves.find((o) => !o.on); if (!w) return;
     const L = this.L, hw = (0.7 + L * 0.5) * k, r0 = HAND + L * 0.5;
     w.on = true; w.t = 0; w.a = ang; w.s = Math.sin(ang); w.c = Math.cos(ang); w.hw0 = hw; w.hw = hw * 0.7; w.sag = hw * 0.74; w.th = 0.5 + hw * 0.4;
-    w.x = h.x + w.s * r0; w.z = h.z + w.c * r0; w.spd = 17 + L * 0.75; w.life = (6 + L * 0.95) * at(LV.wave.range, s.wave) / w.spd; w.sign = sign; w.hits.clear();
-    w.dmg = this.base * at(LV.wave.dmg, s.wave);
+    w.x = (o?.x ?? h.x) + w.s * r0; w.z = (o?.z ?? h.z) + w.c * r0; w.sky = o ? 0 : s.heaven ? s.heaven + 1 : 0; w.skyT = 0.08; w.spd = 17 + L * 0.75; w.life = (6 + L * 0.95) * at(LV.wave.range, Math.max(1, s.wave)) / w.spd; w.sign = sign; w.hits.clear();
+    w.dmg = o?.dmg ?? this.base * at(LV.wave.dmg, s.wave) * (1 + s.chillwave * 0.4);
     this.snd('wave', 0.05, { x: h.x });
   }
   waveTick(w, dt) {
@@ -410,6 +444,7 @@ export class Powers {
     if (w.t >= w.life) { w.on = false; G.fx.burst(w.x, 0.9, w.z, { n: 6, color: this.c1.getHex(), ang: w.a, spread: 1.2, speed: [3, 8], up: [0, 3], size: [0.16, 0.34], shape: SH.streak, r: w.hw * 0.7 }); return; }
     const k = w.t / w.life, st = w.spd * (1.25 - 0.5 * k) * dt; w.x += w.s * st; w.z += w.c * st;
     w.hw = w.hw0 * (0.7 + 0.38 * ease.outCubic(Math.min(1, w.t / 0.16))); w.sag = w.hw * 0.74; w.th = 0.5 + w.hw * 0.38 + st;
+    if (w.sky > 0 && (w.skyT -= dt) <= 0) { w.sky--; w.skyT = w.life * 0.28; if (this.take('heaven', 6, 7)) this.later(0, 'sky', { x: w.x + w.c * w.hw * rand(-0.6, 0.6), z: w.z - w.s * w.hw * rand(-0.6, 0.6), h: 1 }); } // 天罚
     this.smite(w.test, { kind: 'wave', dmg: w.dmg, hits: w.hits, ang: w.a, knock: 0.7 });
     this.chop(w.test, w.x - w.s * w.sag * 0.5, w.z - w.c * w.sag * 0.5, w.hw + 1, w.a, { hits: w.hits, max: 3 });
     G.shots.cut(w.test);
@@ -459,9 +494,9 @@ export class Powers {
     this.mark(K.glow, q.x, q.z, 0, 2.2, 2.2, 0.3, WHITE, CYAN, { a: 0.9 });
     G.fx.ring(q.x, q.z, 1.9, { color: 0x8fefff, life: 0.25 }); G.fx.burst(q.x, 0.6, q.z, { n: 6, colors: [0xffffff, 0x7af6ff, 0x9a8aff], speed: [5, 12], up: [2, 7], size: [0.14, 0.3], shape: SH.streak });
     this.snd('zap', 0.07, { x: q.x });
-    const hits = new Set(), dmg = this.base * at(LV.chain.dmg, s.chain);
+    const hits = new Set(), dmg = this.base * at(LV.chain.dmg, Math.max(1, s.chain));
     this.smite(this.circle(q.x, q.z, 1.1), { kind: 'zap', dmg, hits, x: q.x, z: q.z, knock: 0.4, max: 2 });
-    this.later(0.05, 'chain', { x: q.x, y: 0.9, z: q.z, left: at(LV.chain.n, s.chain), dmg, hits });
+    this.later(0.05, 'chain', { x: q.x, y: 0.9, z: q.z, left: at(LV.chain.n, Math.max(1, s.chain)), dmg, hits });
   }
   chain(q) {
     const G = this.G, T = G.enemies.targets, R = 4.2 + this.L * 0.17; let best = null, bd = R * R;
@@ -476,11 +511,11 @@ export class Powers {
     if (--q.left > 0) this.later(0.045, 'chain', { x, y, z, left: q.left, dmg: q.dmg * 0.92, hits: q.hits });
   }
   boom(q) {
-    const G = this.G, s = G.stats, r = 1.5 + s.boom * 0.25 + this.L * 0.09;
+    const G = this.G, s = G.stats, lv = Math.max(s.boom, q.lv ?? 0, 1), r = (1.5 + lv * 0.25 + this.L * 0.09) * (1 + s.blaze * 0.25);
     this.mark(K.blast, q.x, q.z, rand(TAU), r * 1.15, r * 1.15, 0.34, CREAM, AMBER, { y: 0.8, grow: true });
     G.fx.burst(q.x, 0.8, q.z, { n: 9, colors: [0xffffff, 0xffe14a, 0xffb02e], speed: [6, 13], up: [2, 8], size: [0.16, 0.38], shape: SH.streak }); G.fx.dust(q.x, 0.5, q.z, 4, r * 0.4, 0xfff3d8);
     G.view.shake(0.13); this.snd('explode', 0.06, { x: q.x });
-    this.smite(this.circle(q.x, q.z, r), { kind: 'boom', dmg: this.base * at(LV.boom.dmg, s.boom), x: q.x, z: q.z, knock: 1.4 });
+    this.smite(this.circle(q.x, q.z, r), { kind: 'boom', dmg: this.base * at(LV.boom.dmg, lv), x: q.x, z: q.z, knock: 1.4 });
     this.chop(this.circle(q.x, q.z, r), q.x, q.z, r, undefined, { max: 2 });
   }
   shatter(q) {
@@ -507,7 +542,7 @@ export class Powers {
       if (s.burn) { this.bossBurn(dt); this.flameBlade(dt); }
       this.guardTick(dt);
     }
-    if (s.frost) for (const e of G.enemies.list) if (e.frozenT > 0) e.iceT = (e.iceT ?? 0) + dt;
+    for (const e of G.enemies.list) if (e.frozenT > 0) e.iceT = (e.iceT ?? 0) + dt;
     this.orbitTick(dt, play); this.backTick(dt); this.wingT += dt; this.runeT += dt;
   }
 
@@ -603,17 +638,17 @@ export class Powers {
     // 石刺：猛地顶出，再缩回地里
     if (this.spikes.length) { const b = A.get('qspike').dyn; for (const p of this.spikes) { const t = p.t / p.life, k = t < 0.18 ? ease.outBack(t / 0.18) : t > 0.65 ? 1 - ((t - 0.65) / 0.35) ** 2 : 1; b.push(M.compose(P.set(p.x, 0, p.z), Q.setFromEuler(E.set(0, p.a, 0)), S.set(p.s, Math.max(0.01, p.s * k * 1.15), p.s)), null, t < 0.12 ? 0.8 : 0); } }
     // 冰雕：外裹冰砖、脚下冰棱，快解冻时抖动
-    if (G.stats.frost) for (const e of L) {
+    for (const e of L) {
       if (!(e.frozenT > 0)) continue;
       const k = ease.outBack(Math.min(1, e.iceT / 0.14)), r = Math.max(0.6, e.r * 1.2), j = e.frozenT < 0.35 ? Math.sin(e.frozenT * 90) * 0.06 : 0;
       Q.setFromEuler(E.set(0, e.ang + 0.5, j)); this.ice.push(M.compose(P.set(e.x + j, 0, e.z), Q, S.set(r * k, (e.h * 1.12 + 0.25) * k, r * k))); (A.get('icecage').dyn).push(M.compose(P, Q, S.set(r, r * k, r)), null, 0);
     }
     this.ice.end();
     // 火苗：着火的敌人头顶一朵；业火在身时沿剑身排开，挥砍时拉长
-    if (G.stats.burn) {
+    {
       const f = A.get('flame').dyn;
       for (const e of L) if (e.burnT > 0 && !(e.frozenT > 0)) this.flame(f, e.x, e.y + e.yOff + e.h * 0.98 * e.squash, e.z, Math.max(0.6, e.r * 1.25) * Math.min(1, e.burnT * 3), e.t * 9 + e.x, 0, 0);
-      if (sw.mesh.group.visible && !sw.forced) { const n = Math.min(9, 3 + Math.floor(sw.shown * 0.4)), hw = sw.mesh.halfWidth(sw.shown, G.stats.width), lean = clamp(-sw.angVel * 0.05, -1.1, 1.1); for (let i = 0; i < n; i++) { const r = HAND + sw.shown * (0.22 + 0.76 * (i + 0.5) / n), a = sw.ang + sw.bend * (r / sw.reach) ** 2 / r, y = h.y + 0.95 * h.scale - Math.sin(sw.pitch) * r + hw * 0.1; if (y < 0.1) continue; this.flame(f, h.x + Math.sin(a) * r, y, h.z + Math.cos(a) * r, 0.45 + hw * 1.35, now * 11 + i * 2.3, a + Math.PI / 2, lean); } }
+      if (G.stats.burn && sw.mesh.group.visible && !sw.forced) { const n = Math.min(9, 3 + Math.floor(sw.shown * 0.4)), hw = sw.mesh.halfWidth(sw.shown, G.stats.width), lean = clamp(-sw.angVel * 0.05, -1.1, 1.1); for (let i = 0; i < n; i++) { const r = HAND + sw.shown * (0.22 + 0.76 * (i + 0.5) / n), a = sw.ang + sw.bend * (r / sw.reach) ** 2 / r, y = h.y + 0.95 * h.scale - Math.sin(sw.pitch) * r + hw * 0.1; if (y < 0.1) continue; this.flame(f, h.x + Math.sin(a) * r, y, h.z + Math.cos(a) * r, 0.45 + hw * 1.35, now * 11 + i * 2.3, a + Math.PI / 2, lean); } }
     }
     if (this.wingT < 1.7) this.wings(A.get('feather').dyn);
     this.bolts.render(G.view.camera, G.fx.sizeK());
