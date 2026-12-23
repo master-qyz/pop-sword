@@ -2,7 +2,7 @@
 import { KINDS, LINKS, MAX_LV } from '../content/kinds.js';
 import { MAX_PRESS } from '../content/press.js';
 
-const KEY = 'pop-sword-save-v1';
+const KEY = 'pop-sword-save-v2', OLD = 'pop-sword-save-v1'; // 一代和二代挂在同一个域名下：头一次从一代的存档接过来，之后各存各的，绝不写一代那份
 const DEFAULT = {
   rev: 0, era: 0,            // 改动次数；清空存档的时刻。合并云端备份时用来判断新旧
   coins: 0,
@@ -58,7 +58,7 @@ export class Save {
   constructor() {
     this.data = clone(DEFAULT); this.ok = true;
     try { localStorage.setItem(KEY + '-t', '1'); localStorage.removeItem(KEY + '-t'); } catch { this.ok = false; } // 能不能存得住
-    try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (isObj(raw)) this.data = clean(raw); } catch { /* 沙盒环境可能禁用存储，或内容已损坏 */ }
+    try { const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD) || 'null'); if (isObj(raw)) this.data = clean(raw); } catch { /* 沙盒环境可能禁用存储，或内容已损坏 */ }
   }
   write() {
     this.data.rev++;
