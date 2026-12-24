@@ -183,7 +183,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .sk.ult.full::before{content:"";position:absolute;inset:-1.7rem;background:#fff;clip-path:polygon(50% 0,60% 26%,85% 10%,76% 38%,100% 50%,76% 62%,85% 90%,60% 74%,50% 100%,40% 74%,15% 90%,24% 62%,0 50%,24% 38%,15% 10%,40% 26%);animation:spin 6s linear infinite}
 .sk.ult.full .key{background:var(--yel);transform:translateX(-50%) scale(1.25)}
 @keyframes ready{to{transform:scale(1.1)}}@keyframes spin{to{rotate:360deg}}
-.stick{display:none}
+.stick{display:none;--vh:100vh}@supports(height:100dvh){.stick{--vh:100dvh}}
 
 /* —— 触屏布局：右手拇指歇在"串"上，其余围着它一圈；关掉自动挥剑后"斩"换到这个位置 —— */
 .m-touch .sk .key{display:none}
@@ -200,7 +200,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .m-touch .manual .sk.thrust{width:70px;height:70px;right:92px;bottom:88px}.m-touch .manual .sk.thrust .face .ic{font-size:42px}.m-touch .manual .sk.thrust .nm{font-size:1.35rem}.m-touch .manual .sk.throw{right:172px;bottom:74px}
 .m-touch .sk.dn{transform:scale(.88)}.m-touch .sk.dn .face{box-shadow:none}
 .m-touch .sk .num{bottom:auto;top:-.5rem}
-.m-touch .stick{display:block;position:absolute;left:0;top:0;width:0;height:0;opacity:.42;transform:translate(calc(6.5rem + var(--sl)),calc(100vh - 13rem - var(--sb)));transition:opacity .2s}
+.m-touch .stick{display:block;position:absolute;left:0;top:0;width:0;height:0;opacity:.42;transform:translate(calc(6.5rem + var(--sl)),calc(var(--vh) - 13rem - var(--sb)));transition:opacity .2s}
 .m-touch .stick.on{opacity:.95;transition:none}
 .stick::before{content:"";position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:5px solid var(--ink);background:rgba(255,255,255,.35);box-shadow:inset 0 0 0 5px rgba(255,255,255,.7)}
 .stick i{position:absolute;left:-29px;top:-29px;width:58px;height:58px;border-radius:50%;border:5px solid var(--ink);background:var(--yel);box-shadow:inset 0 -7px 0 rgba(29,18,56,.18)}
@@ -209,11 +209,13 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .m-touch .len{left:.2rem;bottom:calc(100% + 2.2rem)}.m-touch .lnum b{font-size:3.4rem}.m-touch .lnum span{font-size:1.4rem}
 .m-touch .tname{left:calc(100% + 1rem);bottom:.5rem}
 .m-touch.paneled .stick,.m-touch.paneled .skills{display:none}
-.m-touch.short .stick{transform:translate(calc(8rem + var(--sl)),calc(100vh - 12rem))}
+.m-touch.short .stick{transform:translate(calc(8rem + var(--sl)),calc(var(--vh) - 12rem))}
 .short .hearts{font-size:2.2rem;max-width:14.2rem}.short .tc{width:25rem;margin-left:-12.5rem}.short .combo{top:18%}
 .short .tr{gap:.8rem}.short .cnt{font-size:1.5rem}.short .links{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:.25rem .5rem;justify-items:start}.short .link{height:2.1rem;font-size:1.3rem}.short .link .ic{font-size:1.8rem}
 .short .combo em{display:none}
 @media(max-width:740px){.short .tc{width:22rem;margin-left:-12.6rem}.m-touch.short .len{left:3.4rem}.m-touch.short .sbar{left:calc(15vw + var(--sl))}}
+/* 平板：屏幕大，手指离得远，按钮和摇杆放大一圈 */
+@media(min-width:700px) and (min-height:700px){.m-touch .skills,.stick::before,.stick i{scale:1.25}.m-touch:not(.port) .sbar{right:calc(320px + var(--sr))}}
 /* —— 竖屏布局 —— */
 .port .tl{top:calc(.8rem + var(--st));left:calc(.8rem + var(--sl));gap:.4rem}.port .hearts{font-size:2.05rem;max-width:13.2rem}
 .port .sign{height:1.8rem;font-size:1.15rem}.port .sign .ic{font-size:1.7rem}
@@ -230,7 +232,7 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 .port .skills{bottom:calc(7rem + var(--sb))}.port:not(.m-touch) .skills{scale:.76;transform-origin:100% 100%}
 .port.m-touch .skills{bottom:calc(6.9rem + var(--sb))}
 .port.m-touch .sk.attack{right:26px;bottom:200px}.port.m-touch .manual .sk.attack{right:4px;bottom:4px}.port.m-touch .manual .sk.throw{right:26px;bottom:200px}
-.port.m-touch .stick{transform:translate(calc(5.8rem + var(--sl)),calc(100vh - 17.5rem - var(--sb)))}
+.port.m-touch .stick{transform:translate(calc(5.8rem + var(--sl)),calc(var(--vh) - 17.5rem - var(--sb)))}
 
 /* 教程提示 */
 .tut{position:absolute;left:0;right:0;bottom:calc(10.6rem + var(--sb));display:none;justify-content:center}

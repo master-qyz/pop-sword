@@ -19,7 +19,7 @@ const DEFAULT = {
   foes: [],                  // 仇人 [{ id, name, land, bead, left }]
   press: 0, pressNow: 0,     // 剑压：已开放的层数、当前选的层数
   seen: {},                  // 教程/提示是否看过
-  settings: { music: 0.6, sfx: 0.85, shake: 1, auto: null, quality: 'auto', numbers: true, rmb: null, told: null, keys: null }, // rmb：右键能不能串，null 为没动过；told：右键停用这事跟玩家说过没有；keys：改过的键位 { 动作: 键 }
+  settings: { music: 0.6, sfx: 0.85, shake: 1, auto: null, quality: 'auto', numbers: true, ctrl: 'auto', rmb: null, told: null, keys: null }, // ctrl：用什么操作，auto / touch / mouse；rmb：右键能不能串，null 为没动过；told：右键停用这事跟玩家说过没有；keys：改过的键位 { 动作: 键 }
 };
 const STAGE = { cleared: false, stars: 0, bestLen: 0, bestFinisher: 0, bestTime: 1e9 }; // 单关记录
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -50,6 +50,7 @@ function clean(raw) {
   for (const k in d.links) if (d.links[k] && LINKS.some((q) => q.id === k)) d.links[k] = 1; else delete d.links[k];
   d.carry = bead(d.carry);
   d.foes = d.foes.filter((f) => isObj(f) && (f.bead = bead(f.bead)) && [f.id, f.name, f.land].every((s) => typeof s === 'string') && f.left > 0).slice(-2);
+  if (!['auto', 'touch', 'mouse'].includes(d.settings.ctrl)) d.settings.ctrl = 'auto';
   d.press = Math.min(MAX_PRESS, Math.floor(d.press)); d.pressNow = Math.min(d.press, Math.floor(d.pressNow));
   return d;
 }

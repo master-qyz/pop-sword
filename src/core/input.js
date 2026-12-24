@@ -16,6 +16,8 @@ const BLIND = new Set(['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI']); // 右手也离
 const NAMES = { Mouse0: '左键', Mouse1: '中键', Mouse2: '右键', Mouse3: '侧键1', Mouse4: '侧键2', Space: '空格', ShiftLeft: 'Shift', ShiftRight: '右Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Tab: 'Tab', CapsLock: 'Caps', Enter: '回车', Backquote: '~', Comma: '，', Period: '。', Slash: '/', Semicolon: '；', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backslash: '\\' };
 /** 键的叫法，印在按键提示上 */
 const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, '小键盘');
+/** 手机和平板。iPad 默认自称是 Mac，接了键盘、触控板后主指针也报成精细的，得靠"能多点触控的 Mac"认出来：真 Mac 没有触摸屏 */
+const tablet = () => { const n = navigator, many = n.maxTouchPoints > 1; return /iPad|iPhone|iPod|Android/i.test(n.userAgent) || (many && /Mac/i.test(n.platform || n.userAgent)); };
 const ray = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
 const v3 = new THREE.Vector3();
@@ -32,7 +34,8 @@ export class Input {
     this.attack = false;
     this.mouse = { x: 0, y: 0, seen: false }; this.mheld = new Map(); // 鼠标上正按着的键 → 动作
     this.right = { t: -1e9, drag: -1e9, x: 0, y: 0 }; // 右键最后一次有动静、最后一次按着拖的时刻，和按下的位置。guard.js 用来判断是不是手势惹的祸
-    this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
+    this.tablet = tablet(); this.fingerT = -1e9; // 手指最后一次碰屏的时刻
+    this.mode = this.fit(this.tablet || matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.touchAttack = false; this.drag = { a: null, k: 0, t: 0 }; // 按住触屏按钮再拖：a 瞄准角，k 拖了多远 0..1，t 松手后还作数到几时
     this.held = { thrust: false, throw: false }; this.btn = { thrust: false, throw: false }; // 按住状态；btn 来自触屏按钮
@@ -41,6 +44,14 @@ export class Input {
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
     this.remap(); this.bind();
   }
+
+  // ———————————— 用什么操作 ————————————
+  /** 设置里选定了触屏或键鼠，就不再自己判断（手柄照旧随时能接手） */
+  fit(m) { const c = this.G.save.data.settings.ctrl; return m !== 'pad' && c !== 'auto' ? c : m; }
+  get ctrl() { return this.G.save.data.settings.ctrl; }
+  set ctrl(v) { this.G.save.data.settings.ctrl = v; this.G.save.write(); this.reset(); this.setMode(v === 'auto' && this.tablet ? 'touch' : this.mode); }
+  /** 这一下算不算手指：平板上的笔也算；选定了触屏后，鼠标也当手指用 */
+  finger(e) { const c = this.ctrl; return c === 'touch' || (c !== 'mouse' && (e.pointerType === 'touch' || (e.pointerType === 'pen' && this.tablet))); }
 
   // ———————————— 键位 ————————————
   get rmb() { return this.G.save.data.settings.rmb ?? true; }
@@ -66,6 +77,8 @@ export class Input {
   set auto(v) { this.G.save.data.settings.auto = v; this.G.save.write(); }
 
   bind() {
+    // 手指碰到哪儿都算，菜单上的按钮也算，这样一开局摇杆和按钮就在
+    addEventListener('pointerdown', (e) => { if (this.finger(e)) { this.fingerT = performance.now(); this.setMode('touch'); } }, { capture: true, passive: true });
     addEventListener('keydown', (e) => {
       const k = this.map[e.code];
       if (!k || this.listening || e.metaKey) return;
@@ -85,7 +98,8 @@ export class Input {
     // 侧键是浏览器的后退、前进，中键会弹出滚动罗盘：都不要
     for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, (e) => { if (e.button === 1 || e.button > 2) e.preventDefault(); });
     addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return this.stickMove(e);
+      if (this.finger(e)) return this.stickMove(e);
+      if (this.mode === 'touch' && performance.now() - this.fingerT < 1000) return; // 有的浏览器在手指点过之后补发一个假的鼠标移动
       if (e.buttons & 2) { const r = this.right; r.t = performance.now(); if (Math.hypot(e.clientX - r.x, e.clientY - r.y) > 24) r.drag = r.t; }
       if (this.kbAim && (this.mdx += Math.hypot(e.clientX - this.mouse.x, e.clientY - this.mouse.y)) > 6) this.kbAim = false;
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
@@ -93,7 +107,7 @@ export class Input {
       if (e.button >= 0) this.mouseBtn(e); // 已按着一个键时，其余键的按下和松开只会发 pointermove
     });
     this.el.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch') { this.setMode('touch'); return this.stickDown(e); }
+      if (this.finger(e)) return this.stickDown(e);
       this.setMode('mouse'); this.kbAim = false;
       try { this.el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } // 拖出窗口松手也能收到
       this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.seen = true;
@@ -101,7 +115,7 @@ export class Input {
       this.mouseBtn(e);
     });
     const up = (e) => {
-      if (e.pointerType === 'touch') return this.stickUp(e);
+      if (e.pointerId === this.stick.id || this.finger(e)) return this.stickUp(e);
       if (e.button === 2) this.right.t = performance.now();
       this.mheld.clear(); // 鼠标的 pointerup 只在所有键都松开时才发
     };
@@ -119,6 +133,7 @@ export class Input {
   mouseHas(k) { for (const v of this.mheld.values()) if (v === k) return true; return false; }
 
   setMode(m) {
+    m = this.fit(m);
     if (this.mode === m) return;
     this.mode = m;
     this.G.bus.emit('inputmode', m);

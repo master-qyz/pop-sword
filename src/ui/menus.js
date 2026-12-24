@@ -173,6 +173,7 @@ export function settings(ui, el) {
   row('music', '音乐', slider(() => s.music, (v) => { s.music = v; G.audio.setVolumes(); }));
   row('sound', '音效', slider(() => s.sfx, (v) => { s.sfx = v; G.audio.setVolumes(); G.audio.play('hit'); }));
   row('shake', '震屏', slider(() => s.shake, (v) => { s.shake = v; G.view.shake(0.4); }));
+  row('tap', '操作', seg([['auto', '自动'], ['touch', '触屏'], ['mouse', '键鼠']], () => G.input.ctrl, (v) => { G.input.ctrl = v; }));
   row('sword', '自动挥剑', seg([[true, '开'], [false, '关']], () => G.input.auto, (v) => { G.input.auto = v; }));
   row('thrust', '右键', seg([[true, '也能串'], [false, '不用']], () => G.input.rmb, (v) => { G.input.setRmb(v); drawKeys(); }), 'keyset1');
   row('edge', '伤害飘字', seg([[true, '开'], [false, '关']], () => s.numbers, (v) => { s.numbers = v; }));
