@@ -19,7 +19,7 @@ const DEFAULT = {
   foes: [],                  // 仇人 [{ id, name, land, bead, left }]
   press: 0, pressNow: 0,     // 剑压：已开放的层数、当前选的层数
   seen: {},                  // 教程/提示是否看过
-  settings: { music: 0.6, sfx: 0.85, shake: 1, auto: null, quality: 'auto', numbers: true, ctrl: 'auto', rmb: null, told: null, keys: null }, // ctrl：用什么操作，auto / touch / mouse；rmb：右键能不能串，null 为没动过；told：右键停用这事跟玩家说过没有；keys：改过的键位 { 动作: 键 }
+  settings: { music: 0.6, sfx: 0.85, shake: 1, auto: null, quality: 'auto', numbers: true, ctrl: 'auto', full: false, rmb: null, told: null, keys: null }, // full：开打时自动进全屏；ctrl：用什么操作，auto / touch / mouse；rmb：右键能不能串，null 为没动过；told：右键停用这事跟玩家说过没有；keys：改过的键位 { 动作: 键 }
 };
 const STAGE = { cleared: false, stars: 0, bestLen: 0, bestFinisher: 0, bestTime: 1e9 }; // 单关记录
 const clone = (o) => JSON.parse(JSON.stringify(o));

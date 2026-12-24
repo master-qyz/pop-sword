@@ -29,6 +29,7 @@ export class UI {
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') setCls(this.root, 'kbd', false); }, { passive: true });
     addEventListener('pointerdown', (e) => { setCls(this.root, 'kbd', false); this.view?.poke?.(e); }, { passive: true });
     G.bus.on('nav', (d) => { setCls(this.root, 'kbd', true); this.nav(d); });
+    G.bus.on('full', () => { for (const b of this.root.querySelectorAll('.fsb')) b._draw?.(); });
     G.bus.on('inputmode', (m) => this.setMode(m)); this.setMode(G.input.mode);
     this.applyQuality();
   }
@@ -83,7 +84,7 @@ export class UI {
   after(sec, fn, keep = false) { this.tasks.push({ t: sec, fn, keep }); }
   /** 斜切转场后执行，用来遮住场景加载 */
   wipe(fn) { this.showView.wipe(fn); }
-  begin(o) { this.G.audio.play('thrust', { len: 9 }); this.wipe(() => this.G.game.begin(o)); }
+  begin(o) { this.G.full.again(); this.G.audio.play('thrust', { len: 9 }); this.wipe(() => this.G.game.begin(o)); }
   bossInfo(b) { const o = BOSSES[b?.id] ?? b?.o ?? {}; return { name: b?.name ?? o.name ?? 'Boss', title: o.title ?? b?.o?.title ?? '' }; }
 
   // ———————————— 按钮与导航 ————————————
@@ -100,6 +101,11 @@ export class UI {
     n.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !e.isPrimary && Math.hypot(e.clientX - px, e.clientY - py) < 18) { tp = e.timeStamp; go(); } });
     n.addEventListener('click', (e) => { if (e.timeStamp - tp > 500) go(); });
     return n;
+  }
+  /** 全屏开关。从桌面图标打开的本来就是全屏，返回 null */
+  fullBtn(cls = '') {
+    const F = this.G.full; if (F.app) return null; const b = this.btn('', () => F.toggle(), { cls: 'fsb blu ' + cls });
+    b._draw = () => { b.innerHTML = `${icon(F.on ? 'shrink' : 'full')}<span>${F.on ? '退出全屏' : '全屏'}</span>`; }; b._draw(); return b;
   }
   backBtn(fn = () => this.back()) { return this.btn('返回', fn, { cls: 'back', icon: 'back' }); }
   /** 需要点两次确认的按钮（沙盒里没有 confirm） */

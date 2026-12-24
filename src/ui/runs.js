@@ -34,10 +34,11 @@ export function pause(ui, el) {
       ${N.length ? `<h3 class="k">快凑出来了<small>两种都到${RANK[G.stats.linkLv]}的才算</small></h3><ul class="nr">${N.map((o) => `<li data-n><b class="k">${o.q.name}</b>${want(o.a, o.q.a)}${want(o.b, o.q.b)}<em>${esc(o.q.desc(1))}</em></li>`).join('')}</ul>` : ''}
     </div>`;
   const m = el.querySelector('.menu');
-  m.append(ui.btn('继续砍', () => G.game.resume(), { cls: 'big yel back', icon: 'play', first: true }),
+  m.append(ui.btn('继续砍', () => { G.full.again(); G.game.resume(); }, { cls: 'big yel back', icon: 'play', first: true }),
     ui.sure('重来', '真的重来？', () => ui.wipe(() => { G.audio.duck(false); G.game.restart(); }), { cls: 'org', icon: 'retry' }),
     ui.btn('设置', () => ui.go('settings'), { cls: 'gry', icon: 'gear' }), ui.btn('怎么玩', () => ui.go('help'), { cls: 'blu', icon: 'help' }),
     ui.btn('回标题', () => ui.wipe(() => { G.audio.duck(false); G.game.toTitle(); }), { cls: 'red', icon: 'home' }));
+  const fs = ui.fullBtn(); if (fs) m.lastChild.before(fs);
   return {};
 }
 

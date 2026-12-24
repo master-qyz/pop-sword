@@ -216,6 +216,8 @@ kbd{display:inline-block;font:inherit;min-width:1.7em;padding:.1em .4em .16em;ma
 @media(max-width:740px){.short .tc{width:22rem;margin-left:-12.6rem}.m-touch.short .len{left:3.4rem}.m-touch.short .sbar{left:calc(15vw + var(--sl))}}
 /* 平板：屏幕大，手指离得远，按钮和摇杆放大一圈 */
 @media(min-width:700px) and (min-height:700px){.m-touch .skills,.stick::before,.stick i{scale:1.25}.m-touch:not(.port) .sbar{right:calc(320px + var(--sr))}}
+/* 标题页右上角的全屏开关 */
+.p-title .fsb{position:absolute;right:calc(1.6rem + var(--sr));top:calc(1.3rem + var(--st));font-size:1.5rem;min-height:max(3.4rem,44px)}
 /* —— 竖屏布局 —— */
 .port .tl{top:calc(.8rem + var(--st));left:calc(.8rem + var(--sl));gap:.4rem}.port .hearts{font-size:2.05rem;max-width:13.2rem}
 .port .sign{height:1.8rem;font-size:1.15rem}.port .sign .ic{font-size:1.7rem}

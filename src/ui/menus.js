@@ -68,7 +68,7 @@ export function title(ui, el, data) {
   setCls(el, 'fresh', fresh);
   const m = el.querySelector('.menu'), go = ui.btn(Q ? '另开一把' : fresh ? '开打' : '再来一把', () => ui.begin(), { cls: Q ? 'org' : 'big yel go', icon: Q ? 'retry' : 'sword', first: !Q });
   if (Q) { // 上一把没打完：摆在最前面
-    const on = ui.btn('接着打', () => ui.wipe(() => G.game.pickUp()), { cls: 'big yel go', icon: 'sword', first: true, sub: `${Q.skin && Q.skin !== d.sword && d.swords.includes(Q.skin) ? `还是那把${SWORDS[Q.skin].name}，` : ''}${Q.isles ? '在渡口' : STAGES.find((s) => s.id === Q.at.land).name}，剑 ${fmtLen(Q.sword.len)} 米` });
+    const on = ui.btn('接着打', () => { G.full.again(); ui.wipe(() => G.game.pickUp()); }, { cls: 'big yel go', icon: 'sword', first: true, sub: `${Q.skin && Q.skin !== d.sword && d.swords.includes(Q.skin) ? `还是那把${SWORDS[Q.skin].name}，` : ''}${Q.isles ? '在渡口' : STAGES.find((s) => s.id === Q.at.land).name}，剑 ${fmtLen(Q.sword.len)} 米` });
     if (Q.beads.length) on.append(h(`<i class="with">${[...Q.beads].sort((a, b) => b.lv - a.lv).slice(0, 3).map((b) => beadTag(b)).join('')}</i>`)); m.append(on); setCls(el, 'mid', true);
   }
   const mr = h('<div class="mrow"></div>'); m.append(mr); mr.append(go);
@@ -83,6 +83,7 @@ export function title(ui, el, data) {
       ui.btn('怎么玩', () => ui.go('help'), { icon: 'help', cls: 'blu' }),
     );
   }
+  const fs = ui.fullBtn(); if (fs) el.append(fs);
   const svg = el.querySelector('.logo'), yaw = clearYaw(G, 0.5, 13), H = G.hero;
   // 主角横剑亮相：剑伸向画面右侧，长得画面装不下（开局时 sword.reset 会清掉这些演出姿态）
   H.aimAng = yaw + 0.3; G.sword.forced = { ang: yaw + 1.42, pitch: -0.3 }; G.sword.overrideLen = 11; G.sword.hold = 1e9;
