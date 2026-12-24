@@ -26,23 +26,25 @@ export class Pick {
   start(o = {}) {
     const G = this.G, def = G.stage.def, h = G.hero, sw = G.sword, st = G.stats, tall = innerHeight > innerWidth * 1.05, b = o.boss ?? null;
     if (st.perPick) sw.give(st.perPick * (def.len[1] - def.len[0]) / 3); // 节节高
-    const { w, d } = boardSize(def.depth, tall), c = b ? { x: b.x + Math.sin(angOf(h.x - b.x, h.z - b.z)) * w * 0.35, z: b.z + Math.cos(angOf(h.x - b.x, h.z - b.z)) * d * 0.5 } : { x: h.x, z: h.z };
+    const { w, d } = boardSize(def.depth, tall), R = b ? b.lying : 0, c = b ? { x: b.x, z: b.z + R * 0.75 + d } : { x: h.x, z: h.z }; // 老大趴在盘子上沿，小怪落在它跟前：一条线从下往上，穿过小怪捅进它肚子
     G.world.clampIn(c, Math.max(w, d) + 1.5);
-    Object.assign(this, { on: true, phase: 'in', t: 0, tall, w, d, cx: c.x, cz: c.z, r: def.r, rr: def.r * (1 + st.lineWide), forks: st.fork ? [-st.fork / 2, st.fork / 2] : [0], boss: b, res: null, hot: [], mode: null, over: 0, short: null, skip: false, moved: false, tries: 0, big: null, bossHit: false, T: 0 });
+    Object.assign(this, { on: true, phase: 'in', t: 0, tall, w, d, cx: c.x, cz: c.z, r: def.r, rr: def.r * (1 + st.lineWide), forks: st.fork ? [-st.fork / 2, st.fork / 2] : [0], boss: b, res: null, hot: [], mode: null, over: 0, short: null, skip: false, moved: false, tries: 0, big: null, body: null, bossHit: false, T: 0 });
     this.L = sw.len * st.lineLen; const fixed = [];
-    if (b) { this.body = { x: b.x - c.x, z: b.z - c.z, r: (b.size ?? 3) * b.gk * 0.7 }; fixed.push(this.body); }
+    if (b) { this.body = { x: b.x - c.x, z: b.z - c.z, r: R * 0.9 }; fixed.push(this.body); }
     if (o.big) { const list = bigsOf(def.id).filter((q) => !G.run.bigs.includes(q.id)); if (list.length) { this.big = this.placeBig(pick(list), def); fixed.push(this.big); } }
     // 盘上来谁：剑上有的常来，好接着养；当地的也常来；再混一两种外地的
     const mine = G.crew.kinds, own = kindsOf(def), bag = KIND_IDS.map((k) => [k, (mine.includes(k) ? 2.4 : 0) + (own.includes(k) ? 1.5 : 0)]).filter((q) => q[1]); for (let i = 0; i < 2; i++) { const k = pick(KIND_IDS); if (!bag.some((q) => q[0] === k)) bag.push([k, 0.9]); }
     const D = deal({ rnd: Math.random, n: o.n ?? BOARD_N, w, d, r: this.r, rr: this.rr, hues: def.hues, L: this.L, seats: G.crew.seats, rule: st.rule, bag, fixed, shape: o.shape });
     this.deal = D; this.list = D.list.map((q, i) => { const local = def.table.find((e) => KIND_OF[e.id] === q.k), id = local?.id ?? FOOD[q.k], e = G.crew.dummy(id); e.scale = this.r * 0.8 / Math.max(0.4, e.def.r); e.x = this.cx + q.x; e.z = this.cz + q.z; e.ang = rand(-0.5, 0.5); return { x: q.x, z: q.z, k: q.k, id, e, r: null, wait: 0.05 + i * 0.045 + rand(0.05), hot: false, pop: 0, gone: false }; });
     for (const q of this.list) q.r = this.rr;
-    const L = D.def; this.q = this.settle({ x: L.x, z: L.z, a: L.a }); this.frameCam(); this.aim();
+    const L = b ? this.toward() : D.def; this.q = this.settle({ x: L.x, z: L.z, a: L.a }); this.frameCam(); this.aim();
     sw.swing = null; sw.queue = 0; h.dash = null; h.vx = h.vz = 0; h.frozen = true; this.from = { x: h.x, z: h.z, a: sw.ang };
     G.shots.clear(); G.game.setState('pick'); G.audio.play('soul'); G.bus.emit('pick', { phase: 'in', boss: !!b });
   }
   /** 大家伙站在盘边上，够得着的线不会太顺路 */
   placeBig(def, st) { const [l0, l1] = st.len, need = Math.round((l0 + (l1 - l0) * 0.66) * this.G.stats.bigK * 10) / 10, r = this.r * 1.5, sx = Math.random() < 0.5 ? -1 : 1; return { def, need, r, x: sx * (this.w - r * 0.2), z: -this.d + r * 0.6, ok: this.G.sword.len >= need, hot: false }; }
+  /** 老大趴着时的默认线：从下往上捅进它，路上顺手带的少（最好的留给玩家自己找） */
+  toward() { const B = this.body, out = []; for (let i = -4; i <= 4; i++) { const x = i / 4 * this.w * 0.7, a = angOf(B.x * 0.6 + x * 0.4 - x, B.z - B.r * 0.6 - this.d), e = { x: B.x * 0.6 + x * 0.4, z: B.z + B.r * 0.75 }, q = { x: e.x - Math.sin(a) * this.L, z: e.z - Math.cos(a) * this.L, a }; out.push({ ...q, n: crossed(this.list, q.x, q.z, a, this.L, this.rr).length }); } out.sort((p, q) => p.n - q.n); return out.find((q) => q.n > 0) ?? out[0]; }
   /** 剑有富余就把剑柄往后挪一点，别让勇者踩在头一只身上 */
   settle(q) { const want = this.ids(q); for (let b = this.r * 1.3; b > 0; b -= 0.15) { const o = { a: q.a, x: q.x - Math.sin(q.a) * b, z: q.z - Math.cos(q.a) * b }; if (this.ids(o) === want) return o; } return q; }
   ids(q) { return this.under(q).map((o) => this.list.indexOf(o)).sort().join(); }
@@ -52,9 +54,9 @@ export class Pick {
   touch(o) { const q = this.q; return this.forks.some((f) => gap(o, q.x, q.z, q.a + f, this.L, this.r) <= 0); }
   /** 镜头按盘面定死：剑长了，看着就是更长 */
   frameCam() {
-    const G = this.G, asp = G.view.camera.aspect, k = Math.tan(G.view.camera.fov * Math.PI / 360), m = this.r + 0.8, pitch = 1.1, b = this.boss ? 1.12 : 1;
+    const G = this.G, asp = G.view.camera.aspect, k = Math.tan(G.view.camera.fov * Math.PI / 360), m = this.r + 0.8, pitch = 1.1, b = this.boss ? 1.22 : 1;
     const D = Math.max((this.w + m) / (k * asp * 0.93), (this.d + m) * Math.sin(pitch) / (k * (this.tall ? 0.72 : 0.68))) * b;
-    this.D = D; G.view.override = { x: this.cx, y: 0, z: this.cz + D * k * (this.tall ? 0.12 : 0.2), dist: D, pitch, yaw: 0, k: 7 };
+    this.D = D; G.view.override = { x: this.cx, y: 0, z: this.cz + D * k * (this.tall ? 0.12 : 0.2) - (this.boss ? this.d * 0.42 : 0), dist: D, pitch, yaw: 0, k: 7 };
   }
 
   // ———————————— 划线 ————————————

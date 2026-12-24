@@ -1,5 +1,5 @@
-// 各岛的怪共用的积木：预警、出手判定、地面残留、罩子、会摆动作的骨架、尸首里再冒一只。
-// 约定：凡是会伤人的出手，都先 telegraph 挂上 e.warn（或者打出弹丸）；director 靠它限制同时出手的只数、加快前摇。
+// 各岛的怪共用的积木：预警、出手判定、抛投、会摆动作的骨架。
+// 约定：凡是会伤人的出手，都先 telegraph 挂上 e.warn（或者打出弹丸、用 enemies.leap 飞扑）；enemies.js 靠它限制同时亮着的红圈、按站加快前摇。每种怪只留一招。
 import * as THREE from 'three';
 import { ai } from '../../play/enemies.js';
 import { SH } from '../../render/fx.js';
@@ -40,9 +40,6 @@ export const inAim = (G, d, far) => d < far + 4 + 3 * haste(G);
 export const busy = (G, id) => { let n = 0; for (const o of G.enemies.list) if (o.def.id === id && o.act) n++; return n; };
 /** 是否为导演清场（Boss 登场 / 换阶段），此时不触发死亡机制 */
 export const swept = (hit) => hit.sign === undefined && hit.raw === 1 && hit.amount === 1;
-/** 是不是用捅的：串、甩、合体爆发、万丈这类重击，盾、罩子、铁甲都吃这一套 */
-const HEAVY = new Set(['thrust', 'throw', 'burst', 'ult']);
-export const heavy = (hit) => HEAVY.has(hit.kind);
 /** 我方等效伤害：随剑长成长，用于"借力打力"的机制 */
 export const might = (G, k) => Math.max(10 * (G.stage?.def.hpMul ?? 1), G.stats.dmg * (1 + G.sword.shown * 0.05)) * k;
 /** 匀速转身（指数趋近的 ai.turn 起手太快，绕背没意义）。返回还差多少弧度 */
@@ -64,13 +61,6 @@ export function lob(s, x, z, r, G, land) {
 }
 
 // ———————————— 演出 ————————————
-/** 每隔一阵才弹一次的飘字提示 */
-const hintAt = {};
-export function hint(G, key, gap, x, y, z, str, o) {
-  const now = G.time.now, t = hintAt[key];
-  if (t !== undefined && now >= t && now - t < gap) return;
-  hintAt[key] = now; G.fx.text(x, y, z, str, { size: 21, color: '#ffe9a8', life: 1.5, ...o });
-}
 /** 预先建好稍后会切换的模型，避免战斗中途卡一下 */
 export const warm = (G, ...names) => { for (const n of names) G.arch.get(n); };
 /** 挂一个随世界推进的任务：fn(dt) 返回 true 即移除；切关时随 world.tick 一起清空 */
@@ -89,6 +79,23 @@ export function sprouting(G, arch, x, z, k, life = 0.75) {
   return s;
 }
 
+// ———————————— 拼装骨架 ————————————
+const L = new THREE.Matrix4(), LM = new THREE.Matrix4(), LP = new THREE.Vector3(), LQ = new THREE.Quaternion(), LE = new THREE.Euler(), LS = new THREE.Vector3();
+/** 写入当前部件的局部姿态，供 rig 的 pose 函数调用 */
+export function at(x, y, z, rx = 0, ry = 0, rz = 0, s = 1, order = 'YXZ') { L.compose(LP.set(x, y, z), LQ.setFromEuler(LE.set(rx, ry, rz, order)), LS.setScalar(s)); }
+/** 活着时逐部件渲染（挥拳、扇翅、挥剑），被斩时用整体模型 whole 切开。parts: [[原型名, pose(e)]]，pose 里调用 at()，返回 false 则不画 */
+export function rig(e, whole, parts) {
+  const A = e.G.arch, w = A.get(whole), P = parts.map(([n, pose]) => [A.get(n).dyn, pose]);
+  e.arch = { ...w, dyn: { push(m, plane, flash, color) {
+    if (plane) { w.dyn.push(m, plane, flash, color); return; }
+    for (const [dyn, pose] of P) if (!pose) dyn.push(m, null, flash, color); else if (pose(e) !== false) dyn.push(LM.multiplyMatrices(m, L), null, flash, color);
+  } } };
+}
+
+// ======== 旧接口：四座岛改完就删 ========
+/** 是不是用捅的：串、甩、合体爆发、万丈这类重击，盾、罩子、铁甲都吃这一套 */
+const HEAVY = new Set(['thrust', 'throw', 'burst', 'ult']);
+export const heavy = (hit) => HEAVY.has(hit.kind);
 /**
  * 地上的残留（毒渍、冰面）。r 半径，life 秒数；on(p, dt) 在主角踩着时每帧调用，off(p) 在离开时调用。
  * 全场最多 7 滩，再多就先收掉最老的，免得没处下脚
@@ -142,15 +149,10 @@ export function rise(G, id, e, cap, o) {
 }
 export const unveil = (e, dt, G) => { if (e.hideT > 0 && (e.hideT -= dt) <= 0) G.enemies.addTarget(e); };
 
-// ———————————— 拼装骨架 ————————————
-const L = new THREE.Matrix4(), LM = new THREE.Matrix4(), LP = new THREE.Vector3(), LQ = new THREE.Quaternion(), LE = new THREE.Euler(), LS = new THREE.Vector3();
-/** 写入当前部件的局部姿态，供 rig 的 pose 函数调用 */
-export function at(x, y, z, rx = 0, ry = 0, rz = 0, s = 1, order = 'YXZ') { L.compose(LP.set(x, y, z), LQ.setFromEuler(LE.set(rx, ry, rz, order)), LS.setScalar(s)); }
-/** 活着时逐部件渲染（挥拳、扇翅、挥剑），被斩时用整体模型 whole 切开。parts: [[原型名, pose(e)]]，pose 里调用 at()，返回 false 则不画 */
-export function rig(e, whole, parts) {
-  const A = e.G.arch, w = A.get(whole), P = parts.map(([n, pose]) => [A.get(n).dyn, pose]);
-  e.arch = { ...w, dyn: { push(m, plane, flash, color) {
-    if (plane) { w.dyn.push(m, plane, flash, color); return; }
-    for (const [dyn, pose] of P) if (!pose) dyn.push(m, null, flash, color); else if (pose(e) !== false) dyn.push(LM.multiplyMatrices(m, L), null, flash, color);
-  } } };
+/** 每隔一阵才弹一次的飘字提示 */
+const hintAt = {};
+export function hint(G, key, gap, x, y, z, str, o) {
+  const now = G.time.now, t = hintAt[key];
+  if (t !== undefined && now >= t && now - t < gap) return;
+  hintAt[key] = now; G.fx.text(x, y, z, str, { size: 21, color: '#ffe9a8', life: 1.5, ...o });
 }

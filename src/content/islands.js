@@ -9,11 +9,11 @@ import { pick, rand } from '../core/util.js';
  * size 怪的个头；hero 主角的个头；cam 镜头多远；r 停住时脚下圆盘的半径；hp / bossHp 生命；wind 前摇倍率（越小出手越快）；haste 走多快；coinMul 金币倍率
  */
 export const DEPTH = [
-  { len: [3.2, 6],   segs: [12, 20, 26], cap: 11, reds: 2, size: 1.1,  hero: 1.15, cam: 26, r: 0.8,  hp: 1,   bossHp: 2600,   wind: 1.15, haste: 1,    coinMul: 1 },
-  { len: [6, 9.5],   segs: [22, 26, 30], cap: 13, reds: 3, size: 1.3,  hero: 1.35, cam: 31, r: 1.0,  hp: 2.6, bossHp: 7000,   wind: 1,    haste: 1.1,  coinMul: 0.8 },
-  { len: [9.5, 14],  segs: [26, 30, 34], cap: 15, reds: 3, size: 1.6,  hero: 1.6,  cam: 38, r: 1.25, hp: 6,   bossHp: 18000,  wind: 0.88, haste: 1.25, coinMul: 0.65 },
-  { len: [14, 20],   segs: [30, 34, 38], cap: 17, reds: 4, size: 1.95, hero: 1.9,  cam: 47, r: 1.55, hp: 13,  bossHp: 42000,  wind: 0.78, haste: 1.45, coinMul: 0.5 },
-  { len: [20, 28],   segs: [34, 38, 42], cap: 19, reds: 5, size: 2.35, hero: 2.25, cam: 58, r: 1.9,  hp: 26,  bossHp: 90000,  wind: 0.68, haste: 1.7,  coinMul: 0.4 },
+  { len: [3.2, 6],   segs: [14, 28, 36], cap: 12, reds: 2, size: 1.1,  hero: 1.15, cam: 26, r: 0.8,  hp: 1.5,   bossHp: 2600,   wind: 1.15, haste: 1,    coinMul: 1 },
+  { len: [6, 9.5],   segs: [28, 34, 40], cap: 15, reds: 3, size: 1.3,  hero: 1.35, cam: 31, r: 1.0,  hp: 4.6, bossHp: 7000,   wind: 1,    haste: 1.1,  coinMul: 0.8 },
+  { len: [9.5, 14],  segs: [34, 40, 46], cap: 17, reds: 4, size: 1.6,  hero: 1.6,  cam: 38, r: 1.25, hp: 10.5,   bossHp: 18000,  wind: 0.88, haste: 1.25, coinMul: 0.65 },
+  { len: [14, 20],   segs: [40, 46, 52], cap: 19, reds: 4, size: 1.95, hero: 1.9,  cam: 47, r: 1.55, hp: 23,  bossHp: 42000,  wind: 0.78, haste: 1.45, coinMul: 0.5 },
+  { len: [20, 28],   segs: [46, 52, 58], cap: 21, reds: 5, size: 2.35, hero: 2.25, cam: 58, r: 1.9,  hp: 46,  bossHp: 90000,  wind: 0.68, haste: 1.7,  coinMul: 0.4 },
 ];
 export const BOARD_N = 10; // 停住时盘上几只
 /** 各 Boss 自己写死的基准血量，用来换算成"第几站该有多硬" */

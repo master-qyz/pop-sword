@@ -33,7 +33,7 @@ export class Director {
     const G = this.G, E = G.enemies, d = this.def; this.t += dt;
     if (this.phase === 'fight') {
       this.gapT -= dt; const n = E.count;
-      if (this.left > 0 && this.gapT <= 0 && n < d.cap * 0.55) { const e = this.choose(), [a, b] = e.n ?? [3, 4], m = Math.min(this.left, d.cap - n, Math.max(1, Math.round(rand(Math.min(a, 3), Math.min(b, 5))))); this.pack(e, m, this.face + rand(-0.6, 0.6)); this.left -= m; this.face += rand(1.4, 2.6); this.gapT = n < 3 ? 0.25 : 0.7; }
+      if (this.left > 0 && this.gapT <= 0 && n < d.cap * 0.72) { const e = this.choose(), [a, b] = e.n ?? [3, 4], m = Math.min(this.left, d.cap - n, Math.max(1, Math.round(rand(Math.min(a, 3), Math.min(b, 5))))); this.pack(e, m, this.face + rand(-0.6, 0.6)); this.left -= m; this.face += rand(1.4, 2.6); this.gapT = n < 4 ? 0.2 : 0.55; }
       if (this.left <= 0) { E.rush = n <= RUSH; if (n <= RUSH) this.rushT += dt; if (n === 0 || (n <= LAST && this.rushT > 0.35) || this.rushT > 3) this.wrap(); }
     } else if (this.phase === 'gap') { if ((this.bossT -= dt) <= 0) this.stop(); }
     else if (this.phase === 'warn') { BOSSES[d.boss].cls.prewarm?.(G); if ((this.bossT -= dt) <= 0) this.spawnBoss(); }

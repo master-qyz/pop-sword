@@ -36,6 +36,7 @@ export class KingSlime extends Boss {
     this.core = this.part({ r: 2.6, h: 3.4 }); this.aim = { x, z }; this.set('intro');
   }
   get phase() { return this.splits; }
+  get lying() { return this.R * 1.75; }
   /** 当前体型（米） */
   get R() { return this.size * this.gk; }
   topAt(v) { return v.set(this.x, this.y + this.R * (this.sq * 1.34 + 0.35), this.z); }

@@ -58,6 +58,8 @@ export class Boss {
   }
   get site() { return this.sites[this.tears % this.sites.length]; }
   topAt(v) { return v.set(this.x, this.body0 * this.gk * 1.6, this.z); }
+  /** 趴着时身子铺开多大（半径，米）：停住划线时按它摆盘、判断线捅没捅到 */
+  get lying() { return this.body0 * this.gk * (this.o.lying ?? 1); }
   /** 前摇时长：越往后越短，但至少留出反应的工夫 */
   W(t) { return Math.max(Math.min(t, 0.42), t * this.windK); }
   /** 开始一招：之后用 missed 判断这招有没有打着人 */
