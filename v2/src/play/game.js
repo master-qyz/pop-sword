@@ -185,9 +185,10 @@ export class Game {
       if (inp.pressed('ult')) G.sword.tryUlt();
       if (inp.pressed('dash')) G.hero.tryDash();
       if (inp.pressed('throw')) G.sword.tryRaise();
-      if (inp.pressed('thrust') || inp.held.thrust) G.sword.tryThrust();
+      if (inp.pressed('thrust') || inp.held.thrust) G.sword.tryThrust(inp.pressed('thrust'));
       if (inp.pressed('auto')) { inp.auto = !inp.auto; G.ui.toast(inp.auto ? '自动挥剑：开' : '自动挥剑：关'); }
-      const autoGo = inp.auto && !inp.held.thrust && !inp.held.throw && (G.enemies.autoAim(G.hero, G.sword.reach - 2.6) || (inp.mode === 'touch' && this.propAhead()));
+      const idle = G.beads.hold && !G.beads.look; // 按着串，可剑外没有同种的了：别干站着，接着砍
+      const autoGo = inp.auto && (!inp.held.thrust || idle) && !inp.held.throw && (G.enemies.autoAim(G.hero, G.sword.reach - 2.6) || (inp.mode === 'touch' && this.propAhead()));
       if (autoGo && !inp.attack && inp.mode === 'mouse') { inp.aim = null; G.hero.takeAim(); } // 自动挥剑时朝敌人，不朝光标
       if (inp.attack || autoGo || inp.pressed('attack')) G.sword.tryAttack();
     }

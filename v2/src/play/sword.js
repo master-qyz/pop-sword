@@ -128,12 +128,14 @@ export class Sword {
    * 串：剑伸出去，把准线上第一只活着挂到剑尖。
    * 出手瞬间就锁定目标，伸到头时才摘，不会因为它挪了半步而落空。硬家伙挡在前面则是一记重击。
    */
-  tryThrust() {
+  tryThrust(tap = true) {
     if (this.thrustCd > 0 || this.thrust || this.raise || this.ultState) return false;
     const G = this.G, s = G.stats, h = G.hero, B = G.beads, loose = G.input.aim === null || G.input.mode !== 'mouse';
+    // 重新按下才换种；按着不放只接着串同一种，剑外没有了就停着等，免得见谁串谁
+    if (tap) B.hold = null; const near = B.scan(h.aimAng, this.stabReach, loose, B.hold), t = near[0], picks = [];
+    if (B.hold && !t) return false;
     this.swing = null; this.thrustCd = s.thrustCd;
-    const near = B.scan(h.aimAng, this.stabReach, loose), t = near[0], picks = [];
-    if (t && B.ripe(t)) for (const e of near) { if (!B.ripe(e) || picks.length >= B.grabN) break; picks.push(e); }
+    if (t && B.ripe(t)) { const k = B.kindOf(t); B.hold = k; for (const e of near) { if (!B.ripe(e) || picks.length >= B.grabN) break; if (B.kindOf(e) === k) picks.push(e); } }
     const ang = t ? angOf(t.x - h.x, t.z - h.z) : h.aimAng, far = picks.at(-1) ?? t, D = far ? Math.hypot(far.x - h.x, far.z - h.z) : this.stabReach;
     this.thrust = { t: 0, dur: 0.3, ang, hits: new Set(), ext: 1, mul: Math.max(0.8, (D - HAND + (far?.r ?? 0) * 0.4) / this.shown), kills: 0, target: t ?? null, picks, done: false };
     this.ang = ang; h.lunge(ang, picks.length ? 6 : 8);

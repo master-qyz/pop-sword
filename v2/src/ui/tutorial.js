@@ -7,6 +7,7 @@ import { h, setCls, css, anim } from './dom.js';
 const k = (...a) => a.map((t) => `<kbd>${t}</kbd>`).join('');
 /** 凑三只（如意棒是两只）：要几只画几个圈，手里有几只同色的就亮几个 */
 const rings = (s) => { const c = s.best, n = Math.min(s.fuse - 1, s.kin); return `<span class="t3">${Array.from({ length: s.fuse }, (_, i) => `<i class="${i < n ? 'on' : ''}" style="--kc:${c ? css(KINDS[c].color) : '#fff'}">${i < n ? icon(KINDS[c].icon) : ''}</i>`).join('')}</span>`; };
+const few = (n) => (n === 2 ? '两' : '三');
 const tide = (G) => G.director.souls.some((e) => e.alive && !e.soul?.flee);
 /**
  * free 随时可以插进来的；其余按顺序一条条教，只在第一座岛。
@@ -15,8 +16,9 @@ const tide = (G) => G.director.souls.some((e) => e.alive && !e.soul?.flee);
 const STEPS = [
   { id: 'attack', html: { mouse: () => `按住${keyTag('mouse', 'attack')}，朝鼠标砍`, pad: () => `按住${k('RT')}，朝右摇杆砍`, touch: () => '凑近点，剑自己会砍' }, done: (s) => s.hit >= 2, max: 14 },
   { id: 'move', html: { mouse: () => `${k('W', 'A', 'S', 'D')}走两步`, pad: () => `${k('左摇杆')}走两步`, touch: () => `${icon('tap')}左边拖一拖，走两步` }, done: (s) => s.dist > 2, max: 3 },
-  { id: 'skewer', html: { all: (s, m) => `对准一只，按${keyTag(m, 'thrust')}活着串走` }, wait: (s) => s.ripe > 0.25, done: (s) => s.skewer >= 1 },
-  { id: 'merge', html: { all: (s) => `${rings(s)}${s.kin >= s.fuse - 1 ? '还差一只同色的' : '凑三只同色的'}` }, key: (s) => `${s.best}${s.kin}`, done: (s) => s.merge >= 1, point: 'beads', max: 60 },
+  { id: 'skewer', html: { all: (s, m) => `对准一只，按${keyTag(m, 'thrust')}串上剑，它的本事归你` }, wait: (s) => s.ripe > 0.25, done: (s) => s.skewer >= 1 },
+  { id: 'taste', html: { all: (s) => { const K = KINDS[s.last]; return K ? `${icon(K.icon)}剑有「${K.title}」了：${K.say}，砍一刀看看` : ''; } }, key: (s) => s.last, wait: (s) => !!s.last, done: (s) => s.fired >= 1, must: true, min: 2.6, max: 7, point: 'links' },
+  { id: 'merge', html: { all: (s, m) => `${rings(s)}${s.kin >= s.fuse - 1 ? '还差一只同色的，合了更猛' : `凑${few(s.fuse)}只同色的：按住${keyTag(m, 'thrust')}只串同一种`}` }, key: (s) => `${s.best}${s.kin}`, done: (s) => s.merge >= 1, point: 'beads', max: 60 },
   { id: 'goal', html: { all: () => `合体攒讨伐分，攒满了，这儿的老大就出来` }, must: true, min: 3.4, max: 4.6, point: 'goal' },
   { id: 'dash', html: { mouse: () => `站在红圈里？${keyTag('mouse', 'dash')}闪开`, pad: () => `站在红圈里？${k('A')}闪开`, touch: () => `站在红圈里？点${keyTag('touch', 'dash')}闪开` }, wait: (s, G) => (s.merge >= 1 || G.hero.hp <= 2) && (s.hurt >= 1 || s.danger || G.run.time > 50), done: (s) => s.dash >= 1, free: true, max: 6 },
   { id: 'full', html: { all: (s, m) => `孔满了：按住${keyTag(m, 'throw')}瞄准，松手把剑尖那只甩出去` }, wait: (s) => s.jam > 0.6, done: (s) => s.throw >= 1, free: true, max: 10, point: 'beads' },
@@ -26,7 +28,7 @@ const STEPS = [
   { id: 'open', html: { all: (s, m) => `它露破绽了，凑上去${keyTag(m, 'thrust')}扯一块肉下来` }, wait: (s) => s.open >= 1, done: (s) => s.tear >= 1, free: true, must: true, min: 1.2, max: 5 },
   { id: 'ult', html: { all: (s, m) => `剑意满了，${keyTag(m, 'ult')}放「万丈」` }, wait: (s, G) => G.sword.ult >= 1, done: (s) => s.ult >= 1, free: true, max: 14 },
 ];
-const ZERO = { swing: 0, hit: 0, dash: 0, ult: 0, dist: 0, skewer: 0, merge: 0, throw: 0, lost: 0, back: 0, soul: 0, taken: 0, open: 0, tear: 0, hurt: 0, ripe: 0, jam: 0, danger: false, kin: 0, best: null, fuse: 3 };
+const ZERO = { swing: 0, hit: 0, dash: 0, ult: 0, dist: 0, skewer: 0, merge: 0, throw: 0, lost: 0, back: 0, soul: 0, taken: 0, open: 0, tear: 0, hurt: 0, ripe: 0, jam: 0, fired: 0, last: null, danger: false, kin: 0, best: null, fuse: 3 };
 
 export class Tutorial {
   constructor(ui) {
@@ -35,7 +37,7 @@ export class Tutorial {
     const s = this.s = { ...ZERO }, on = (t, f) => G.bus.on(t, f), tally = (t, q = t) => on(t, () => s[q]++);
     on('stageStart', (d) => this.start(d));
     for (const t of ['swing', 'hit', 'dash', 'ult', 'skewer', 'throw', 'soul', 'hurt']) tally(t); tally('beadback', 'back'); tally('bossOpen', 'open'); tally('bossTear', 'tear');
-    on('beadlost', (e) => { if (e.bead) s.lost++; }); on('skewer', ({ e }) => { if (e?.soul) s.taken++; });
+    on('beadlost', (e) => { if (e.bead) s.lost++; }); on('skewer', ({ bead, e }) => { if (e?.soul) s.taken++; if (bead.k !== s.last) { s.last = bead.k; s.fired = 0; } }); on('fire', ({ k }) => { if (k === s.last) s.fired++; });
     on('merge', ({ bead }) => { s.merge++; if (!G.save.data.seen.t_merge && G.game.state === 'play') { ui.showView.firstMerge(bead); this.learn(this.left.find((q) => q.id === 'merge')); if (this.cur?.id === 'merge') this.hide(); this.gap = 0.5; } });
     for (const t of ['inputmode', 'keys']) on(t, () => { if (this.cur) this.fill(); });
   }
@@ -46,7 +48,7 @@ export class Tutorial {
   }
   learn(q) { this.G.save.data.seen['t_' + (q?.id ?? 'merge')] = 1; this.G.save.write(); const i = this.left.indexOf(q); if (i >= 0) this.left.splice(i, 1); if (!this.left.length) this.on = false; }
   hide() { this.cur = null; setCls(this.el, 'on', false); this.point(null); }
-  point(w) { setCls(this.ui.hudView.r.quest, 'point', w === 'goal'); setCls(this.ui.hudView.r.sbar, 'point', w === 'beads'); }
+  point(w) { setCls(this.ui.hudView.r.quest, 'point', w === 'goal'); setCls(this.ui.hudView.r.sbar, 'point', w === 'beads'); setCls(this.ui.hudView.r.links, 'point', w === 'links'); }
   fill() { const c = this.cur, m = this.G.input.mode; this.in.innerHTML = (c.html.all ?? c.html[m] ?? c.html.mouse)(this.s, m); this.key = c.key?.(this.s); }
   update(dt) {
     if (!this.on) return;

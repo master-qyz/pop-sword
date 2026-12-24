@@ -39,25 +39,26 @@ export const BEAD_DMG = [0.08, 0.3, 0.9, 2.5];
 export const RANK = ['', '小', '大', '巨', '王'];
 export const MAX_LV = 4;
 
-/** color 主色（怪脚下的圆环、剑上的箍、准星、剑弧都用它），dark 压边色；food 是图鉴里的代表；burst 是合体那一下的说法 */
+/** title 是玩家在场上看到的那个词，串之前、串上去、合体、左上角说的都是它，两个字；say 一句话说清它干什么，十个字以内（细数写在 desc 里）。
+ * color 主色（怪脚下的圆环、剑上的箍、准星、剑弧都用它），dark 压边色；food 是图鉴里的代表；burst 是合体那一下的说法 */
 export const KINDS = {
-  slime: { id: 'slime', name: '弹', color: 0x3fa9ff, dark: 0x1b5fc4, food: 'slime', title: '弹弹', icon: 'k_slime',
+  slime: { id: 'slime', name: '弹', color: 0x3fa9ff, dark: 0x1b5fc4, food: 'slime', title: '撞飞', say: '砍死的飞出去砸人', icon: 'k_slime',
     desc: (l) => `砍死的怪飞出去，${l >= 3 ? '弹来弹去' : '一路'}砸 ${at(LV.bowl.n, l)} 只${l >= 4 ? '，被砸死的也跟着飞' : ''}`, burst: '果冻罩一弹，全撞飞', apply: (s, l) => { s.bowl += l; s.knock += 0.12 * l; } },
-  edge: { id: 'edge', name: '锋', color: 0x5fd63a, dark: 0x2a8a24, food: 'goblin', title: '锋利', icon: 'k_edge',
+  edge: { id: 'edge', name: '锋', color: 0x5fd63a, dark: 0x2a8a24, food: 'goblin', title: '锋利', say: '每一刀都更疼', icon: 'k_edge',
     desc: (l) => `伤害 +${pct(at(LV.edge.dmg, l))}${l === 2 ? '，铁甲当纸切' : l === 3 ? '，残血的直接了断' : l >= 4 ? '，每刀后面还跟一道影子' : ''}`, burst: '一圈大剑转着切', apply: (s, l) => { s.edge += l; s.dmg *= 1 + at(LV.edge.dmg, l); } },
-  boom: { id: 'boom', name: '爆', color: 0xff8a1f, dark: 0xc4480f, food: 'sporeling', title: '爆裂', icon: 'k_boom',
+  boom: { id: 'boom', name: '爆', color: 0xff8a1f, dark: 0xc4480f, food: 'sporeling', title: '爆炸', say: '砍死的会炸开', icon: 'k_boom',
     desc: (l) => `砍死有 ${pct(at(LV.boom.p, l))} 会炸${l === 3 ? '，还会连环炸' : l >= 4 ? '，炸完再撒三颗小的' : ''}`, burst: '一串连环爆', apply: (s, l) => { s.boom += l; } },
-  blood: { id: 'blood', name: '血', color: 0xff6fae, dark: 0xb8286a, food: 'bat', title: '饮血', icon: 'k_blood',
+  blood: { id: 'blood', name: '血', color: 0xff6fae, dark: 0xb8286a, food: 'bat', title: '吸血', say: '砍够数就回颗心', icon: 'k_blood',
     desc: (l) => `每砍 ${at(LV.leech.n, l)} 只回一颗心，一座岛最多${['一', '两', '两', '三'][l - 1]}颗${l >= 3 ? `，养 ${at(LV.leech.bats, l)} 只蝙蝠出去叼` : ''}`, burst: '心跳两下，全吸过来；巨以上回心', apply: (s, l) => { s.leech += l; } },
-  rock: { id: 'rock', name: '岩', color: 0xd9a24a, dark: 0x8a5a22, food: 'cactus', title: '裂地', icon: 'k_rock',
+  rock: { id: 'rock', name: '岩', color: 0xd9a24a, dark: 0x8a5a22, food: 'cactus', title: '石刺', say: '第三刀顶出石刺', icon: 'k_rock',
     desc: (l) => `第三刀和串怪时，顶出${l >= 3 ? '三排' : '一排'}石刺${l >= 4 ? '；站着不动，怪脚底也冒' : `，${pct(at(LV.quake.dmg, l))} 伤害`}`, burst: '石刺一圈圈往外顶', apply: (s, l) => { s.quake += l; } },
-  bolt: { id: 'bolt', name: '雷', color: 0xa45cff, dark: 0x5a22c0, food: 'scorpion', title: '惊雷', icon: 'k_bolt',
+  bolt: { id: 'bolt', name: '雷', color: 0xa45cff, dark: 0x5a22c0, food: 'scorpion', title: '落雷', say: '砍中会引来雷', icon: 'k_bolt',
     desc: (l) => `砍中有 ${pct(at(LV.chain.p, l))} 引雷，连劈 ${at(LV.chain.n, l)} 只${l >= 4 ? '；不砍它也自己放电' : ''}`, burst: '地上一颗雷星，满场点名', apply: (s, l) => { s.chain += l; } },
-  frost: { id: 'frost', name: '冰', color: 0xbfeaff, dark: 0x4a92d0, food: 'snowman', title: '寒霜', icon: 'k_frost',
+  frost: { id: 'frost', name: '冰', color: 0xbfeaff, dark: 0x4a92d0, food: 'snowman', title: '冰冻', say: '多砍几下就冻住', icon: 'k_frost',
     desc: (l) => `砍${['三', '两', '一', '一'][l - 1]}下冻成冰雕，再砍就碎${l === 3 ? '，碎冰还往外扎' : l >= 4 ? '；走过的地方全结冰' : `，溅 ${pct(at(LV.frost.dmg, l))} 伤害`}`, burst: '一朵大雪花，全冻住', apply: (s, l) => { s.frost += l; } },
-  fire: { id: 'fire', name: '火', color: 0xff3d3d, dark: 0xa8141e, food: 'imp', title: '业火', icon: 'k_fire',
+  fire: { id: 'fire', name: '火', color: 0xff3d3d, dark: 0xa8141e, food: 'imp', title: '点火', say: '砍中就着火', icon: 'k_fire',
     desc: (l) => `砍中就着火，每秒烧 ${pct(at(LV.burn.dps, l))}${l >= 4 ? '；烧死的原地冒火柱' : l >= 2 ? `，烧死再传 ${at(LV.burn.spread, l)} 只` : ' 伤害'}`, burst: '火墙一圈推出去', apply: (s, l) => { s.burn += l; } },
-  wave: { id: 'wave', name: '气', color: 0x2fd6c0, dark: 0x12877c, food: 'swordling', title: '剑气', icon: 'k_wave',
+  wave: { id: 'wave', name: '气', color: 0x2fd6c0, dark: 0x12877c, food: 'swordling', title: '剑气', say: '每刀甩出一道剑气', icon: 'k_wave',
     desc: (l) => `每刀甩${l >= 4 ? '三' : '一'}道剑气，${pct(at(LV.wave.dmg, l))} 伤害${l === 3 ? '，第三刀甩三道' : l >= 4 ? '，第三刀甩八道' : ''}`, burst: '剑气往八方冲', apply: (s, l) => { s.wave += l; } },
 };
 export const KIND_IDS = Object.keys(KINDS);

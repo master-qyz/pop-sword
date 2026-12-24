@@ -5,7 +5,7 @@
 // 外圈和指向带都染成"串这一下会挂上谁"的颜色：种类色能串，金色能合体，红色孔满，灰色得先砍两刀。
 import { clamp, damp } from '../core/util.js';
 import { TIERS } from '../content/tiers.js';
-import { KINDS } from '../content/kinds.js';
+import { KINDS, RANK } from '../content/kinds.js';
 import { icon } from './icons.js';
 import { h, setCls, setVar, setText, css } from './dom.js';
 
@@ -58,9 +58,14 @@ export class Cursor {
   }
   /** 孔满时对着同色的怪：剑上缺的是更大的那种，说“小了”而不是“满” */
   short(k) { const B = this.G.beads, lv = B.look?.t.lv ?? 1; return B.list.some((b) => b.k === k && b.lv > lv && b.lv < this.G.stats.topLv && B.kin(b) === this.G.stats.fuse - 1); }
+  /** 串这只会得到什么，一两个词：新的一种报本事，有同伴的报第几只 */
+  gain(o) {
+    const B = this.G.beads, N = this.G.stats.fuse, lv = B.look?.t.lv ?? 1, K = KINDS[o.k]; if (o.w === 'merge') return `合！${RANK[lv + 1]}${K.title}`; if (o.w === 'full') return this.short(o.k) ? '小了' : '满';
+    let n = 1; for (const b of B.list) if (b.k === o.k && b.lv === lv) n++; return n > 1 && lv < this.G.stats.topLv ? `${K.title} ${n}/${N}` : `＋${lv > 1 ? RANK[lv] : ''}${K.title}`;
+  }
   tint() {
     const o = this.out ? null : this.prey(), w = o?.w ?? ''; setVar(this.el, '--rc', o?.c ?? '#ffd21f'); setCls(this.el, 'merge', w === 'merge' || w === 'tear'); setCls(this.el, 'lock', !!o && w !== 'hard'); setCls(this.el, 'full', w === 'full');
-    setText(this.say, w === 'merge' ? '合' : w === 'tear' ? '扯' : w === 'full' ? (this.short(o.k) ? '小了' : '满') : ''); const k = o?.k ?? ''; setCls(this.pin, 'on', !!k);
+    setText(this.say, w === 'tear' ? '扯' : w && w !== 'hard' ? this.gain(o) : ''); const k = o?.k ?? ''; setCls(this.pin, 'on', !!k);
     if (k && k !== this.pk) { this.pk = k; this.pin.innerHTML = icon(KINDS[k].icon); setVar(this.pin, '--kc', css(KINDS[k].color)); }
   }
 

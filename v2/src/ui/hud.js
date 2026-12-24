@@ -78,7 +78,7 @@ export class Hud {
     on('merge', (e) => { this.fused = e.bead; }); on('beadback', (e) => { this.regained = e.bead; });
     on('beadlost', (e) => { if (e.bead) this.gone.set(e.bead, 'lost'); }); on('throw', (e) => { this.gone.set(e.bead, 'toss'); });
     on('beadfull', () => { anim(r.jolt, SHAKE, 320, { easing: 'linear' }); anim(r.full, [{ scale: 1.7 }, { scale: 1 }], 320); anim(this.sk.throw.el, POP, 320); });
-    on('link', (e) => { this.linkNew = e.link.id; });
+    on('link', (e) => { this.linkNew = e.link.id; }); on('fire', (e) => this.onFire(e));
     on('goal', (e) => this.onGoal(e)); on('heat', (n) => this.onHeat(n));
     on('tier', (e) => this.onTier(e));
     on('coin', () => { if (this.popT <= 0) { this.popT = 0.09; anim(r.coin, POP, 180); } });
@@ -205,12 +205,24 @@ export class Hud {
     // 串的按钮跟着目标变色：触屏和手柄没有准星，看这里
     setVar(this.sk.thrust.el, '--c', ok ? css(KINDS[K].color) : k?.want === 'full' ? '#ff6a7a' : '#6fd3ff'); setCls(this.sk.thrust.el, 'call', ok && k.want === 'merge');
   }
+  /** 左上角：剑上现在有什么本事。每种一条：图标、两个字、离合体还差几只；下面接着奇招 */
   drawLinks() {
-    const L = this.G.beads.links, q = L.map((o) => o.link.id + o.lv).join(); if (q === this.linkQ) return; this.linkQ = q;
-    this.r.links.innerHTML = L.map(({ link, lv }) => `<span class="link" data-id="${link.id}" style="--a:${css(KINDS[link.a].color)};--b:${css(KINDS[link.b].color)}">${icon(link.icon)}<b class="k">${link.name}${lv > 1 ? `<i>${'＋'.repeat(lv - 1)}</i>` : ''}</b></span>`).join('');
-    setCls(this.r.links, 'many', L.length > 4); // 多了就只留图标，一条条摞下去会压到剑身条
+    const B = this.G.beads, L = B.links, F = this.G.stats.fuse, E = [];
+    for (const b of B.list) { let e = E.find((o) => o.k === b.k); if (!e) E.push(e = { k: b.k, lv: 0, n: 0, at: 0 }); if (b.lv > e.lv) e.lv = b.lv; const n = B.kin(b); if (b.lv < this.G.stats.topLv && (n > e.n || (n === e.n && b.lv > e.at))) { e.n = n; e.at = b.lv; } }
+    E.sort((a, b) => b.lv - a.lv || b.n - a.n);
+    const q = E.map((e) => `${e.k}${e.lv}${e.n}${e.at}`).join() + '|' + L.map((o) => o.link.id + o.lv).join() + F; if (q === this.linkQ) return; this.linkQ = q;
+    const had = this.effK ?? new Set(); this.effK = new Set(E.map((e) => e.k));
+    this.r.links.innerHTML = E.map((e) => `<span class="eff l${e.lv}" data-k="${e.k}" style="--c:${css(KINDS[e.k].color)}">${icon(KINDS[e.k].icon)}<b class="k">${e.lv > 1 ? `<u>${RANK[e.lv]}</u>` : ''}${KINDS[e.k].title}</b>${e.n ? `<i>${Array.from({ length: F }, (_, i) => `<s class="${i < e.n ? 'on' : ''}"></s>`).join('')}</i>` : ''}</span>`).join('')
+      + L.map(({ link, lv }) => `<span class="link" data-id="${link.id}" style="--a:${css(KINDS[link.a].color)};--b:${css(KINDS[link.b].color)}">${icon(link.icon)}<b class="k">${link.name}${lv > 1 ? `<i>${'＋'.repeat(lv - 1)}</i>` : ''}</b></span>`).join('');
+    setCls(this.r.links, 'many', E.length + L.length > 5); // 多了就收窄，一条条摞下去会压到剑身条
+    for (const k of this.effK) if (!had.has(k)) anim(this.r.links.querySelector(`[data-k="${k}"]`), [{ transform: 'translateX(-12rem) scale(1.3)' }, { transform: 'translateX(.6rem) scale(1.3)', offset: 0.4 }, { transform: 'none' }], 600, { easing: 'ease-out' });
     const n = this.linkNew && this.r.links.querySelector(`[data-id="${this.linkNew}"]`); this.linkNew = null;
     if (n) { anim(n, [{ transform: 'translateX(-12rem) scale(1.4)' }, { transform: 'translateX(1rem) scale(1.4)', offset: 0.3 }, { transform: 'translateX(1rem) scale(1.4)', offset: 0.75 }, { transform: 'none' }], 1100, { easing: 'ease-out' }); this.gleam(); }
+  }
+  /** 哪种的效果刚触发，它那条和剑身条上那颗就跳一下 */
+  onFire({ k, bead }) {
+    const n = this.r.links.querySelector(`[data-k="${k}"]`), b = this.nodes.get(bead)?.firstChild;
+    if (n) anim(n, [{ transform: 'scale(1.22)', filter: 'brightness(1.5)' }, { transform: 'none', filter: 'none' }], 300); if (b) anim(b, [{ transform: 'translateY(-.7rem) scale(1.25)' }, { transform: 'none' }], 300);
   }
   drawHearts(hp, max) {
     const box = this.r.hearts;
