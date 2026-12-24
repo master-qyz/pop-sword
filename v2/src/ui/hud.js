@@ -99,7 +99,6 @@ export class Hud {
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
         try { el.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ }
-        if (e.pointerType === 'touch') I.setMode('touch');
         px = e.clientX; py = e.clientY; pid = e.pointerId; setCls(el, 'dn', true);
         if (hold) I.hold(id, true); if (id !== 'attack') I.press(id);
       });
