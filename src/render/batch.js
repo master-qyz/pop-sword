@@ -108,6 +108,7 @@ export class Archetypes {
       r: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2,
       dyn: new SliceBatch(this.scene, geo, d.opts),
     };
+    a.dyn.mesh.layers.enable(1); a.dyn.out?.layers.enable(1); // 停住时压暗世界，这一层再亮着画一遍
     this.live.set(name, a);
     return a;
   }

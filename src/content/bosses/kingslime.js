@@ -1,5 +1,5 @@
-// 史莱姆大王：跳、扑、滚着撞、鼓腮喷弹。跌破 2/3、1/3 各裂出一窝小王。
-// 破绽三种：腾空那一砸被躲开就摊成一滩；撞上石头屋子或岛沿就晕；鼓腮时挨一发大的就呛着。
+// 史莱姆大王：跳、扑、滚着撞、鼓腮喷弹。跌破 2/3、1/3 各瘦一圈、快一档。
+// 腾空那一砸被躲开就摊成一滩；撞上石头屋子或岛沿就晕。
 import * as THREE from 'three';
 import { Boss } from './base.js';
 import { merge, dome, sph, cone, cyl, box, tor } from '../../render/geo.js';
@@ -19,7 +19,7 @@ const SEQ = [['hop', 'hop', 'soar', 'spit', 'hop', 'slide'], ['slide', 'hops', '
 
 export class KingSlime extends Boss {
   constructor(G, x, z) {
-    super(G, x, z, { kind: 'slime', food: 'slime', id: 'kingslime', name: '史莱姆大王', hp: 1500, color: 0x6fc4ff, L: 3, gem: 1.25 });
+    super(G, x, z, { id: 'kingslime', name: '史莱姆大王', hp: 1500, color: 0x6fc4ff });
     const skin = toonMat(), mk = (parts, mat = this.mat) => toonMesh(merge(parts), { mat }); // 脸单用一份材质：全身闪金时表情还得看得清
     this.body = mk([{ g: dome(1, 40, 22, 0.64), c: 0x2a78e8, ct: 0x9fe6ff, p: [0, 0.34, 0] }, { g: sph(0.2, 10, 8), c: 0xf0fcff, p: [-0.4, 1.05, 0.3], s: [1, 0.55, 1] }]);
     this.faces = Object.fromEntries(Object.entries(FACES).map(([k, f]) => { const m = mk(f(), skin); m.visible = false; this.group.add(m); return [k, m]; }));
@@ -93,7 +93,7 @@ export class KingSlime extends Boss {
       case 'bonk':
         this.lean = Math.sin(this.st * 9) * 0.16 * Math.min(1, this.openT + 0.3); this.sq = damp(this.sq, 0.72 + Math.sin(this.st * 9) * 0.05, 8, dt); if (this.openT <= 0 && this.st > 0.6) { this.lean = 0; this.restT = 0.5; this.set('rest'); }
         break;
-      case 'puff': // 鼓腮：肚子越憋越大，这时候塞一颗大的进去正好
+      case 'puff': // 鼓腮：肚子越憋越大
         this.turn(this.toHero(), 4, dt); this.sq = damp(this.sq, 1.12, 6, dt); this.wide = 1 + 0.3 * ease.outQuad(clamp(this.st / this.W(1.1), 0, 1)) + Math.sin(this.st * 30) * 0.02;
         if (this.st > this.W(1.1)) { this.channel = false; this.n = 0; this.set('spit'); this.st = 1; }
         break;
@@ -107,13 +107,6 @@ export class KingSlime extends Boss {
         }
         break;
       }
-      case 'choke':
-        this.wide = damp(this.wide, 0.92, 9, dt); this.sq = 0.95 + Math.sin(this.st * 26) * 0.09; if (this.st < 1.4 && Math.random() < dt * 22) G.fx.burst(this.x, this.R, this.z, { n: 1, color: 0xff5aa0, ang: this.ang, spread: 0.7, speed: [4, 9], up: [3, 8], size: [0.3, 0.6], shape: 0 });
-        if (this.openT <= 0 && this.st > 0.6) { this.wide = 1; this.restT = 0.4; this.set('rest'); }
-        break;
-      case 'ouch': // 刚被扯掉一块，疼得原地打摆子
-        this.sq = 1 + Math.sin(this.st * 34) * 0.16 * (1 - this.st / 0.8); this.lean = Math.sin(this.st * 40) * 0.2 * (1 - this.st / 0.8); if (this.st > 0.8) { this.lean = 0; this.start('hop'); }
-        break;
     }
     if (this.y < 0.5 && this.state !== 'intro' && this.state !== 'slide') this.shove(this.R * 0.75, dt);
     Object.assign(this.core, { x: this.x, z: this.z, r: this.R * (this.state === 'splat' ? 1.25 : 0.88), h: this.R * 1.15, alive: this.y < 3.2 * k });
@@ -153,22 +146,21 @@ export class KingSlime extends Boss {
     G.view.shake(0.8); G.audio.play('slam'); G.fx.ring(this.x, this.z, this.R * 2, { color: 0xffffff, life: 0.4 }); G.fx.dust(this.x, 0.2, this.z, 20, this.R * 0.6); this.x -= Math.sin(this.dir) * this.R * 0.35; this.z -= Math.cos(this.dir) * this.R * 0.35; this.sq = 0.5; this.sqV = 0;
     this.expose(2.4 - this.hard * 0.15); this.set('bonk');
   }
-  onChoke() { this.G.fx.pop(this.x, this.R, this.z, 0xff5aa0, 3 * this.gk); this.expose(2.2); this.set('choke'); }
-  onTear() { this.wide = 1; this.loose = 1; this.set('ouch'); }
+  onDown() { this.shade.visible = false; this.wide = 1; this.lean = 0; this.sq = 0.3; this.sqV = 0; this.set('splat'); }
+  onTear() { this.loose = 1; }
   onDefeat() { this.shade.visible = false; this.wide = 1; this.lean = 0; this.set('rest'); this.y = 0; }
   split() {
     const G = this.G, k = this.gk; this.splits++; this.size *= 0.86; this.seq = 0;
     G.time.slow(0.25, 0.35); G.view.shake(0.6); G.audio.play('bosssplit'); G.fx.pop(this.x, 2, this.z, 0x6fc4ff, 4 * k);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; G.enemies.spawn('slime', this.x + Math.sin(a) * 2 * k, this.z + Math.cos(a) * 2 * k, { scale: i % 3 === 0 ? 1.9 : 1.2, hpMul: i % 3 === 0 ? 3 : 1, vx: Math.sin(a) * 14, vz: Math.cos(a) * 14, instant: true, minion: true }); }
-    this.sq = 0.4; G.pickups.drop(this.x, this.z, { coin: 4, heart: this.splits > 1 || !this.depth ? 1 : 0 });
+    this.sq = 0.4; G.pickups.drop(this.x, this.z, { coin: 4 });
   }
   pose(dt) {
     const f = Math.min(dt, 0.03), st = this.state, flat = st === 'splat' || st === 'soar' && this.y < 0.1;
     if (flat && this.openT > 0) this.sq = damp(this.sq, 0.3 + Math.sin(this.t * 8) * 0.015, 9, dt);
-    else if (!['crouch', 'gather', 'coil', 'slide', 'bonk', 'choke', 'ouch', 'puff'].includes(st)) { this.sqV += ((1 - this.sq) * 160 - this.sqV * 9) * f; this.sq += this.sqV * f; }
+    else if (!['crouch', 'gather', 'coil', 'slide', 'bonk', 'puff'].includes(st)) { this.sqV += ((1 - this.sq) * 160 - this.sqV * 9) * f; this.sq += this.sqV * f; }
     const s = this.R, q = clamp(this.sq, 0.22, 1.8), w = this.wide / Math.sqrt(Math.max(q, 0.3)), wob = Math.sin(this.t * 4) * 0.02;
     this.body.scale.set(s * (w + wob), s * q, s * (w - wob)); this.body.rotation.x = this.lean;
-    const dz = this.openT > 0 || st === 'ouch' || st === 'choke', face = dz ? 'dizzy' : this.tears || this.splits ? 'mad' : 'calm'; for (const n in this.faces) this.faces[n].visible = n === face;
+    const dz = this.openT > 0, face = dz ? 'dizzy' : this.tears || this.splits ? 'mad' : 'calm'; for (const n in this.faces) this.faces[n].visible = n === face;
     // 压扁时脸不跟着扁：滑到顶上朝天看着
     const m = this.faces[face], up = clamp((0.72 - q) / 0.38, 0, 1), rx = this.lean - up * 1.2; m.scale.set(s * lerp(w, 1.15, up), s * lerp(q, 1.15, up), s * lerp(w, 1.15, up)); m.rotation.x = rx; m.position.set(0, up * s * (q * 1.2 - 1.12), up * s * 0.55);
     this.lip.visible = up > 0.5; this.lip.scale.set(s * w * 0.99, s * 0.8, s * w * 0.99); this.lip.position.y = 0.1 * s;

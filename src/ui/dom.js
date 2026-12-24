@@ -25,8 +25,5 @@ export const anim = (n, frames, ms, o = {}) => {
 export const POP = [{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }];
 export const SHAKE = [0, -7, 6, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x * 0.3}deg)` }));
 
-/** 几只凑一只：一般三只，拿着如意棒是两只 */
-export const few = (G) => (G.stats.fuse === 2 ? '两' : '三');
-
 /** 秒 → 3:07 */
 export const fmtTime = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

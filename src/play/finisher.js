@@ -12,7 +12,7 @@ export class Finisher {
     const G = this.G, def = G.stage?.def.finisher ?? {};
     Object.assign(this, { on: true, boss, t: 0, phase: 'gather', len: Math.max(G.sword.shown, 3), taps0: G.input.taps, cfg: { time: 3.4, auto: 0.45, tap: 0.075, cap: 9999, ...def }, tapsN: 0, hp: 0 });
     G.game.setState('finisher');
-    G.sword.swing = G.sword.thrust = G.sword.raise = G.sword.ultState = null; G.beads.settle();
+    G.sword.swing = G.sword.finale = null;
     G.hero.frozen = true; G.hero.dash = null; G.hero.vx = G.hero.vz = 0; G.hero.pose = 'finisher';
     G.time.slow(0.12, 0.45); G.view.shake(0.6);
     G.audio.play('finisherStart'); G.ui.cine(true);

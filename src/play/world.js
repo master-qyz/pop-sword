@@ -239,9 +239,9 @@ export class World {
       if (d < 0) continue;
       hits.add(p);
       const ang = o.ang ?? angOf(p.x - x, p.z - z);
-      const tier = o.kind === 'ult' ? G.sword.tier + 2 : G.sword.tier;
+      const tier = o.kind === 'finale' ? G.sword.tier + 2 : G.sword.tier;
       if (tier < p.def.tier) { p.flash = 0.7; G.combat.clang(p, p.def.tier, ang); continue; }
-      this.cutProp(p, o.kind === 'thrust' ? ang : ang + (o.sign ?? 1) * Math.PI / 2, o);
+      this.cutProp(p, ang + (o.sign ?? 1) * Math.PI / 2, o);
     }
     this.grass?.cut(x, z, outer, test);
     for (const f of this.flora) f.cut(x, z, outer, test);
@@ -251,7 +251,7 @@ export class World {
     const G = this.G, def = p.def;
     p.alive = false; p.batch.hide(p.i); p.deadT = 0; if (!def.landmark && !p.ghost) this.dead.push(p);
     if (p.glow >= 0) this.decor?.glowOff(p.glow);
-    const vertical = o.kind === 'thrust';
+    const vertical = o.kind === 'rock';
     const y = clamp(p.h * rand(0.22, 0.42), 0.35, 2.4 + p.h * 0.12);
     const n = vertical ? { x: Math.cos(dir), y: 0.2, z: -Math.sin(dir) } : { x: -Math.sin(dir) * 0.35 + rand(-0.2, 0.2), y: 1, z: -Math.cos(dir) * 0.35 + rand(-0.2, 0.2) };
     const big = !!def.big, parts = G.debris.cut(p.arch, p.m, { x: p.x, y: vertical ? p.h * 0.5 : y, z: p.z }, n, {
@@ -272,9 +272,7 @@ export class World {
     if (!o.quiet) G.audio.play(def.fx === 'stone' || def.tier > 3 ? 'cutstone' : big ? 'cutwood' : 'cutsoft', { x: p.x, big: def.tier });
     if (!o.quiet) G.view.shake(0.03 + def.tier * 0.05);
     if (big && !o.quiet) G.time.hitstop(0.02 + def.tier * 0.012);
-    // 奥义一招扫半座岛：风景只给四分之一生长，否则会自己滚雪球；复生的东西奖励打折，不能刷
-    const again = p.again ? 0.4 : 1;
-    G.sword.grow((def.grow ?? 0.03) * BAL.propGrow * (o.kind === 'ult' ? 0.25 : 1) * again); G.sword.feedUlt(0.004 * (1 + def.tier) * (o.kind === 'ult' ? 0.3 : 1));
+    const again = p.again ? 0.4 : 1; // 复生的东西奖励打折，不能刷
     G.pickups.drop(p.x, p.z, { coin: def.coin && (big || Math.random() < 0.4) ? def.coin * (def.landmark ? BAL.landmarkCoin : big ? BAL.propCoin : BAL.smallCoin) * again * (G.stage?.def.coinMul ?? 1) : 0, heart: def.heart ?? G.pickups.luck(0.005 + def.tier * 0.002) });
     G.run.cuts++;
     if (def.landmark) {
@@ -457,7 +455,7 @@ class Grass {
         if (Math.random() < 0.008) G.pickups.add('coin', T.x, T.z, G.stage?.def.coinMul ?? 1);
       }
     }
-    if (cut) { this.dirty = true; G.sword.grow(BAL.grassGrow * Math.min(cut, 25)); G.audio.play('grass', { n: cut }); }
+    if (cut) { this.dirty = true; G.audio.play('grass', { n: cut }); }
   }
   /** 轮流让 n 株被割掉的草长回来 */
   regrow(n) { for (let k = 0; k < 400 && n > 0; k++) { const i = this.ri = (this.ri + 1) % this.n; if (!this.up[i]) { this.up[i] = 1; this.a.array[i * 4 + 2] /= 0.22; this.dirty = true; n--; } } }

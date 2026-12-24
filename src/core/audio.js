@@ -11,7 +11,7 @@ const CALM_AHEAD = 0.9;      // 菜单、渡口、倒下时排得更远：接下
 const HOME = 'meadow';       // 每一局第一座岛的曲子：倒下以后就开始低声哼它
 const vol = (v) => clamp01(v ?? 1) ** 1.5; // 滑杆 → 增益，低段更细腻
 // 各种场合下音乐的 [音量, 低通 Hz]
-const MOOD = { pause: [0.38, 650], warn: [0.2, 700], finisher: [0.2, 480], hold: [0, 300], dead: [0.75, 850], result: [0.7, 5000] };
+const MOOD = { pick: [0.55, 900], pause: [0.38, 650], warn: [0.2, 700], finisher: [0.2, 480], hold: [0, 300], dead: [0.75, 850], result: [0.7, 5000] };
 
 /** 混音总线：音乐与音效 → 胶水压缩 → 限幅 → 软削波。返回各输入节点；离线渲染测试也用它 */
 function mixer(ctx, dest = ctx.destination) {
@@ -36,17 +36,17 @@ export class AudioSys {
     this.G = G; this.ctx = null; this.dead = false; this.want = null; this.x = 0; this.paused = false; this.mood = null; this.alert = false;
     this.lanes = {}; this.voices = []; this.cache = new Map(); this.jobs = []; this.rendering = false;
     this.players = []; this.cur = null; this.pending = null; this.chain = -1; this.runs = {};
-    this.held = []; this.clearT = 0; this.low = false; this.hype = 0; this.rush = false; this.callT = 0; this.pair = 0; this.pairT = 0;
+    this.held = []; this.clearT = 0; this.low = false; this.hype = 0; this.rush = false;
     const on = (e, f) => G.bus.on(e, f);
     // —— 连斩滑奏：每次出招从最低音重新爬 ——
-    for (const e of ['swing', 'thrust', 'ult']) on(e, () => { this.chain = -1; });
+    for (const e of ['swing', 'finale']) on(e, () => { this.chain = -1; });
     // —— 局势 → 音乐 ——
     on('state', ({ state, prev }) => {
       if (state !== 'pause') this.paused = false;
-      this.mood = { result: 'result', finisher: 'finisher', over: 'dead', dead: 'dead' }[state] ?? (this.alert && (state === 'play' || state === 'pause') ? 'warn' : null); this.duckNow(); // 预警期间暂停，回来继续屏息
+      this.mood = { result: 'result', finisher: 'finisher', over: 'dead', dead: 'dead', pick: 'pick' }[state] ?? (this.alert && (state === 'play' || state === 'pause') ? 'warn' : null); this.duckNow(); // 预警期间暂停，回来继续屏息
       if (prev === 'finisher') this.drone?.kill();
       if (state === 'result' && !this.want) this.music('title');               // 结算时别太冷清
-      if (state === 'cross') { this.music('ferry', 1.5); for (const q of G.game.isles ?? []) this.bank?.prepare(q.omen === 'dusk' ? 'night' : q.def.music, false); } // 三座岛的曲子先备着，选哪座都接得上
+      if (state === 'cross') { this.music('ferry', 1.5); for (const q of G.game.isles ?? []) this.bank?.prepare(q.def.music, false); } // 三座岛的曲子先备着，选哪座都接得上
     });
     // 吸的这口气有多长，看新曲子的第一拍什么时候到
     on('stageStart', () => { this.alert = false; this.mood = null; this.duckNow(); this.held.length = 0; this.hype = 0; const c = this.ctx, p = this.cur; if (c) this.play('ashore', { dur: (this.pending?.at ?? p?.grid(c.currentTime + 0.45, p.beat) ?? c.currentTime + 0.5) - c.currentTime }); });
@@ -59,13 +59,9 @@ export class AudioSys {
       else if (phase === 'impact') this.music(null, 0.05);
     });
     // —— 核心没有主动播放、但值得有声音的时刻 ——
-    on('ultReady', () => this.play('ultReady')); on('multikill', (n) => this.play('multikill', { n })); on('landmark', (p) => this.play('landmark', { x: p?.x }));
+    on('landmark', (p) => this.play('landmark', { x: p?.x }));
     on('tier', (e) => { if (G.game?.state === 'play' && !(e.first && !e.down)) this.play(e.down ? 'tierDown' : 'tierBack'); });
-    on('beadlost', () => { this.held = this.held.filter(([n]) => n !== 'tierDown'); }); // 同一下挨打，掉怪那声已经够疼了
-    on('beadfull', () => this.play('full')); on('foe', () => this.play('foe')); on('foeDown', () => this.play('foeDown'));
-    on('heat', (n) => { const p = this.cur; this.play('heat', { n, beat: p && p.dt * p.beat, at: p?.grid(this.ctx.currentTime, p.beat) }); }); // 鼓点踩在曲子的拍上
-    on('merge', ({ bead, first }) => { this.hype = Math.max(this.hype, [0, 0, 0.1, 0.26, 0.6][bead.lv]); if (first) this.play('dex'); this.foresee(); });
-    on('skewer', () => this.foresee());
+    on('skewer', ({ n }) => { this.hype = Math.max(this.hype, 0.06 * n); });
     globalThis.document?.addEventListener?.('visibilitychange', () => this.visible(!document.hidden));
   }
 
@@ -159,15 +155,13 @@ export class AudioSys {
     for (let n = 0; n <= 14; n++) { this.put('slice', { n }); if (n < 11) this.put('hit', { n }); this.put('slice', { n, tip: true }); }
     for (let i = 0; i <= 5; i++) this.put('swing', { len: 2 * 2 ** (i * 4.4 / 9) });
   }
-  /** 剑上已经凑了一对大的：下一声合体有上百个音头，趁现在渲好，到时一帧也不卡 */
-  foresee() { const B = this.G.beads; if (B) for (const b of B.list) if (b.lv > 1 && b.lv < 4 && B.kin(b) >= 2) { this.put('squeeze', { lv: b.lv }); for (let c = 1; c < 3; c++) this.put('merge', { lv: b.lv + 1, chain: c }); } }
 
   // ———————————— 音乐 ————————————
   bossSong() { return this.G.stage?.def.boss === 'demonking' ? 'final' : 'boss'; }
   /** 切曲；null 淡出。gap 为新曲进来前的留白 */
   music(track, gap = 0.5) {
     const G = this.G, d = G.stage?.def, st = G.game?.state; if (track == null && st === 'over') return this.fall(); // 倒下不断气
-    const name = track == null ? null : d?.omen?.dusk && track === d.music && st === 'play' ? 'night' : Object.hasOwn(SONGS, track) ? track : HOME;
+    const name = track == null ? null : Object.hasOwn(SONGS, track) ? track : HOME;
     if (name === this.want && !this.low) return; this.want = name; this.rush = false; const again = this.low && name === HOME; this.low = false; if (!this.ctx) return;
     let t = this.ctx.currentTime, at = t + gap; if (again && this.cur) t = at = this.cur.grid(t + 0.45, 2); // 重开：低声哼着的那遍停在拍点上，新的一遍正好从这一拍起
     if (this.cur) { this.cur.stop(t, name ? 0.5 : gap < 0.1 ? 0.12 : 1.4); this.cur = null; }
@@ -186,26 +180,15 @@ export class AudioSys {
    * Boss：打掉的血越多层越满；剩三分之一时在下一小节升一个全音、砸一记镲、提速。
    */
   read(now, p) {
-    const G = this.G, D = G.director, st = G.game?.state, hunting = (st === 'play' || st === 'pause') && D?.def && !p.calm; this.hype = Math.max(0, this.hype - 0.0018);
+    const G = this.G, D = G.director, st = G.game?.state, hunting = (st === 'play' || st === 'pause' || st === 'pick') && D?.def && !p.calm; this.hype = Math.max(0, this.hype - 0.0018);
     if (!hunting) return p.level(p.calm ? 0 : this.x, now, false, { beat: p.calm ? 0.6 : 0 });
     let x; const boss = D.phase === 'boss' && D.boss;
     if (boss) { const f = D.boss.frac ?? 1; x = 0.34 + 0.6 * (1 - f); if (!this.rush && f < 0.34 && this.cur.name === this.bossSong()) { this.rush = true; p.stab = true; p.upTo = 2; p.kTo = 1.07; this.warm(); } else if (this.rush && f > 0.5) { this.rush = false; p.upTo = 0; p.kTo = 1; } }
-    else { x = 0.03 + 0.05 * D.def.depth + 0.42 * D.progress + 0.09 * D.heat + 0.15 * this.x; p.kTo = 1 + 0.012 * Math.min(D.heat, 5); }
+    else { x = 0.03 + 0.05 * D.def.depth + 0.42 * D.done + 0.15 * this.x; p.kTo = 1 + 0.012 * D.seg; if (st === 'pick') x *= 0.3; }
     p.level(x + this.hype, now, false, { sus: this.brink(now), beat: G.hero.hp === 1 ? 0.9 : 0 }); // 只剩一颗心，听得见心跳
   }
-  /** 悬念 0..1：准星正压着能合的那只（越大越悬）、地上还躺着你的断尖。刚凑出一对大的时悬几秒就收，一直悬着就不悬了 */
-  brink(now) {
-    const G = this.G, B = G.beads; if (!B?.list || G.game.state !== 'play') return 0; if (B.merging) return 1;
-    let pair = 0; for (const b of B.list) if (b.lv > 1 && b.lv < 4 && B.kin(b) === 2) pair = Math.max(pair, b.lv);
-    if (pair > this.pair) this.pairT = now + 5; this.pair = pair;
-    return B.look?.ripe && B.look.want === 'merge' ? ((B.look.t?.lv ?? 1) > 1 ? 1 : 0.6) : now < this.pairT ? 0.35 * pair - 0.05 : B.drops.some((d) => d.bead && !d.home) ? 0.5 : 0;
-  }
-  /** 发光的那几只还没人串：最近的一只隔两三秒叫你一声 */
-  lure(now) {
-    const G = this.G, h = G.hero; if (now < this.callT || G.game?.state !== 'play') return; this.callT = now + 2.8; let best = null, bd = 1e9;
-    for (const e of G.director?.souls ?? []) if (e.alive && !e.soul?.flee) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; best = e; } }
-    if (best) this.play('soulcall', { x: best.x });
-  }
+  /** 悬念 0..1：停住划线时一直吊着，直到那一剑穿出去 */
+  brink() { const G = this.G; return G.game.state === 'pick' && G.pick.phase === 'aim' ? 0.55 : 0; }
   duck(on) { this.paused = !!on; this.duckNow(); }
   duckNow(tc = 0.12) {
     const c = this.ctx; if (!c) return; const [v, f] = this.paused ? MOOD.pause : MOOD[this.mood] ?? [1, 19000], t = c.currentTime;
@@ -217,7 +200,7 @@ export class AudioSys {
   /** 每 25 毫秒一次：排音符、回收节点、合成采样与波形 */
   tick() {
     const c = this.ctx; if (c.state !== 'running') return; const now = c.currentTime;
-    this.sweep(now); this.flush(now); this.lure(now); this.drone?.update(now);
+    this.sweep(now); this.flush(now); this.drone?.update(now);
     for (let i = this.players.length - 1; i >= 0; i--) { const p = this.players[i]; p.sweep(now); if (p.done && now > p.dieAt) { p.dispose(); this.players.splice(i, 1); } }
     const w = this.pending;
     if (w && this.mv > 0) {

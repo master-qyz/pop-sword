@@ -31,7 +31,7 @@ export class Shots {
       if (!s || s.friendly || s.solid || test(s, s.r + 0.25) < 0) continue;
       this.list.splice(i, 1);
       G.fx.pop(s.x, s.y, s.z, s.color, 0.7); G.audio.play('parry', { x: s.x });
-      G.sword.grow(0.05); G.sword.addCombo(); G.run.parries++;
+      G.run.parries++;
       G.bus.emit('parry', s);
     }
   }

@@ -54,7 +54,7 @@ class Particles {
     });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 20;
+    this.mesh.renderOrder = 20; this.mesh.layers.enable(1);
     scene.add(this.mesh);
     this.p = [];
   }
@@ -188,7 +188,7 @@ export class ArcTrail {
         }`,
     });
     this.mesh = new THREE.Mesh(g, this.mat);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false; this.mesh.layers.enable(1);
     scene.add(this.mesh);
     this.scene = scene;
   }

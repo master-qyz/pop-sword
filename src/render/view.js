@@ -22,7 +22,7 @@ export class View {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
     this.sunDir = new THREE.Vector3(-0.45, 1, 0.35).normalize();
-    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.scene.add(this.hemi, this.sun, this.sun.target); this.hemi.layers.enable(1); this.sun.layers.enable(1);
 
     this.focus = new THREE.Vector3(); this.pull = { x: 0, z: 0 };
     this.dist = 24;
@@ -73,17 +73,18 @@ export class View {
 
   update(dt) {
     const { hero, sword } = this.G;
-    const len = Math.min(sword.shown, 46);
+    const def = this.G.stage?.def, cam0 = def?.cam ?? 28, wide = def?.len?.[1] ?? 6, len = Math.min(sword.shown, wide * 1.4);
     // 竖屏时按宽度补偿
     const aspectK = clamp(1.25 / this.camera.aspect, 1, 1.75);
     const o = this.override;
-    let tx = hero.x, tz = hero.z, ty = 0.8, td = (18.5 + len * 1.34 + Math.max(0, len - 20) * 0.16) * aspectK, tp = 0.98, tyaw = 0, k = 5;
+    // 镜头多远按这一站定死，不跟着剑长缩放：剑长了，看着就是更长
+    let tx = hero.x, tz = hero.z, ty = 0.8, td = cam0 * aspectK, tp = 0.98, tyaw = 0, k = 5;
     if (!o) {
       const look = Math.min(3 + len * 0.22, 9);
-      // 剑长以后画面中心往屏幕下方挪，朝下砍时剑尖不会压在底部界面后面
-      tz += Math.max(0, len - 5) * (this.G.input.mode !== 'touch' ? 0.1 + 0.14 * Math.max(0, Math.cos(hero.aimAng ?? 0)) : 0.17);
-      if (this.camera.aspect < 1) td = Math.max(td, Math.min((len * 0.95 + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), 84)); // 竖屏按左右宽度补
-      if (hero.aimAng !== undefined && this.G.input.mode !== 'touch') { tx += Math.sin(hero.aimAng) * look * 0.42; tz += Math.cos(hero.aimAng) * look * 0.42; }
+      tz += wide * 0.12; // 画面中心往下挪一点，朝下砍时剑尖不压在底部界面后面
+      if (this.camera.aspect < 1) td = Math.max(td, (wide * 1.15 + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect)); // 竖屏按左右宽度补
+      if (sword.finale) td = Math.max(td, sword.shown * 2.6);
+      if (this.G.input.mode === 'mouse' && hero.aimAng !== undefined && this.G.input.attack) { tx += Math.sin(hero.aimAng) * look * 0.3; tz += Math.cos(hero.aimAng) * look * 0.3; }
       tx += hero.vx * 0.16; tz += hero.vz * 0.16;
       // Boss 战往 Boss 那边让一让；它在上方时多让些，不然脑袋顶在血条后面。慢慢跟，它一冲镜头别跟着甩
       const b = this.G.director.boss, on = b?.alive && !b.dying, bx = on ? b.x - hero.x : 0, bz = on ? b.z - hero.z : 0, q = Math.min(1, td * 0.42 / (Math.hypot(bx, bz) || 1));
@@ -134,7 +135,7 @@ export class View {
    */
   adapt(raw) {
     const lone = raw > 0.25 && this.prev <= 0.25; this.prev = raw;
-    if (lone || raw > 2 || this.G.save.data.settings.quality !== 'auto' || !['play', 'finisher'].includes(this.G.game.state)) return;
+    if (lone || raw > 2 || this.G.save.data.settings.quality !== 'auto' || !['play', 'pick', 'finisher'].includes(this.G.game.state)) return;
     this.win += raw; this.n++; if (this.win < 2.5) return;
     const fps = this.n / this.win; this.win = this.n = 0;
     if (fps >= (this.floor || 46)) {
@@ -161,7 +162,13 @@ export class View {
     out.x = (V.x * 0.5 + 0.5) * innerWidth; out.y = (-V.y * 0.5 + 0.5) * innerHeight; out.behind = V.z > 1;
     return out;
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  /** 停住时：先照常画，盖一层暗色，再把怪、剑、勇者这一层（layer 1）亮着画一遍 */
+  render() {
+    const r = this.renderer, c = this.camera, k = this.G.pick?.dim ?? 0; r.render(this.scene, c); if (k < 0.01) return;
+    if (!this.veil) { this.veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float uK;void main(){gl_FragColor=vec4(.075,.05,.2,uK);}', transparent: true, depthTest: false, depthWrite: false })); this.veil.frustumCulled = false; this.veilScene = new THREE.Scene(); this.veilScene.add(this.veil); }
+    const bg = this.scene.background, mask = c.layers.mask; this.veil.material.uniforms.uK.value = 0.66 * k; r.autoClear = false; r.shadowMap.autoUpdate = false; r.render(this.veilScene, c); r.clearDepth(); this.scene.background = null; c.layers.set(1); r.render(this.scene, c);
+    c.layers.mask = mask; this.scene.background = bg; r.autoClear = true; r.shadowMap.autoUpdate = true;
+  }
 }
 const V = new THREE.Vector3();
 export { smooth };

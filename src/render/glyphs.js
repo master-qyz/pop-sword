@@ -97,7 +97,7 @@ export class Glyphs {
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - add));
         }`,
     });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13; this.mesh.layers.enable(1); scene.add(this.mesh);
   }
   begin() { this.n = 0; }
   /** sx, sz 为半宽 / 半长（米）；rot 使图形 +z 指向该角度；t 进度；q 形状参数 */
@@ -139,7 +139,7 @@ export class Bolts {
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * mix(0.25, 0.9, mid));
         }`,
     });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13.5; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13.5; this.mesh.layers.enable(1); scene.add(this.mesh);
   }
   add(x0, y0, z0, x1, y1, z1, w = 0.5, life = 0.22) { if (this.list.length >= BMAX) this.list.shift(); this.list.push({ x0, y0, z0, x1, y1, z1, w, life, t: 0, s: rand(1000) }); }
   update(dt) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) >= L[i].life) L.splice(i, 1); }
@@ -181,7 +181,7 @@ export class IceBlocks {
         }`,
     });
     this.mesh = new THREE.InstancedMesh(g, m, max); this.out = new THREE.InstancedMesh(g, outlineMat({ color: 0x2a6fd0, width: 1.1 }), max); this.out.instanceMatrix = this.mesh.instanceMatrix;
-    this.mesh.renderOrder = 8; for (const o of [this.mesh, this.out]) { o.frustumCulled = false; o.count = 0; o.visible = false; scene.add(o); }
+    this.mesh.renderOrder = 8; for (const o of [this.mesh, this.out]) { o.frustumCulled = false; o.count = 0; o.visible = false; o.layers.enable(1); scene.add(o); }
   }
   push(m) { if (this.n < this.max) m.toArray(this.mesh.instanceMatrix.array, this.n++ * 16); }
   end() { for (const o of [this.mesh, this.out]) { o.count = this.n; o.visible = this.n > 0; } if (this.n) this.mesh.instanceMatrix.needsUpdate = true; this.n = 0; }

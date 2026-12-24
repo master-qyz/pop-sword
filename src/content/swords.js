@@ -1,8 +1,8 @@
-// 名剑（可在兵器架切换）。每把剑：外形 + 一条改掉串合规则的脾气（不是加数值），读取点在 play/beads.js。
+// 名剑（可在兵器架切换）。每把剑：外形 + 一条改掉划线规矩的脾气（不是加数值）。读取点在 play/pick.js、play/stack.js、play/moves.js。
 // trait 好处、cost 代价、rule 牵动的是哪条规则；goal { text, need, have(save) } 解锁条件，没有就只要金币。
 // 扁刃：沿用 SwordMesh 的菱形截面，用 profile(z, len) 返回宽度倍率或 { w, x }（x 为中线偏移，单位半宽）。
 // 特殊剑身（竹、面包、鲨齿、棍、光刃）：提供 round:{ kind, plan }，由 dressSword() 换上自定截面的剑身，颜色 / 脉冲 / 受击仍共用原剑身的 uniform。
-// 可选字段：spray 命中时溅出的小碎屑（powers.js 播放）。
+// 可选字段：spray 命中时溅出的小碎屑（moves.js 播放）。
 import * as THREE from 'three';
 import { merge, box, cyl, sph, rbox, cone, tor, ext, ico } from '../render/geo.js';
 import { outlineMat } from '../render/toon.js';
@@ -245,7 +245,7 @@ class RoundBlade {
 
 /**
  * 给 SwordMesh 换上名剑的特殊剑身。在 mesh.shape(len, widthK, bend) 之后用同样的参数调用即可，可重复调用；
- * 普通扁刃剑调用无副作用。局内由 powers.js 每帧驱动，UI 里预览名剑时也请调用它。
+ * 普通扁刃剑调用无副作用。局内由 moves.js 每帧驱动，UI 里预览名剑时也请调用它。
  */
 export function dressSword(mesh, len, widthK = 1, bend = 0) {
   let d = mesh.dress;
@@ -314,67 +314,67 @@ const BEAM = [[0x35d0ff, 0x0a6fc8], [0x46f060, 0x0f8f3a], [0xff9a26, 0xc4460a], 
 
 export const SWORDS = {
   iron: {
-    id: 'iron', name: '初心剑', price: 0, desc: '村口铁匠随手打的剑，据说"用着用着就长了"。', rule: '断剑', trait: '断掉的剑尖自己爬回来找你', cost: '没别的本事，就是认主',
+    id: 'iron', name: '初心剑', price: 0, desc: '村口铁匠随手打的剑，据说"用着用着就长了"。', rule: '没花样', trait: '拿着就走，剑多长线就多长', cost: '没别的本事，就是认主',
     hilt: basicHilt(0x8a4b2b, 0xf2b632, 0xe8413c), width: 1, tip: 4.2,
-    apply(s) { s.crawl = 3.4; },
+    apply() {},
   },
   bamboo: {
-    id: 'bamboo', name: '节节高', price: 180, desc: '一米一个节，比尺子还准。下雨天尤其精神。', rule: '孔', trait: '两米一个孔，剑有多长就能串多少', cost: '竹子脆，挨打断得多一倍，孔也跟着少',
+    id: 'bamboo', name: '节节高', price: 180, desc: '一米一个节，比尺子还准。下雨天尤其精神。', rule: '停住', trait: '每停一次，自己往上窜一节', cost: '竹子脆，挨打断得多一倍',
     hilt: bambooHilt, width: 0.86, ticks: false, round: { kind: 0, plan: bambooPlan },
     colors: byTier((t, i) => ({ face: i ? t.face : 0x8edb48, dark: i ? t.dark : 0x3d9634, edge: 0xf4ffc4, trail: 0xf4ffc0, trail2: mix(0x6fe04a, t.trail2, i ? 0.55 : 0) })),
     spray: { colors: [0x9bec5a, 0x3fae3a, 0xeaffb0], shape: 5 },
-    apply(s) { s.perSlot = 2; s.chipFrac *= 2; },
+    apply(s) { s.perPick = 0.4; s.chipFrac *= 2; },
   },
   baguette: {
-    id: 'baguette', name: '法棍', price: 260, desc: '刚出炉，外皮硬得能劈石头。剑阶一变，口味也跟着变。', rule: '甩', trait: '甩改成吃：大的回一颗心，巨的回两颗', cost: '再也没有东西可以砸人',
+    id: 'baguette', name: '法棍', price: 260, desc: '刚出炉，外皮硬得能劈石头。剑阶一变，口味也跟着变。', rule: '头一只', trait: '线上头一只当场吃掉，吃够三只回一颗心', cost: '吃掉的那只不归你',
     goal: { text: '出发三次', need: 3, have: (d) => d.totals.runs },
     hilt: baguetteHilt, width: 1.5, ticks: false, round: { kind: 1, plan: baguettePlan },
     colors: byTier((t, i) => ({ face: ROAST[i][0], dark: ROAST[i][1], edge: 0xfff4d2, glow: mix(t.glow, 0xffe9b0, 0.5), trail: 0xfff3d0, trail2: mix(0xffb84a, t.trail2, i ? 0.5 : 0) })),
     spray: { colors: [0xffe2a0, 0xe89a3c, 0xfff4d2], shape: 2 },
-    apply(s) { s.eat = 1; },
+    apply(s) { s.rule.eat = 1; },
   },
   shark: {
-    id: 'shark', name: '鲨齿', price: 380, desc: '嘴里吐着剑的鲨鱼，还是含着鲨鱼的剑？别问，它咬人。', rule: '斩', trait: '剑尖砍死的，自己咬上剑', cost: '不挑食。串得近一截，还慢',
+    id: 'shark', name: '鲨齿', price: 380, desc: '嘴里吐着剑的鲨鱼，还是含着鲨鱼的剑？别问，它咬人。', rule: '线宽', trait: '线粗得多，擦着边也算串上', cost: '线短两成',
     goal: { text: '打过两座岛', need: 2, have: (d) => d.best.depth },
     hilt: sharkHilt, width: 1.14, ticks: false, round: { kind: 4, plan: sharkPlan, flat: 0.26 },
     colors: byTier((t, i) => ({ face: i ? t.face : 0x86c4ea, dark: i ? t.dark : 0x3f74ac, edge: 0xffffff, trail2: mix(0x3fb4ff, t.trail2, i ? 0.6 : 0) })),
     spray: { colors: [0xffffff, 0x7fd8ff], shape: 0 },
-    apply(s) { s.bite = 1.1; s.thrustCd *= 1.8; s.thrustLen *= 0.4; },
+    apply(s) { s.lineWide = 0.7; s.lineLen *= 0.8; },
   },
   ruyi: {
-    id: 'ruyi', name: '如意棒', price: 520, desc: '本来就会变长的那根。原主人说借你玩两天。', rule: '合', trait: '两头都是头，两只就合体', cost: '孔少两个，合不出王',
-    goal: { text: '合出过一颗巨的', need: 3, have: (d) => Math.max(d.best.lv, ...Object.values(d.dex)) },
+    id: 'ruyi', name: '如意棒', price: 520, desc: '本来就会变长的那根。原主人说借你玩两天。', rule: '线长', trait: '停住时，剑再伸长三成', cost: '剑上只住得下两种',
+    goal: { text: '抱成过一只巨的', need: 3, have: (d) => Math.max(0, ...Object.values(d.dex)) },
     hilt: ruyiHilt, width: 0.84, ticks: false, round: { kind: 2, plan: ruyiPlan },
     colors: byTier((t) => ({ face: 0xe8323e, dark: 0x94122e, edge: mix(t.trail2, 0xffffff, 0.35), glow: 0xffe27a, trail: 0xfff0b0, trail2: t.trail2 })),
     spray: { colors: [0xffd23f, 0xfff3b0], shape: 1 },
-    apply(s) { s.fuse = 2; s.slot -= 2; s.topLv = 3; },
+    apply(s) { s.lineLen *= 1.3; s.rule.seats = 2; },
   },
   saber: {
-    id: 'saber', name: '光剑', price: 680, desc: '嗡嗡响。嘴里配音不要钱。', rule: '奇招', trait: '小的就能凑奇招，每凑一个伤害 +10%', cost: '只能合到巨的，合不出王',
-    goal: { text: '凑出过五种奇招', need: 5, have: (d) => Object.keys(d.links).length },
+    id: 'saber', name: '光剑', price: 680, desc: '嗡嗡响。嘴里配音不要钱。', rule: '两条线', trait: '剑光分叉，一次划两条', cost: '每条线短三成',
+    goal: { text: '拔起过三件大家伙', need: 3, have: (d) => Object.keys(d.bigs).length },
     hilt: saberHilt, width: 0.95, ticks: false, round: { kind: 3, plan: saberPlan, halo: true },
     colors: byTier((t, i) => ({ face: BEAM[i][0], dark: BEAM[i][1], edge: 0xffffff, glow: 0xffffff, trail: 0xffffff, trail2: BEAM[i][0] })),
     spray: { colors: [0xffffff], shape: 6 },
-    apply(s) { s.linkLv = 1; s.topLv = 3; s.linkDmg = 0.1; },
+    apply(s) { s.fork = 0.62; s.lineLen *= 0.7; },
   },
   zanma: {
-    id: 'zanma', name: '斩马', price: 850, desc: '说是斩马，马没见过，城门倒是劈过几扇。', rule: '甩', trait: '一甩甩一整串，砸成一排，还不碎', cost: '得自己去捡。贼也等着捡',
-    goal: { text: '打赢一个仇人', need: 1, have: (d) => d.totals.foes },
+    id: 'zanma', name: '斩马', price: 850, desc: '说是斩马，马没见过，城门倒是劈过几扇。', rule: '大家伙', trait: '大家伙，剑有它一半长就拔得动', cost: '剑沉，挥得慢两成',
+    goal: { text: '打到第四座岛', need: 3, have: (d) => d.best.depth },
     hilt: zanmaHilt, width: 1.5, tip: 2.0, thick: 0.17,
     profile: indexed((q, i) => { const k = max(0, i - BODY) / 8; q.w = i <= 1 ? 0.62 : 0.86 + 0.34 * min(1, i / BODY); q.x = i > BODY ? 1.2 * k : 0; }),
     tipShape: (k) => max(0.01, 1 - k),
     colors: byTier((t, i) => ({ face: mix(0xc6cede, t.face, i ? 0.88 : 0), dark: mix(0x6a7290, t.dark, i ? 0.88 : 0) })),
     spray: { colors: [0xffffff, 0xffd86a], shape: 6 },
-    apply(s) { s.volley = 1.4; },
+    apply(s) { s.bigK = 0.5; s.swingSpd *= 0.8; },
   },
   demon: {
-    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空孔', trait: '每空一个孔，伤害多一倍半', cost: '串上的怪只教本事，不加伤害',
+    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空位', trait: '剑上每空一个位子，每一刀多来两下', cost: '清一色不再白送',
     goal: { text: '砍倒魔王', need: 1, have: (d) => Math.max(d.totals.wins, +!!d.stages.s5?.cleared) },
     hilt: demonHilt, width: 1.12, tip: 5, thick: 0.3,
     profile: indexed((q, i) => { const k = min(1, i / 5) * (i > BODY ? 1 - (i - BODY) / 8 : 1), a = i * 0.62; q.x = sin(a) * 0.42 * k; q.w = 1 + 0.16 * cos(a * 2) * k; }),
     colors: byTier((t, i) => ({ face: mix(0x4a2080, t.dark, i ? 0.3 : 0), dark: 0x1f0d3a, edge: i ? mix(t.trail2, 0xffffff, 0.12) : 0xc86bff, glow: i ? t.glow : 0xff8af0, trail: mix(t.trail, 0xf0d0ff, 0.5), trail2: mix(0xa03fff, t.trail2, i ? 0.55 : 0) })),
     spray: { colors: [0xc86bff, 0x6a2ad0, 0xff8af0], shape: 7 },
-    apply(s) { s.hungry = 1.5; },
+    apply(s) { s.rule.hungry = 2; s.rule.pure = 0; },
   },
 };
 export const swordList = () => Object.values(SWORDS);

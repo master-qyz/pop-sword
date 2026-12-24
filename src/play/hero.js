@@ -102,6 +102,7 @@ export class Hero {
     this.ghosts = [[ghostMat(0xfff6df, 2.4), 5], [ghostMat(0x6a4be0), 6]].flatMap(([mat, order]) => [this.body, this.head].map((m) => { const q = new THREE.Mesh(m.geometry, mat); q.renderOrder = order; m.add(q); return q; }));
     for (const o of [this.group, this.hl, this.hr]) o.traverse((q) => { if (q.isMesh && !this.ghosts.includes(q)) q.renderOrder = 7; });
     this.scarf = new Scarf(G.view.scene);
+    for (const o of [this.group, this.hl, this.hr, this.scarf.mesh, this.scarf.out]) o.traverse((q) => q.layers.enable(1));
     this.reset(0, 0);
   }
 
@@ -125,7 +126,7 @@ export class Hero {
   }
 
   tryDash() {
-    if (this.dash || this.dashN <= 0 || this.G.sword.ultState) return false;
+    if (this.dash || this.dashN <= 0 || this.G.sword.finale) return false;
     const m = this.G.input.move;
     const a = m.x || m.z ? angOf(m.x, m.z) : this.aimAng;
     this.dashN--; if (this.dashCd <= 0) this.dashCd = this.G.stats.dashCd;
@@ -146,19 +147,19 @@ export class Hero {
     return true;
   }
 
-  /** 受伤：扣血，剑断一截，剑尖那颗跟着飞出去（可捡回）。o.push 把主角推到离 (fx,fz) 至少这么远；o.iframe 无敌秒数 */
+  /** 受伤：扣一颗心，剑断一截。o.push 把主角推到离 (fx,fz) 至少这么远；o.iframe 无敌秒数 */
   hurt(dmg, fx, fz, o = {}) {
     const G = this.G;
     if (!this.alive || this.iframe > 0 || this.dash || G.game.state !== 'play') return false;
-    const ev = { dmg: dmg + G.director.rage, cancel: false, x: fx, z: fz };
+    const ev = { dmg: dmg * (G.stage.def.hurtK ?? 1), cancel: false, x: fx, z: fz };
     G.bus.emit('prehurt', ev);
     if (ev.cancel) { this.iframe = 0.5; return false; }
     this.hp -= ev.dmg; this.iframe = o.iframe ?? 1.1; this.flash = 1;
     const a = angOf(this.x - fx, this.z - fz);
     const kick = Math.max(11, ((o.push ?? 0) - Math.hypot(this.x - fx, this.z - fz)) * 13);
     this.vx += Math.sin(a) * kick; this.vz += Math.cos(a) * kick;
-    const lost = G.sword.chip(G.stats.chipFrac); for (let i = 0; i < (G.stage.def.loseN ?? 1); i++) G.beads.knock(fx, fz, i ? 0 : lost);
-    G.sword.swing = G.sword.raise = null; G.run.killer = G.enemies.acting?.id ?? G.director.boss?.id ?? null;
+    const lost = G.sword.chip(G.stats.chipFrac);
+    G.sword.swing = null; G.run.killer = G.enemies.acting?.id ?? G.director.boss?.id ?? null;
     G.run.hurts++;
     G.time.hitstop(0.1); G.view.shake(0.55); G.audio.play('hurt');
     G.fx.burst(this.x, 1, this.z, { n: 14, color: 0xff4a5e, speed: [4, 11], up: [2, 7], size: [0.12, 0.28] });
@@ -176,12 +177,12 @@ export class Hero {
     this.iframe -= dt; this.flash = Math.max(0, this.flash - dt * 5);
     if (this.dashCd > 0 && (this.dashCd -= dt) <= 0) { this.dashN = Math.min(s.dashN, this.dashN + 1); if (this.dashN < s.dashN) this.dashCd = s.dashCd; }
     this.dashN = Math.min(this.dashN, s.dashN);
-    const L4 = Math.min(sw.shown, 40); this.scale = damp(this.scale, 1 + L4 * 0.034, 3, dt); this.girth = 1 + L4 * 0.02; this.r = 0.42 * this.girth / this.scale; // 画大一点好找；挨打的身板（girth）另算，不跟着胖
+    this.scale = this.G.stage.def.heroK ?? 1.2; this.girth = 1 + (this.scale - 1) * 0.6; this.r = 0.42 * this.girth / this.scale; // 个头按站定死，剑长了才看得出是剑长了；挨打的身板（girth）另算，不跟着胖
     const ctl = this.alive && !this.frozen && (G.game.state === 'play' || G.game.state === 'win');
     const mx = ctl ? inp.move.x : 0, mz = ctl ? inp.move.z : 0, moving = Math.hypot(mx, mz);
 
     if (ctl) this.takeAim();
-    const spd = s.speed * this.girth * (sw.swing ? 0.8 : sw.thrust ? 0.45 : sw.raise ? 0.55 : 1);
+    const spd = s.speed * this.girth * (sw.swing ? 0.86 : 1);
     if (this.dash) {
       const d = this.dash; d.t += dt;
       const v = spd * 4.1;
@@ -221,7 +222,7 @@ export class Hero {
     if (sw.busy || sw.shown > 9) this.hl.position.set(this.x + (hx * 0.24 - px * 0.05) * k, hy + bob, this.z + (hz * 0.24 - pz * 0.05) * k);
     else { const f = this.face + 1.5; this.hl.position.set(this.x + Math.sin(f) * 0.46 * k, this.y + (0.7 + sL * 0.1) * k, this.z + Math.cos(f) * 0.46 * k); }
     this.hl.scale.setScalar(k); this.hr.scale.setScalar(k);
-    const blink = this.iframe > 0 && this.alive && !this.frozen && !this.dash && !sw.ultState && Math.sin(t * 45) > 0.2;
+    const blink = this.iframe > 0 && this.alive && !this.frozen && !this.dash && !sw.finale && Math.sin(t * 45) > 0.2;
     this.mat.userData.flash.value = Math.max(this.flash, blink ? 0.55 : 0);
     const back = this.face + Math.PI;
     this.scarf.update(dt, this.x + Math.sin(back) * 0.3 * k, this.y + (1.02 + bob) * k, this.z + Math.cos(back) * 0.3 * k, k, t);

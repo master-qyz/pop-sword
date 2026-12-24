@@ -9,18 +9,17 @@ import { Marks } from './marks.js';
 import { Show } from './show.js';
 import { Tutorial } from './tutorial.js';
 import { Cursor } from './cursor.js';
-import { title, press, swords, settings, help } from './menus.js';
-import { pause, ending } from './runs.js';
-import { ferryPanel, dead, result, dex } from './journey.js';
+import { PickView } from './pickview.js';
 
-const PANELS = { title, press, swords, settings, help, pause, ending, ferry: ferryPanel, dead, result, dex };
+const T = (ui, el, name, fn) => { el.append(h(`<h1 class="k">${name}</h1>`), ui.btn('走', fn, { first: true, cls: 'big yel' })); return {}; };
+const PANELS = { title: (ui, el) => T(ui, el, '越斩越长', () => ui.begin()), pause: (ui, el) => T(ui, el, '暂停', () => ui.G.game.resume()), ferry: (ui, el, d) => T(ui, el, '渡口', () => ui.G.game.land(d.isles.findIndex((q) => q.ok))), dead: (ui, el) => T(ui, el, '再来', () => ui.begin()), result: (ui, el) => T(ui, el, '通关', () => ui.begin()) };
 const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyR: 'alt' };
 
 export class UI {
   constructor(G) {
     this.G = G; this.root = document.getElementById('ui');
     this.tasks = []; this.stack = []; this.cur = null; this.view = null; this.hudOn = false;
-    this.hudView = new Hud(this); this.showView = new Show(this); this.tut = new Tutorial(this); this.marks = new Marks(this);
+    this.hudView = new Hud(this); this.pickView = new PickView(this); this.showView = new Show(this); this.tut = new Tutorial(this); this.marks = new Marks(this);
     this.panelBox = h('<div class="panels"></div>'); this.root.insertBefore(this.panelBox, this.showView.el.nextSibling);
     this.root.append(this.showView.r.wipe, this.showView.r.flash, this.showView.r.toast); // 转场、闪白、提示条盖在面板之上
     this.cursor = new Cursor(this);
@@ -61,7 +60,7 @@ export class UI {
   drawOverlay(cx) { this.cursor.drawAim(cx); this.marks.draw(cx); }
   update(real) {
     for (let i = this.tasks.length - 1; i >= 0; i--) { const t = this.tasks[i]; if (t && (t.t -= real) <= 0) { this.tasks.splice(this.tasks.indexOf(t), 1); t.fn(); } }
-    if (this.hudOn) this.hudView.update(real);
+    if (this.hudOn) { this.hudView.update(real); this.pickView.update(real); }
     this.cursor.update(real);
     this.showView.update(real); this.tut.update(real); this.view?.update?.(real);
   }
