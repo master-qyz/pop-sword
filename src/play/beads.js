@@ -20,6 +20,8 @@ const THROW = [2.6, 7, 17, 42];          // 甩出去砸中的伤害倍率
 const BURST_R = [0, 0, 5.2, 8, 12];      // 合体爆发的半径
 const SPURT = [0, 0, 0.6, 1.5, 3.6];     // 合体时剑窜长的力度
 export const MAX_SLOTS = 9;
+const FRESH = 6; // 新串上的一种，几秒内必定见效
+const hexOf = (c) => '#' + c.toString(16).padStart(6, '0');
 const STEAL_AT = 3, DROP_LIFE = 9;
 
 export class Beads {
@@ -36,7 +38,7 @@ export class Beads {
     G.bus.on('kill', ({ e, hit }) => { if (e.thief) this.thiefDown(e); if (e.steal) e.steal.thief = null; if (G.stats.bite && hit?.tip && !hit.raw) this.bite(e); });
     G.bus.on('tier', ({ first, down }) => { if (first && !down) { this.opened = 1; if (G.stats.hungry) G.game.refreshStats(); } }); // 多了个空孔，噬月更饿
   }
-  reset() { this.list.length = this.links.length = 0; this.clearField(); this.merging = null; this.chain = 0; this.gap = 0; this.look = null; this.opened = 0; this.seenLinks = new Set(); }
+  reset() { this.list.length = this.links.length = 0; this.clearField(); this.merging = null; this.chain = 0; this.gap = 0; this.look = null; this.opened = 0; this.seenLinks = new Set(); this.known = new Set(); this.freshT = {}; this.firedT = {}; this.hold = null; }
   /** 只清地上与空中的（换岛、终结斩） */
   clearField() { this.drops.length = this.fly.length = 0; this.thief = null; }
 
@@ -45,6 +47,13 @@ export class Beads {
   get slots() { const { stats: s, sword: w, run } = this.G; return clamp((s.perSlot ? 2 + Math.floor(w.best / s.perSlot) : 3 + w.tierBest) + s.slot + (run?.slotUp ?? 0), 1, MAX_SLOTS); }
   /** 一次能串几只 */
   get grabN() { const t = this.G.sword.tierBest; return (t >= 5 ? 3 : t >= 3 ? 2 : 1) + (this.G.stats.grab ?? 0); }
+  /** 刚串上的新一种，头几秒必定见效，好让人下一刀就看见它干什么 */
+  fresh(k) { return this.freshT[k] > this.G.time.now; }
+  /** 某种的效果刚刚触发：剑上那颗跟着跳一下，界面也听这个事件，看得出是谁干的 */
+  fire(k, gap = 0.35) {
+    const now = this.G.time.now; if (now - (this.firedT[k] ?? -9) < gap) return; let b = null; for (const q of this.list) if (q.k === k && (!b || q.lv > b.lv)) b = q; if (!b) return;
+    this.firedT[k] = now; b.pop = Math.max(b.pop, 0.75); this.G.bus.emit('fire', { k, bead: b });
+  }
   top() { return this.list.reduce((m, b) => Math.max(m, b.lv), 0); }
   best() { let r = null; for (const b of this.list) if (!r || b.lv >= r.lv) r = b; return r; }
   has(k) { return this.list.some((b) => b.k === k); }
@@ -70,17 +79,18 @@ export class Beads {
    * 沿 ang 找准线上的目标，由近到远。loose：手柄、触屏没有精确准星，放宽成扇形，挑离准线最近的。
    * 返回按先后排好的目标数组（复用，别存）
    */
-  scan(ang, reach, loose) {
+  scan(ang, reach, loose, only = null) {
     const G = this.G, h = G.hero, s = Math.sin(ang), c = Math.cos(ang), near = this._near ??= []; near.length = 0;
     const slack = 0.55 + G.sword.shown * 0.02; this.pairs = {}; for (const b of this.list) this.pairs[b.k + b.lv] = (this.pairs[b.k + b.lv] ?? 0) + 1;
     for (const t of G.enemies.targets) {
       if (!t.alive || t.noAim) continue;
+      if (only && !t.boss && KIND_OF[t.id] !== only) continue; // 按住连着串：只认同一种
       const dx = t.x - h.x, dz = t.z - h.z, f = dx * s + dz * c, side = Math.abs(dx * c - dz * s), d = Math.hypot(dx, dz);
       if (d - t.r > reach || f < -0.3) continue;
       if (loose ? Math.abs(angDiff(ang, angOf(dx, dz))) > 0.62 && side > t.r + slack : side > t.r + slack) continue;
       t._f = loose ? d * 0.35 + side * 1.6 : f + Math.max(0, side - t.r * 0.5) * 1.3;
       // 一堆怪挤在一起时，偏向能凑成的那只
-      const k = KIND_OF[t.id]; if (k && !t.boss) { const w = this.pairs[k + (t.lv ?? 1)] ?? 0; t._f -= w >= G.stats.fuse - 1 ? 3.2 : w ? 1.6 : 0; }
+      const k = KIND_OF[t.id]; if (k && !t.boss) { const w = this.pairs[k + (t.lv ?? 1)] ?? 0; t._f -= (w >= G.stats.fuse - 1 ? 3.2 : w ? 1.6 : 0) * (loose ? 1.8 : 1); }
       if (t.owner?.openT > 0) t._f -= 999; // Boss 露着破绽：挡在中间的小怪先不管
       near.push(t);
     }
@@ -89,7 +99,7 @@ export class Beads {
   }
   /** 这一下会串到谁：给描边、准星、机器人用 */
   aimAt() {
-    const G = this.G, near = this.scan(G.hero.aimAng, G.sword.stabReach, G.input.aim === null || G.input.mode !== 'mouse'), t = near[0];
+    const G = this.G, near = this.scan(G.hero.aimAng, G.sword.stabReach, G.input.aim === null || G.input.mode !== 'mouse', G.input.held.thrust ? this.hold : null), t = near[0];
     if (!t) return null;
     const ripe = this.ripe(t); return { t, ripe, want: ripe ? this.want(KIND_OF[t.id], t.lv ?? 1) : 'hard' };
   }
@@ -112,13 +122,18 @@ export class Beads {
     G.enemies.remove(t);
     G.fx.pop(t.x, t.h * 0.5, t.z, KINDS[k].color, 1.1); G.fx.burst(t.x, 1, t.z, { n: 8, colors: [0xffffff, KINDS[k].color], speed: [4, 10], up: [2, 7], size: [0.16, 0.36], shape: SH.star });
     G.run.kills++; G.run.skewers++; G.sword.addCombo(); G.sword.addUlt(0.008); G.sword.grow(0.05, t.x, t.z);
-    this.push(b); G.audio.play('skewer', { x: t.x, lv, n: this.kin(b) }); G.bus.emit('skewer', { bead: b, e: t });
+    this.push(b); this.tell(b); G.audio.play('skewer', { x: t.x, lv, n: this.kin(b) }); G.bus.emit('skewer', { bead: b, e: t });
     if (t.soul) G.director.soulTaken(t);
     if (thief) this.thiefDown(thief);
     return b;
   }
   /** 挂上去：有同种同级的就滑到它旁边，没有就待在剑尖 */
-  push(b) { b.pop = 1; this.slot(b); this.sync(); }
+  push(b) { b.pop = 1; if (!this.has(b.k)) this.freshT[b.k] = this.G.time.now + FRESH; this.slot(b); this.sync(); }
+  /** 串上来那一刻，头顶说清楚：新的一种报本事，有同伴的报还差几只 */
+  tell(b) {
+    const G = this.G, h = G.hero, K = KINDS[b.k], n = this.kin(b), N = G.stats.fuse; if (n >= N && b.lv < G.stats.topLv) return; // 马上就合，让合体去说
+    G.fx.text(h.x, 3 * h.scale, h.z, n > 1 && b.lv < G.stats.topLv ? `${K.title} ${n}/${N}` : `＋${b.lv > 1 ? RANK[b.lv] : ''}${K.title}`, { size: 28, color: hexOf(K.color), life: 1.1, pop: 1.6, key: 'tell' });
+  }
   slot(b) { const i = this.list.findLastIndex((q) => q.k === b.k && q.lv === b.lv); this.list.splice(i < 0 ? this.list.length : i + 1, 0, b); }
 
   /** 剑上有变化：重算属性与奇招 */
@@ -156,7 +171,7 @@ export class Beads {
     G.view.shake(0.15 + lv * 0.16); G.view.zoomPunch(0.03 + lv * 0.03);
     G.fx.ring(h.x, h.z, r, { color: k === 'fire' ? 0xff8a2b : K.color, life: 0.5, width: 0.45 }); /* 火的圈偏橙，别跟红圈预警混 */ G.fx.ring(h.x, h.z, r * 0.62, { color: 0xffffff, life: 0.38 });
     G.fx.burst(m.x || h.x, m.y + 0.5, m.wz || h.z, { n: 14 + lv * 8, colors: [0xffffff, K.color, 0xffe14a], speed: [5, 12 + lv * 2], up: [3, 10], size: [0.2, 0.3 + lv * 0.08], shape: SH.star });
-    if (G.save.data.seen.t_merge) G.fx.text(m.x || h.x, m.y + 1.6 + lv * 0.5, m.wz || h.z, name + '！', { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8, key: 'fuse' }); // 头一次合体有大牌子讲规则，别叠在它上面
+    if (G.save.data.seen.t_merge) G.fx.text(m.x || h.x, m.y + 1.6 + lv * 0.5, m.wz || h.z, `${RANK[lv]}${K.title}！`, { size: 26 + lv * 6, color: '#ffe14a', life: 1.1 + lv * 0.2, pop: 1.8, key: 'fuse' }); // 头一次合体有大牌子讲规则，别叠在它上面
     G.audio.play('merge', { lv, chain: this.chain });
     G.powers.burst(k, lv, h.x, h.z, r);
     G.director.score(POINTS[lv] + (this.chain > 1 ? 1 : 0));

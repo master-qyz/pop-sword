@@ -209,7 +209,7 @@ export function help(ui, el) {
   const holes = TIERS.slice(1, 4).map((t) => t.min).join(' / ');
   /** [图, 标题, 按键字段, 说明] */
   const tiles = [
-    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '活着串上剑，它的本事归你'], ['fuse', '合', '', `${few(ui.G)}颗同色、一样大的，合成更大一颗`], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
+    ['cut', '斩', 'cut', '砍死一个，剑长一点'], ['stab', '串', 'stab', '串上剑，本事归你'], ['fuse', '合', '', `${few(ui.G)}颗同色、一样大的，合成更大一颗`], ['toss', '甩', 'toss', '剑尖那颗砸出去，砸完就碎'],
     ['hole', '孔', '', `${holes} 米……一路多开孔`], ['snap', '断剑', '', '挨打掉剑尖，怪会捡来砍你'], ['open', '破绽', 'stab', '老大冒星星，扯它一块肉'],
   ];
   el.append(head(ui, '怎么玩', `串${few(ui.G)}个，合一个`, false));

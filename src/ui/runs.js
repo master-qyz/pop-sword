@@ -22,7 +22,7 @@ export function pause(ui, el) {
   // 每行都能选中：条目多到一屏放不下时，手柄和键盘靠它往下翻
   // 同种只有最高的那颗出力，所以一种一行，其余的跟在徽章后面
   const kinds = KIND_IDS.map((k) => L.filter((b) => b.k === k).sort((a, b) => b.lv - a.lv)).filter((g) => g.length).sort((a, b) => b[0].lv - a[0].lv);
-  const row = (g) => `<li data-n><span class="bg">${beadTag(g[0])}${g.length > 1 ? `<u class="k">×${g.length}</u>` : ''}</span><div><b class="k">${esc(beadTitle(g[0]))}</b><em>${esc(KINDS[g[0].k].desc(g[0].lv))}</em></div></li>`;
+  const row = (g) => `<li data-n><span class="bg">${beadTag(g[0])}${g.length > 1 ? `<u class="k">×${g.length}</u>` : ''}</span><div><b class="k">${esc(beadTitle(g[0]))}</b><em>${KINDS[g[0].k].title}：${esc(KINDS[g[0].k].desc(g[0].lv))}</em></div></li>`;
   const want = (n, k) => (n ? `<i class="lk">${KIND(k, 'off')}差 ${n} 只</i>` : `<i class="lk ok">${KIND(k)}有了</i>`);
   const N = near(G);
   el.innerHTML = `<div class="pbox"><h1 class="k">歇口气</h1><p class="psub">${esc(def.name)}，剑长 ${fmtLen(G.sword.len)} 米，斩了 ${Math.floor(G.run.kills)} 个</p><nav class="menu"></nav></div>

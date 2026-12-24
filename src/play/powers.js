@@ -175,7 +175,7 @@ export class Powers {
   }
 
   onHit({ t, hit, res }) {
-    const s = this.G.stats, main = MAIN.has(hit.kind);
+    const s = this.G.stats, B = this.G.beads, main = MAIN.has(hit.kind);
     if (s.storm && hit.kind === 'zap' && !res.blocked && !res.killed) { if (t.frozenT > 0 && this.take('shatter', 6, 10)) { t.frozenT = 0; t.frost = 0; this.later(0.05, 'shatter', { x: t.x, z: t.z, src: t }); } else this.chill(t, 2); } // 霜雷：雷劈到的会冻，劈到冰雕就碎，碎了又是雷
     if (s.blaze && hit.kind === 'boom' && !res.blocked && !res.killed) this.ignite(t);    // 燎原：炸到就着火
     if (res.blocked || !(main || ELEM.has(hit.kind))) return;
@@ -185,17 +185,17 @@ export class Powers {
     if (s.frost && t.frozenT > 0 && (main || res.killed)) {
       if (s.curl && main && t.def && this.slide(t, hit.ang + (hit.kind === 'thrust' ? 0 : (hit.sign ?? 1) * 0.45))) return;
       if (this.take('shatter', 6, 10)) { t.frozenT = 0; t.frost = 0; t.slowT = 0.3; this.later(0.02, 'shatter', { x: t.x, z: t.z, src: t }); }
-    } else if (!res.killed && s.frost) this.chill(t, main ? 1 : 0.5);
+    } else if (!res.killed && s.frost) this.chill(t, main ? (B.fresh('frost') ? 3 : 1) : 0.5);
     if (!res.killed && s.burn) this.ignite(t);
-    if (main && s.chain && Math.random() < at(LV.chain.p, s.chain) && this.take('chain', 2, 3.5)) this.later(0, 'sky', { x: t.x, z: t.z, h: t.h ?? 1 });
+    if (main && s.chain && (B.fresh('bolt') || Math.random() < at(LV.chain.p, s.chain)) && this.take('chain', 2, 3.5)) this.later(0, 'sky', { x: t.x, z: t.z, h: t.h ?? 1 });
   }
 
   onKill({ e, hit }) {
     if (!hit || hit.kind === 'blast') return;
-    const G = this.G, s = G.stats, sw = G.sword, main = MAIN.has(hit.kind), mine = MINE.has(hit.kind);
+    const G = this.G, s = G.stats, B = G.beads, sw = G.sword, main = MAIN.has(hit.kind), mine = MINE.has(hit.kind);
     // 衍生击杀：也让剑长一点、续连击、攒剑意（比亲手砍少一半）
     if (mine) { if (this.take('feed', 10, 16)) sw.grow(0.028 * (e.growMul ?? 1), e.x, e.z); sw.addCombo(); sw.feedUlt(0.006 * (e.ultMul ?? 1)); this.snd('slice', 0.05, { n: 2, x: e.x }); }
-    if (s.boom && (main || ELEM.has(hit.kind) || (s.boom >= 3 && hit.kind === 'boom')) && Math.random() < at(LV.boom.p, s.boom) * (hit.kind === 'boom' ? 0.6 : 1) && this.take('boom', 5, 8)) this.later(0.05 + rand(0.1), 'boom', { x: e.x, z: e.z });
+    if (s.boom && (main || ELEM.has(hit.kind) || (s.boom >= 3 && hit.kind === 'boom')) && (main && B.fresh('boom') || Math.random() < at(LV.boom.p, s.boom) * (hit.kind === 'boom' ? 0.6 : 1)) && this.take('boom', 5, 8)) this.later(0.05 + rand(0.1), 'boom', { x: e.x, z: e.z });
     // 弹：被砍死的怪整只飞出去，一路砸过去；合体的果冻罩弹死的也飞；王级被砸死的、冰壶撞死的接着飞
     // 冰壶：身上带霜的，砍死了也冻成一坨滑出去
     if (s.curl && main && !e.soul && !e.puck && (e.frozenT > 0 || e.frost > 0) && this.take('puck', 2 + s.curl, 2 + s.curl)) this.slide(e, hit.ang + (hit.kind === 'thrust' ? 0 : (hit.sign ?? 1) * 0.45));
@@ -213,7 +213,7 @@ export class Powers {
   drink(n) {
     const G = this.G, s = G.stats, h = G.hero, sw = G.sword; if ((this.blood += n) < at(LV.leech.n, s.leech) || !this.take('beat', 1, 0.6)) return; // 杀得再快，也得等上一跳落下去
     if (this.sipAt !== G.stage.def) { this.sipAt = G.stage.def; this.sips = 0; }
-    this.blood = 0; if (this.sips < at(LV.leech.cap, s.leech) && h.heal(1)) this.sips++; else { const g = sw.grow(0.9); G.audio.play('shard'); if (g >= 0.3) G.fx.text(h.x, 2.4 * h.scale + 1, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
+    G.beads.fire('blood'); this.blood = 0; if (this.sips < at(LV.leech.cap, s.leech) && h.heal(1)) this.sips++; else { const g = sw.grow(0.9); G.audio.play('shard'); if (g >= 0.3) G.fx.text(h.x, 2.4 * h.scale + 1, h.z, `+${g.toFixed(1)}米`, { size: 24, color: '#ff9ac0' }); }
     const r = 2.2 + s.leech * 0.6 + this.L * 0.16; this.mark(K.heart, h.x, h.z, 0, r, r, 0.26, ROSE, PINK, { grow: true, a: 0.6 }); this.smite(this.circle(h.x, h.z, r), { kind: 'burst', dmg: this.base * at(LV.leech.beat, s.leech), x: h.x, z: h.z, knock: 1.5 }); this.snd('thud', 0.1, { pitch: 0.7 });
   }
 
@@ -238,6 +238,7 @@ export class Powers {
     });
   }
   bowl(e, dir) {
+    this.G.beads.fire('slime');
     const G = this.G, lv = Math.max(1, G.stats.bowl), raw = this.base * at(LV.bowl.dmg, lv), big = 0.85 + lv * 0.12; let left = at(LV.bowl.n, lv);
     const q = G.shots.fire({ x: e.x, z: e.z, y: 0.45, ang: dir + rand(-0.2, 0.2), speed: 24 + this.L * 0.5, r: Math.max(0.6, e.r) * big + this.L * 0.015, arch: e.arch.name, scale: e.scale * big, spin: 22, life: 0.5 + lv * 0.1, friendly: true, pierce: true, color: e.def.color });
     q.onHit = (t) => {
@@ -251,6 +252,7 @@ export class Powers {
   }
   /** 锋：刀口留在怪身上；巨以上把残血的直接了断（精英和贼留着给你串） */
   scar(t, hit, res) {
+    this.G.beads.fire('edge', 0.8);
     const s = this.G.stats, lv = s.edge, y = Math.min(2, (t.h ?? 1) * 0.6), r = (t.r ?? 0.6) + 0.5 + lv * 0.28;
     if (lv >= 3 && !res.killed && t.def && !t.elite && !t.thief && !t.soul && t.hp < t.maxHp * at(LV.edge.cull, lv)) {
       const a = rand(TAU); for (const b of [a, a + 1.4]) this.mark(K.slash, t.x, t.z, b, 0.26 + lv * 0.05, r * 1.6, 0.3, WHITE, GREEN, { y });
@@ -349,7 +351,7 @@ export class Powers {
 
   // ———————————— 单体附魔 ————————————
   ignite(t, d = this.base * at(LV.burn.dps, this.G.stats.burn)) {
-    if (t.soul) return;
+    if (t.soul) return; if (!(t.burnT > 0)) this.G.beads.fire('fire', 0.6);
     if (!(t.burnT > 0) && this.take('igfx', 6, 14)) { this.G.fx.burst(t.x, (t.h ?? 1) * 0.6, t.z, { n: 5, colors: [0xffd23f, 0xff6a2a, 0xfff3b0], speed: [0.5, 2.5], up: [3, 6], size: [0.18, 0.36], shape: SH.puff, g: -4, life: [0.3, 0.5] }); this.snd('burn', 0.25, { x: t.x }); }
     t.burn = Math.max(t.burn ?? 0, d); t.burnT = 3; // 普通敌人的灼烧由 enemies.js 结算，Boss 部件由 bossBurn 结算
   }
@@ -367,7 +369,7 @@ export class Powers {
     this.mark(K.frost, t.x, t.z, rand(TAU), t.r * 2 + 0.6, t.r * 2 + 0.6, 0.7, WHITE, SKY, { y: 0.09 }); this.snd('freeze', 0.1, { x: t.x });
   }
   /** 冻成冰雕 sec 秒 */
-  freeze(t, sec) { t.frost = 0; t.frozenT = Math.max(t.frozenT, sec); t.stun = Math.max(t.stun, sec); t.iceT = 0; t.slow = Math.max(t.slow, 0.3); t.slowT = Math.max(t.slowT, sec + 1); if (t.state === 'wind' && !t.def.armor) this.G.enemies.cancel(t); }
+  freeze(t, sec) { this.G.beads.fire('frost'); t.frost = 0; t.frozenT = Math.max(t.frozenT, sec); t.stun = Math.max(t.stun, sec); t.iceT = 0; t.slow = Math.max(t.slow, 0.3); t.slowT = Math.max(t.slowT, sec + 1); if (t.state === 'wind' && !t.def.armor) this.G.enemies.cancel(t); }
   /** 饮血的血珠：从敌人身上被剑吸回来（用粒子近似，不参与逻辑） */
   sip(e, force) { if (!force && !this.take('sip', 6, 14)) return; const h = this.G.hero, dx = h.x - e.x, dz = h.z - e.z, d = Math.hypot(dx, dz) || 1, T = 0.32 + d * 0.012; this.G.fx.burst(e.x, 0.9, e.z, { n: 2, colors: [0xff6fae, 0xffc2da], ang: angOf(dx, dz), spread: 0.12, speed: [d / T * 0.9, d / T], up: [2.2, 3.4], size: [0.24, 0.38], life: [T, T], drag: 0, g: 11, shape: SH.dot }); }
   /** 名剑命中碎屑：竹叶、面包渣、水花…… */
@@ -392,7 +394,7 @@ export class Powers {
   }
   /** o 给定时是合体爆发甩出来的：从 (x,z) 出发，只带自己的伤害 */
   wave(ang, sign = 1, k = 1, o = null) {
-    const G = this.G, s = G.stats, h = G.hero, w = this.waves.find((o) => !o.on); if (!w) return;
+    const G = this.G, s = G.stats, h = G.hero, w = this.waves.find((o) => !o.on); if (!w) return; if (!o) G.beads.fire('wave', 0.6);
     const L = this.L, hw = (0.7 + L * 0.5) * k, r0 = HAND + L * (o ? 0.2 : 0.5);
     w.on = true; w.t = 0; w.s = Math.sin(ang); w.c = Math.cos(ang); w.a = ang; w.hw0 = hw; w.hw = hw * 0.7; w.sag = hw * 0.74; w.th = 0.5 + hw * 0.4;
     w.x = (o?.x ?? h.x) + w.s * r0; w.z = (o?.z ?? h.z) + w.c * r0; w.sky = o ? 0 : s.heaven ? s.heaven + 1 : 0; w.skyT = 0.08; w.spd = 17 + L * 0.75; w.life = (6 + L * 0.95) * at(LV.wave.range, s.wave) / w.spd; w.sign = sign; w.hits.clear();
@@ -419,7 +421,7 @@ export class Powers {
 
   // ———————————— 裂地 / 燕返 ————————————
   quake(ang, reach, delay = 0) {
-    const G = this.G, s = G.stats, h = G.hero; if (!s.quake) return;
+    const G = this.G, s = G.stats, h = G.hero; if (!s.quake) return; G.beads.fire('rock');
     const n = at(LV.quake.n, s.quake), rows = at(LV.quake.rows, s.quake), r = 1.0 + s.quake * 0.12 + this.L * 0.07, d0 = 1.6 * h.scale, hits = new Set(), dmg = this.base * at(LV.quake.dmg, s.quake), len = Math.min(reach, 52), x = h.x, z = h.z;
     for (let j = 0; j < rows; j++) {
       const a = ang + (j - (rows - 1) / 2) * 0.42, S1 = Math.sin(a), C1 = Math.cos(a), end = len * (rows > 1 && j !== 1 ? 0.82 : 1), mid = (d0 + end) / 2; this.mark(K.crack, x + S1 * mid, z + C1 * mid, a, r * 0.95, (end - d0) / 2 + 0.4, 1.1, CREAM, GOLD, { delay, y: 0.07 });
@@ -455,6 +457,7 @@ export class Powers {
 
   // ———————————— 惊雷 / 爆裂 / 碎冰 ————————————
   sky(q) { // 天雷先劈在命中点，再向外跳
+    this.G.beads.fire('bolt');
     const G = this.G, s = G.stats, lv = Math.max(1, s.chain); this.column({ x: q.x, z: q.z, w: 0.55 + lv * 0.12 });
     G.fx.burst(q.x, 0.6, q.z, { n: 5, colors: [0xffffff, 0xc78bff, 0x8a5aff], speed: [5, 12], up: [2, 7], size: [0.14, 0.3], shape: SH.streak });
     const hits = new Set(), dmg = this.base * at(LV.chain.dmg, lv) * (q.k ?? 1);
@@ -475,6 +478,7 @@ export class Powers {
   }
   /** 爆一下。soft：合体里的一串小的，少放粒子；mini：王级撒出来的小弹，不再撒 */
   boom(q) {
+    this.G.beads.fire('boom');
     const G = this.G, s = G.stats, lv = Math.max(s.boom, q.lv ?? 0, 1), r = q.r ?? (1.4 + lv * 0.32 + this.L * 0.09) * (1 + s.blaze * 0.2), hot = s.blaze > 0;
     this.mark(K.blast, q.x, q.z, rand(TAU), r * 1.15, r * 1.15, 0.34, CREAM, hot ? FLAME : AMBER, { y: 0.8, grow: true });
     G.fx.burst(q.x, 0.8, q.z, { n: q.soft ? 4 : 8, colors: [0xffffff, 0xffe14a, 0xff8a1f], speed: [6, 13], up: [2, 8], size: [0.16, 0.38], shape: SH.streak }); if (!q.soft) G.fx.dust(q.x, 0.5, q.z, 3, r * 0.4, 0xfff3d8);

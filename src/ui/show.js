@@ -50,8 +50,10 @@ export class Show {
     on('tier', play(({ tier, first, down }) => { if (first && !down) { const t = TIERS[tier]; this.say({ key: 'tier', p: 2, title: t.name, sub: G.beads.slots >= 9 ? '剑又长了一档' : '剑上多开一个孔', color: t.trail2, life: 1.5 }); } }));
     on('mile', play(({ len }) => this.say({ key: 'tier', p: 2, title: `${len} 米`, sub: '剑又长了一档', color: TIERS.at(-1).trail2, life: 1.5 })));
     const said = {}; // 剑尖那颗掉了又接回来，奇招会拆了再生效：刚报过的别又报一遍
-    on('link', play(({ link, lv, first }) => { const was = said[link.id], now = G.time.real; said[link.id] = { lv, t: now }; if (was && lv <= was.lv && now - was.t < 20) return; const o = { title: link.name, sub: link.desc(lv), pic: icon(link.icon), color: '#ffd21f' }; if (first && !this.has('link') && G.director.phase !== 'boss') this.say({ key: 'link', p: 3, ...o, tag: '剑谱', life: 2.8 }); else this.note(o); })); // 一次凑成好几招时只大声说头一招
+    on('link', play(({ link, lv, first }) => { const was = said[link.id], now = G.time.real; said[link.id] = { lv, t: now }; if (was && lv <= was.lv && now - was.t < 20) return; const o = { title: link.name, sub: link.desc(lv), pic: pip(link.a, 2) + pip(link.b, 2), color: '#ffd21f' }; if (first && !this.has('link') && G.director.phase !== 'boss') this.say({ key: 'link', p: 3, ...o, tag: '剑谱', life: 2.8 }); else this.note(o); })); // 一次凑成好几招时只大声说头一招
     on('merge', play(({ bead, first }) => { if (first && G.save.data.seen.t_merge) this.note({ title: called(bead), sub: '剑谱记上了', pic: pip(bead.k, bead.lv), color: css(KINDS[bead.k].color) }); }));
+    // 这一把头一回串上某种：边上说一句它干什么
+    on('skewer', play(({ bead: b }) => { const B = G.beads; if (B.known.has(b.k)) return; B.known.add(b.k); if (B.known.size === 1 && !G.save.data.seen.t_taste) return; /* 头一只由教学来说 */ this.note({ title: KINDS[b.k].title, sub: KINDS[b.k].say, pic: pip(b.k, 1), color: css(KINDS[b.k].color), life: 3.6 }); }));
     on('soul', play(({ list }) => { const o = { title: '魂潮', sub: '只能带走一只', pic: list.map((e) => pip(KIND_OF[e.id], 2)).join(''), color: '#fff08a' }; if (this.tide) this.note(o); else { this.tide = true; this.say({ key: 'soul', p: 2, ...o, life: 2.4 }); } })); // 每座岛头一回才挂横幅
     on('thief', play(({ e, stray }) => { const b = e.thief?.bead; this.say({ key: 'thief', p: 3, title: stray ? '来了个扛剑的' : '剑被捡走了', sub: !b ? '砍翻它，断剑还你' : stray ? '砍翻它，这颗归你' : b.lv < 3 ? '砍翻它，还你颗更大的' : '砍翻它，抢回来', pic: b ? pip(b.k, b.lv) : icon('o_thieves'), color: '#ff5a6e', life: 2.2 }); }));
     on('foe', play(({ foe }) => { G.time.slow(0.3, 0.7); this.dossier({ top: '冤家路窄', name: foe.name, sub: `扛着你上一把的${called(foe.bead)}`, pic: pip(foe.bead.k, foe.bead.lv), color: '#ff3b4e', life: 3.2, foe: true }); }));
@@ -114,7 +116,7 @@ export class Show {
   /** 头一次合体：这个游戏的规则就这一条，值得停下来看一眼 */
   firstMerge(b) {
     const r = this.r, one = pip(b.k, b.lv - 1); this.banT = this.cardT = 0; this.cur = null; setCls(r.ban, 'on', false); setCls(r.card, 'on', false);
-    r.fb.innerHTML = `${one.repeat(this.G.stats.fuse)}${pip(b.k, b.lv)}`; setText(r.fs, `${few(this.G)}只凑一只，剑猛长一截`); setVar(r.first, '--kc', css(KINDS[b.k].color)); this.fire(r.first); this.firstT = 2.6; this.flash('#fff', 0.35); this.G.time.slow(0.22, 1.3);
+    r.fb.innerHTML = `${one.repeat(this.G.stats.fuse)}${pip(b.k, b.lv)}`; setText(r.fs, `${few(this.G)}只合成一只大的，${KINDS[b.k].title}更猛，剑窜一截`); setVar(r.first, '--kc', css(KINDS[b.k].color)); this.fire(r.first); this.firstT = 2.6; this.flash('#fff', 0.35); this.G.time.slow(0.22, 1.3);
   }
   cine(on) { setCls(this.r.bars, 'on', on); setCls(this.ui.root, 'cine', on); if (on) this.clear(); }
   flash(color = '#fff', sec = 0.2) { this.r.flash.style.background = css(color, '#fff'); anim(this.r.flash, [{ opacity: calm.matches ? 0.35 : 0.95 }, { opacity: 0 }], Math.max(60, sec * 1000), { fade: true, easing: 'ease-out' }); }
