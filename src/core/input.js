@@ -112,7 +112,7 @@ export class Input {
       this.mouseBtn(e);
     });
     const up = (e) => {
-      if (e.pointerId === this.pk) { this.pk = null; this.G.pick.up(); }
+      if (e.pointerId === this.pk) { this.pk = null; this.G.pick.up(e.type === 'pointercancel'); }
       if (e.pointerId === this.stick.id || this.finger(e)) return this.stickUp(e);
       if (e.button === 2) this.right.t = performance.now();
       this.mheld.clear(); // 鼠标的 pointerup 只在所有键都松开时才发
@@ -169,7 +169,7 @@ export class Input {
   pressed(name) { return this.edges.has(name); }
   /** 每个模拟帧结束后清空边沿 */
   flush() { this.edges.clear(); }
-  reset() { this.keys.clear(); this.edges.clear(); this.mheld.clear(); this.pk = null; this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
+  reset() { this.keys.clear(); this.edges.clear(); this.mheld.clear(); if (this.pk !== null) { this.pk = null; this.G.pick.up(true); } this.stick.id = null; this.stick.x = this.stick.y = 0; this.G.bus.emit('stick', this.stick); }
 
   update() {
     let x = 0, z = 0;

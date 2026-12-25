@@ -19,7 +19,7 @@ export const BOARD_N = 10; // 停住时盘上几只
 /** 各 Boss 自己写死的基准血量，用来换算成"第几站该有多硬" */
 const BOSS_BASE = { kingslime: 1500, treant: 2600, sandworm: 3600, swordsaint: 4600, demonking: 6500 };
 /** 各岛怪物本身的底子厚薄不一，拉平到同一把尺子 */
-const HP_K = { s1: 1, s2: 0.95, s3: 0.75, s4: 0.62, s5: 0.55 };
+const HP_K = { s1: 1, s2: 0.95, s3: 0.66, s4: 0.9, s5: 0.46 };
 
 /** 停住时那块盘的半宽、半深：横屏宽、竖屏高 */
 export function boardSize(depth, tall) { const w = DEPTH[Math.min(depth, 4)].len[1] * 0.72, d = w * 0.62; return tall ? { w: d * 1.08, d: w } : { w, d }; }

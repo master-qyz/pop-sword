@@ -8,11 +8,11 @@ export default {
     sea: { base: 0x3a3490, shade: 0x5a4ab4, puff: 0x8a6cd4, light: 0xc49af0 }, clouds: { n: 22, c: 0x6a58c0, c2: 0xc8a4f4, emissive: 0x181038 }, islet: 'forest', islets: 11,
     motes: [{ kind: 'glow', n: 260, c: [0x7ffff0, 0xb8ff8a, 0xffe07a, 0xff9ae0], vel: [0.25, 0.4, 0.15], size: 0.2, h: 9, sway: 1.8 }],
   },
-  ground: { style: 'moss', top: 0x2f9a90, top2: 0x26807e, top3: 0x4cb898, edge: 0x5a4ab8, rim: 0x7ff0c0, side: 0x6a4a9a, side2: 0x44307a, deep: 0x4a3c9c, path: 0x7f80c0, path2: 0x453f8c, water: 0x5ff6e6, water2: 0x2fc0ec, foam: 0xd0fff4 },
+  ground: { style: 'moss', top: 0x2f9a90, top2: 0x26807e, top3: 0x4cb898, edge: 0x5a4ab8, rim: 0x7ff0c0, side: 0x6a4a9a, side2: 0x44307a, deep: 0x4a3c9c, path: 0x5aa89a, path2: 0x2c6a70, water: 0x3fb4c4, water2: 0x2a86b4, foam: 0x8fdce4 },
   grass: { n: 5200, c0: 0x1f6f78, c1: 0x63dcb4, c2: 0xff9ae0, h: 1.05 },
   finisher: { pitch: 0.24 },
   music: 'forest', home: 1, coinK: 0.55,
-  table: [{ id: 'bat', w: 4, from: 0, n: [8, 13], form: 'flock' }, { id: 'sprout', w: 3.4, from: 0, n: [4, 7] }, { id: 'boar', w: 2, from: 0.06, n: [2, 4], form: 'arc', max: 8 }, { id: 'sporeling', w: 3, from: 0.22, n: [5, 9] }, { id: 'shroom', w: 1, from: 0.55, n: [2, 4], max: 6 }],
+  table: [{ id: 'bat', w: 4, from: 0, n: [3, 5] }, { id: 'sprout', w: 3.4, from: 0, n: [2, 4], form: 'arc', max: 6 }, { id: 'boar', w: 2.4, from: 0, n: [2, 3], form: 'arc', max: 4 }, { id: 'sporeling', w: 3, from: 0.3, n: [3, 5] }],
   boss: 'treant',
   build(w) {
     const g = w.rng, warm = () => ({ tint: g.pick([0xffffff, 0xffffff, 0xffe0c8, 0xe0e4ff]) });
@@ -29,7 +29,7 @@ export default {
     // 暮色树林围住外圈，靠近中央只剩零星
     for (const [x, z, r, n] of [[-31, -36, 8, 10], [18, -44, 7, 8], [44, -18, 6, 7], [40, 30, 7, 9], [-32, 34, 8, 11], [-46, 8, 5, 6], [12, 34, 6, 7], [-16, -8, 4, 4], [22, 19, 4, 4]]) w.grove('dusk', x, z, r, n, warm());
     w.scatter('cap1', 15, { r0: 9, clump: 2, spread: 3 }); w.scatter('horn1', 11, { r0: 9, clump: 2, spread: 2.4 }); w.scatter('moss', 12, { r0: 11, clump: 1 });
-    w.scatter('mini', 20, { r0: 6, clump: 3, spread: 2 }); w.scatter('fern', 24, { r0: 6, clump: 3, spread: 2.2 });
-    w.addFlora({ n: 380, shape: 'flower', c0: 0x2f8f88, c2: 0xffffff, colors: [0x7ff6ff, 0xc8a4ff, 0xff9ae0], h: 0.9, patch: [[4, -9, 5], [-7, -14, 4], [28, 12, 5], [-22, 9, 5], [5, 24, 5]] });
+    w.scatter('mini', 12, { r0: 6, clump: 3, spread: 2 }); w.scatter('fern', 24, { r0: 6, clump: 3, spread: 2.2 });
+    w.addFlora({ n: 230, shape: 'flower', c0: 0x2f8f88, c2: 0xbfeee8, colors: [0x5cc4cc, 0x8f86dc, 0xa892e0], h: 0.8, patch: [[4, -9, 5], [-7, -14, 4], [28, 12, 5], [-22, 9, 5], [5, 24, 5]] });
   },
 };

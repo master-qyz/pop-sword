@@ -3,7 +3,7 @@
 import { TIERS } from '../content/tiers.js';
 import { KINDS } from '../content/kinds.js';
 import { BOSSES } from '../content/bosses/index.js';
-import { shape } from '../play/stack.js';
+import { RANK, shape } from '../play/stack.js';
 import { clamp, damp, fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
 import { h, refs, setText, setCls, setVar, setScaleX, css, anim, POP, SHAKE } from './dom.js';
@@ -13,10 +13,8 @@ export const KEYS = { mouse: { attack: '左键', dash: '空格' }, pad: { attack
 const bindKeys = (input) => { for (const id in KEYS.mouse) KEYS.mouse[id] = input.label(id); };
 /** 单独一个键的画法：鼠标左键画鼠标，其余画键帽 */
 export const cap = (name) => (name === '左键' ? icon('mouseL') : `<kbd>${name}</kbd>`);
-/** 句子里提到某个键时的写法：触屏画按钮上的字 */
-export const keyTag = (mode, id) => (mode === 'touch' ? `<span class="tk">${id === 'dash' ? '闪' : ''}</span>` : cap((KEYS[mode] ?? KEYS.mouse)[id]));
-/** 蹲在剑上的那几只，从大到小 */
-export const beads = (k, n) => shape(n).map((r) => `<i class="bd r${r}">${icon(r === 3 ? 'crown' : KINDS[k].icon)}</i>`).join('');
+/** 蹲在剑上的那几只，从大到小：小的是小圆珠，大的、巨的一圈比一圈大，王戴着冠。挤不下时后一颗压着前一颗 */
+export const beads = (k, n) => shape(n).map((r) => `<i class="bd r${r}" data-r="${r}"><b>${icon(KINDS[k].icon)}</b>${r === 3 ? icon('crown', 'cr') : r ? `<u class="k">${RANK[r]}</u>` : ''}</i>`).join('');
 export const kc = (k) => `--kc:${css(KINDS[k].color)};--kl:${css(KINDS[k].light)};--kd:${css(KINDS[k].dark)}`;
 
 export class Hud {
@@ -49,7 +47,7 @@ export class Hud {
   onStick(s) { const r = this.r, on = s.id !== null; setCls(r.stick, 'on', on); r.stick.style.transform = on ? `translate(${s.ox}px,${s.oy}px)` : ''; r.knob.style.transform = `translate(${s.x * 40}px,${s.y * 40}px)`; }
   drawHearts(hp, max) {
     if (this.hearts.length !== max) { this.r.hearts.innerHTML = Array.from({ length: max }, () => `<span>${icon('heart')}</span>`).join(''); this.hearts = [...this.r.hearts.children]; this.hpShown = -1; }
-    this.hearts.forEach((n, i) => { const full = i < hp; setCls(n, 'gone', !full); if (this.hpShown >= 0 && full !== i < this.hpShown) anim(n, POP, 350); }); this.hpShown = hp;
+    this.hearts.forEach((n, i) => { const full = i < hp, was = i < this.hpShown; setCls(n, 'gone', !full); if (this.hpShown < 0 || full === was) return; if (full) anim(n, POP, 350); else { const f = h(`<i>${icon('heart')}</i>`); n.append(f); const a = anim(f, [{ transform: 'scale(1.7)', opacity: 1 }, { transform: 'translateY(1rem) scale(1.3) rotate(14deg)', opacity: 1, offset: 0.35 }, { transform: 'translateY(6rem) scale(.8) rotate(40deg)', opacity: 0 }], 800, { easing: 'ease-in', fade: true }); if (a) a.onfinish = () => f.remove(); else f.remove(); } }); this.hpShown = hp; // 掉的那颗心当场砸下去
   }
   update(dt) {
     const G = this.G, r = this.r, h = G.hero, D = G.director, sw = G.sword; if (!G.run || !this.def) return;
@@ -67,7 +65,7 @@ export class Hud {
   }
   /** 三个座位就是三连挥的三刀。空着的是干净的白光 */
   drawSeats(S) {
-    const q = S.map((s) => (s ? s.k + s.n : '-')).join(); if (q === this.seatQ) return; this.seatQ = q;
-    this.seatEl.forEach((n, i) => { const s = S[i]; n.className = `seat${s ? '' : ' none'}`; n._c = {}; n.style.cssText = s ? kc(s.k) : ''; n.innerHTML = s ? beads(s.k, s.n) : ''; });
+    const q = S.map((s) => (s ? s.k + s.n : '-')).join() + this.G.stats.rule.seats; if (q === this.seatQ) return; this.seatQ = q;
+    this.seatEl.forEach((n, i) => { const s = S[i]; n.className = `seat${s ? '' : ' none'}${i === 1 && this.G.stats.rule.seats < 3 ? ' lock' : ''}`; n._c = {}; n.style.cssText = s ? kc(s.k) : ''; n.innerHTML = s ? beads(s.k, s.n) : ''; });
   }
 }

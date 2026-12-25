@@ -1,8 +1,8 @@
-// 演出层：横幅、边注、名片、登场警告、头一次合体、终结斩连打、黑边、闪白、受伤红边、提示条、转场。
-// 战斗中的话分两路，谁也不挡中间：横幅贴着顶上，一次一条，按优先级排队；边注靠右，小事都去那儿。
+// 演出层：上岛的横幅、老大登场的警告和名片、终结斩连打、黑边、闪白、受伤红边、提示条、转场。
+// 打起来以后一个字都不往屏幕上贴。
 import { fmtLen } from '../core/util.js';
 import { icon } from './icons.js';
-import { h, refs, setText, setCls, setVar, setScaleX, css, esc, anim, calm } from './dom.js';
+import { h, refs, setText, setCls, setVar, setScaleX, css, anim, calm } from './dom.js';
 
 /** 终结斩剑长的参照物：[米, 说法] */
 const SCALE = [[0, '举高点，再长点'], [12, '比房子高了'], [24, '比城墙高了'], [45, '塔尖都矮一头'], [90, '鸟开始绕路了'], [180, '捅进云里了'], [400, '山说它认输'], [900, '天被捅了个洞'], [2000, '月亮在往后躲'], [6000, '再长就出图了']];
@@ -16,9 +16,9 @@ export class Show {
     this.ui = ui; const G = this.G = ui.G;
     this.el = h(`<div class="show">
       <div class="hurtv" data-r="hurt"></div><div class="lowv" data-r="low"></div>
-      <div class="ban" data-r="ban"><i class="strip"></i><i class="slash"></i><div class="btx"><span class="bpic" data-r="bp"></span><b class="k" data-r="bt"></b><span class="k bsub" data-r="bs"></span></div></div>
+      <div class="ban" data-r="ban"><i class="strip"></i><i class="slash"></i><div class="btx"><b class="k" data-r="bt"></b><span class="k bsub" data-r="bs"></span></div></div>
       <div class="warnb" data-r="warn"><i class="tape t"></i><i class="tape b"></i><div><b class="k">强敌来袭</b><span class="k" data-r="wn"></span></div></div>
-      <div class="card" data-r="card"><i></i><div class="cpic" data-r="cp"></div><div class="ctx"><span class="k" data-r="ct"></span><b class="k" data-r="cn"></b><em class="k" data-r="cs"></em></div></div>
+      <div class="card" data-r="card"><i></i><div class="ctx"><span class="k" data-r="ct"></span><b class="k" data-r="cn"></b></div></div>
       <div class="bars" data-r="bars"><i></i><i></i></div>
       <div class="mash" data-r="mash">
         <div class="mrays"></div>
@@ -34,9 +34,9 @@ export class Show {
     this.r = refs(this.el); ui.root.append(this.el);
     this.banT = this.toastT = this.warnT = this.cardT = 0; this.taps = 0; this.mpunch = 0;
     const on = (t, f) => G.bus.on(t, f);
-    on('stageStart', (d) => { this.clear(); this.put({ title: d.name, sub: d.sub ?? '', color: d.look?.accent ?? '#ffd21f', life: 1.4, wide: true }); });
+    on('stageStart', (d) => { this.clear(); this.put(d.name, d.sub ?? '', d.look?.accent ?? '#ffd21f', 1.4); });
     on('bossWarn', (b) => this.warn(b));
-    on('boss', (b) => { const o = ui.bossInfo(b); this.warnT = 0; setCls(this.r.warn, 'on', false); this.dossier({ top: o.title, name: o.name, sub: '', pic: '', color: css(b.o?.color, '#ff3b4e'), life: 2 }); });
+    on('boss', (b) => { const o = ui.bossInfo(b); this.warnT = 0; setCls(this.r.warn, 'on', false); this.dossier(o.title, o.name, css(b.o?.color, '#ff3b4e'), 2); });
     on('hurt', () => { const n = this.r.hurt; n.getAnimations?.().forEach((a) => a.cancel()); anim(n, [{ opacity: 1 }, { opacity: 0.75, offset: 0.3 }, { opacity: 0 }], 620, { fade: true, easing: 'ease-out' }); });
     on('state', ({ state }) => { if (['title', 'over', 'cross', 'win', 'dead', 'result', 'pick'].includes(state)) this.clear(); });
   }
@@ -44,20 +44,13 @@ export class Show {
   /** 重新触发带 .on 的 CSS 动画 */
   fire(n) { n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); (n._c ??= {}).on = true; }
 
-  /** 横幅：只在上岛时、通关时用，打起来以后不出 */
-  put({ title = '', sub = '', pic = '', tag = '', color, life = 1.8, wide = false, ...o }) {
-    const r = this.r; setCls(r.ban, 'slim', !wide); setCls(r.ban, 'long', !wide && sub.length + title.length * 1.6 > 19);
-    setText(r.bt, title); setText(r.bs, sub); r.bp.innerHTML = pic + (tag ? `<u>${esc(tag)}</u>` : ''); setVar(r.ban, '--bc', css(color)); setVar(r.ban, '--life', `${life}s`);
-    this.fire(r.ban); this.banT = life;
-  }
-  /** 对外接口 */
-  banner(o) { this.put({ wide: true, ...o }); }
+  /** 横幅：只在上岛时用，打起来以后不出 */
+  put(title, sub, color, life) { const r = this.r; setText(r.bt, title); setText(r.bs, sub); setVar(r.ban, '--bc', css(color)); setVar(r.ban, '--life', `${life}s`); this.fire(r.ban); this.banT = life; }
+  // ———————————— 对外接口 ————————————
   toast(text, life = 0) { const r = this.r; setText(r.tt, String(text)); this.fire(r.toast); this.toastT = life || 1.9; }
   warn(b) { this.clear(); setText(this.r.wn, b?.name ?? ''); this.fire(this.r.warn); this.warnT = 2.5; }
   /** 名片：老大登场，从左边切进来 */
-  dossier({ top, name, sub, pic, color, life }) {
-    const r = this.r; this.banT = 0; setCls(r.ban, 'on', false); setText(r.cn, name); setText(r.ct, top); setText(r.cs, sub); r.cp.innerHTML = pic; setVar(r.card, '--bc', color); setVar(r.card, '--life', `${life}s`); this.fire(r.card); this.cardT = life;
-  }
+  dossier(top, name, color, life) { const r = this.r; this.banT = 0; setCls(r.ban, 'on', false); setText(r.cn, name); setText(r.ct, top); setVar(r.card, '--bc', color); setVar(r.card, '--life', `${life}s`); this.fire(r.card); this.cardT = life; }
   cine(on) { setCls(this.r.bars, 'on', on); setCls(this.ui.root, 'cine', on); if (on) this.clear(); }
   flash(color = '#fff', sec = 0.2) { this.r.flash.style.background = css(color, '#fff'); anim(this.r.flash, [{ opacity: calm.matches ? 0.35 : 0.95 }, { opacity: 0 }], Math.max(60, sec * 1000), { fade: true, easing: 'ease-out' }); }
 

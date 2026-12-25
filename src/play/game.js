@@ -65,8 +65,8 @@ export class Game {
     const G = this.G, q = G.kept.data, S = G.sword; if (!q) return false; G.audio.duck(false); G.run = { ...newRun(), ...q.run, lands: q.run.lands.slice(0, -1), depth: q.run.depth - (q.isles ? 1 : 0) }; G.crew.reset();
     if (G.save.data.swords.includes(q.skin) && q.skin !== G.save.data.sword) { G.save.data.sword = q.skin; G.save.write(); S.setSkin(q.skin); } // 拿哪把剑开的，就拿哪把接着打
     this.refreshStats(); S.reset(); G.hero.reset(0, 0); G.moves.reset(); S.len = S.shown = q.sword.len; S.peak = q.sword.peak; S.tierBest = q.sword.top; S.checkTier(); const L = q.isles && G.kept.isles();
-    this.enter(STAGES.find((s) => s.id === q.at.land), { lead: q.at.lead, seg: q.seg }); G.crew.set(q.seats); G.hero.maxHp = G.stats.maxHp; G.hero.hp = Math.min(q.hp, G.hero.maxHp);
-    if (L) { G.run.depth = q.run.depth; this.dock(L); } else G.kept.save(); return true;
+    this.enter(STAGES.find((s) => s.id === q.at.land), { lead: q.at.lead, seg: L ? 0 : q.seg /* 停在渡口的，别再把老大喊一遍 */ }); G.crew.set(q.seats); G.hero.maxHp = G.stats.maxHp; G.hero.hp = Math.min(q.hp, G.hero.maxHp);
+    if (L) { G.run.depth = q.run.depth; this.dock(L); } else { if (q.stop) G.director.stop(); G.kept.save(); } return true;
   }
   /** 上岸 */
   enter(base, o = {}) {

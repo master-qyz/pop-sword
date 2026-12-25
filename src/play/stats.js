@@ -1,4 +1,4 @@
-// 属性汇总：基础 + 名剑特性。剑上的怪不改属性，只改每一刀打出去的东西（play/moves.js）。
+// 属性汇总：基础 + 名剑特性。剑上的怪不改属性，只改每一刀打出去的东西（play/moves.js）；大家伙的本事由 play/charms.js 照着这里的开关干活。
 import { SWORDS } from '../content/swords.js';
 import { RULE } from './stack.js';
 
@@ -17,8 +17,9 @@ const BASE = {
   fork: 0,            // 线分两叉，夹角多少弧度（0 不分）
   perPick: 0,         // 每停一次白长多少（这一站三分之一该长的米数的几成）
   bigK: 1,            // 拔大家伙要的剑长打几折
-  // 大家伙给的本事，由 play/moves.js 用
-  orbit: 0, back: 0, guard: 0, shadow: 0, revive: 0,
+  // 大家伙给的本事，由 play/charms.js 用（back 归 play/sword.js，stabK 归 play/pick.js）
+  orbit: 0, gild: 0, elf: 0, back: 0, revive: 0, shadow: 0, guard: 0, twice: 0,
+  stabK: 1,           // 停住时捅老大掉几倍的血
 };
 
 export function computeStats(G) {

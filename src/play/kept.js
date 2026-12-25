@@ -28,7 +28,8 @@ export class Kept {
   save() {
     const G = this.G, g = G.game, S = G.sword, D = G.director; if (!LIVE.has(g.state) || !G.hero.alive || !g.at) return; g.bank();
     const isles = g.state === 'cross' ? g.isles.map((q) => ({ id: q.def.id, need: q.need, gift: { id: q.gift.id, kind: q.gift.kind }, guest: q.guest, final: q.final })) : null;
-    this.data = { v: 3, skin: G.save.data.sword, at: g.at, run: { ...G.run, lands: [...G.run.lands], bigs: [...G.run.bigs] }, isles, hp: G.hero.hp, seats: copy(G.crew.seats), sword: { len: S.len, peak: S.peak, top: S.tierBest }, seg: D.stage };
+    const P = G.pick, done = P.phase === 'stab' && P.done, stop = !done && !D.boss && D.seg < D.def.segs.length - 1 && ['finale', 'gap', 'pick'].includes(D.phase); // 停在划线那会儿关掉的，回来还停在划线
+    this.data = { v: 3, skin: G.save.data.sword, at: g.at, run: { ...G.run, lands: [...G.run.lands], bigs: [...G.run.bigs] }, isles, hp: G.hero.hp, seats: copy(G.crew.seats), sword: { len: S.len, peak: S.peak, top: S.tierBest }, seg: D.stage + (done && !D.boss ? 1 : 0), stop };
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* 同上：至少这次打开期间还在 */ }
   }
   /** 渡口的三座岛，从存下来的样子还原 */

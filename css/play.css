@@ -2,7 +2,7 @@
 .hud{position:absolute;inset:0;transition:opacity .2s;--te:#fff;--tf:#bfd4ea;--td:#7f97bd}
 .hud.off{visibility:hidden}.cine .hud{opacity:0}.paneled .hud,.paneled .pick{opacity:.2}
 .hud .hearts{position:absolute;left:calc(1.3rem + var(--sl));top:calc(1rem + var(--st));display:flex;gap:.1rem;font-size:3rem}
-.hud .hearts .gone path{fill:#4a3d6e}.hud .hearts .gone path+path{opacity:0}
+.hearts span{position:relative}.hearts span>i{position:absolute;inset:0;z-index:1}.hearts .gone>.ic path{fill:#4a3d6e}.hearts .gone>.ic path+path{opacity:0}
 .top{position:absolute;left:0;right:0;top:calc(1.1rem + var(--st));display:flex;justify-content:center}
 .steps{display:none;align-items:center;gap:.5rem}.steps.on{display:flex}
 .steps i{position:relative;width:5.4rem;height:1.05rem;background:rgba(29,18,56,.55);border:.2rem solid var(--ink);transform:skewX(-14deg);overflow:hidden}
@@ -12,7 +12,7 @@
 .bbar{position:relative;height:1.6rem;margin-top:.15rem;background:#4b1636;border:.24rem solid var(--ink);transform:skewX(-12deg);overflow:hidden}
 .bbar>i{position:absolute;inset:0;transform-origin:left}.bbar .lag{background:#fff}.bbar .hp{background:linear-gradient(#ff8a7a 0 42%,#ff2f4e 42%)}
 .bbar u i{position:absolute;top:0;bottom:0;width:.3rem;margin-left:-.15rem;background:var(--ink)}
-.pz{position:absolute;right:calc(1.3rem + var(--sr));top:calc(1rem + var(--st));width:max(3.1rem,44px);height:max(3.1rem,44px);display:grid;place-items:center;font-size:1.7rem;isolation:isolate;pointer-events:auto}
+.pz{position:absolute;right:calc(1.3rem + var(--sr));top:calc(1rem + var(--st));width:max(3.1rem,44px);height:max(3.1rem,44px);display:grid;place-items:center;font-size:2rem;isolation:isolate;pointer-events:auto}
 .pz::before{content:"";position:absolute;inset:0;background:var(--blu);border:.22rem solid var(--ink);box-shadow:0 .3rem 0 var(--ink);transform:skewX(-8deg);z-index:-1}
 
 /* 底下那把剑：剑柄、多少米、三刀的座位、剑尖 */
@@ -25,11 +25,14 @@
 .blade .len{display:flex;align-items:baseline;gap:.2rem;margin-right:1rem;min-width:7.2rem;justify-content:flex-end}.blade .len b{font-size:2.9rem}.blade .len span{font-size:1.4rem}
 .blade .len.cut b{color:#ff8a93}
 .seats{display:flex;gap:.45rem}
-.seat{display:flex;align-items:center;justify-content:center;gap:.15rem;min-width:7.4rem;height:3rem;padding:0 .5rem;background:var(--kc);border:.22rem solid var(--ink);border-radius:.7rem;will-change:transform}
-.seat.none{background:rgba(29,18,56,.22);border-color:rgba(29,18,56,.35)}
+.seat{display:flex;align-items:center;justify-content:center;gap:.15rem;width:8.4rem;height:3rem;padding:0 .45rem;background:var(--kc);border:.22rem solid var(--ink);border-radius:.7rem;will-change:transform}
+.seat.none{background:rgba(29,18,56,.22);border-color:rgba(29,18,56,.35)}.seat.lock{display:none}
 .seat.go{box-shadow:0 0 0 .3rem #fff}
-.bd{display:grid;place-items:center;flex:none;width:1.75rem;height:1.75rem;font-size:1.3rem;background:var(--kl);border:.16rem solid var(--ink);border-radius:50%}
-.bd.r1{width:2.3rem;height:2.3rem;font-size:1.75rem}.bd.r2{width:2.85rem;height:2.85rem;font-size:2.2rem;border-width:.2rem}.bd.r3{width:3.4rem;height:3.4rem;font-size:2.6rem;background:var(--yel);border-width:.22rem}
+/* 剑上的一只。挤不下时外框先缩，里头的珠子不缩，于是后一颗压着前一颗；最后一颗不缩，免得顶出去 */
+.bd{position:relative;flex:0 1 var(--s);min-width:.5rem;height:var(--s);--s:1.8rem}.bd:last-child{flex-shrink:0}
+.bd b{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;font-size:calc(var(--s)*.74);background:var(--kl);border:.16rem solid var(--ink);border-radius:50%}
+.bd u{display:none}.bd.r1{--s:2.3rem}.bd.r2{--s:2.8rem}.bd.r3{--s:3.2rem}.bd.r2 b,.bd.r3 b{border-width:.22rem}.bd.r3 b{background:var(--yel)}
+.bd .cr{position:absolute;left:calc(var(--s)*.5);top:calc(var(--s)*-.4);translate:-50% 0;font-size:calc(var(--s)*.62)}
 
 /* 触屏：左手推哪儿都行，右手只有一个"闪" */
 .dash{display:none}.m-touch .dash{display:grid;place-items:center;position:absolute;right:calc(2rem + var(--sr));bottom:calc(2rem + var(--sb));width:8.4rem;height:8.4rem;border-radius:50%;pointer-events:auto;touch-action:none;background:#6fd3ff;border:.32rem solid var(--ink);box-shadow:0 .5rem 0 var(--ink);overflow:hidden}
@@ -43,30 +46,72 @@
 @media(min-width:700px) and (min-height:700px){.stick::before,.stick i{scale:1.25}}
 
 /* ———————————— 停住划线 ———————————— */
-.picking .blade,.picking .stick,.picking .dash,.picking .top{opacity:0;pointer-events:none}
+.picking .hud>:not(.pz){opacity:0;pointer-events:none}
 .pick{position:absolute;inset:0;transition:opacity .15s}.pick.off{display:none}
+/* 怪头顶的两个字：压到的亮、大，没压到的暗、小 */
 .ptag{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
-.ptag b{position:absolute;left:0;top:0;translate:-50% -50%;font-size:1.55rem;white-space:nowrap;padding:.1rem .55rem .2rem;background:var(--kd);border:.18rem solid var(--ink);border-radius:.6rem;-webkit-text-stroke-width:.16em;transition:scale .12s}
-.ptag.hot{z-index:2}.ptag.hot b{background:var(--kc);scale:1.3;box-shadow:0 0 0 .2rem #fff}
-.ptag.big b{background:#5a5178}.ptag.big span{position:absolute;left:0;top:1.3rem;translate:-50% 0;font-size:1.7rem;color:#ff9aa6;white-space:nowrap}.ptag.big.ok b{background:#e08a00}.ptag.big.ok span{color:#fff08a}
-.ptag.foe b{background:#7a1f3a;font-size:1.8rem}.ptag.foe.hot b{background:var(--red)}
-.ptag.short{display:none}.aim .ptag.short.on{display:block}.ptag.short b{background:none;border:0;color:#ff8a93;font-size:1.6rem;top:1.7rem}
-.cards{position:absolute;left:50%;translate:-50% 0;bottom:calc(1.2rem + var(--sb));display:flex;gap:.9rem;transition:translate .2s}
-.pcard{position:relative;width:15.4rem;height:10.6rem;padding:.55rem .8rem;background:var(--kc,#6b628c);border:.26rem solid var(--ink);border-radius:1rem;box-shadow:0 .4rem 0 var(--ink);opacity:.82}
-.pcard>u{position:absolute;right:.6rem;top:.5rem;font-size:1.15rem;text-decoration:none;color:var(--ink);opacity:.75}
-.pcard .ct{display:block;font-size:2.2rem}.pcard p{font-size:1.2rem;color:var(--ink);white-space:nowrap}.pcard em{position:absolute;left:.8rem;bottom:.35rem;font-size:1.6rem}
-.pcard .bds{display:flex;align-items:center;gap:.15rem;height:3.5rem}
-.pcard.none{background:rgba(29,18,56,.5);border-style:dashed}.pcard.none .ct{color:#c9c2e4}.pcard.none p{color:#e6e0ff}
-.pcard.new{opacity:1;box-shadow:0 .4rem 0 var(--ink),0 0 0 .32rem #fff;translate:0 -.5rem}
-.extra{position:absolute;left:0;right:0;bottom:calc(13rem + var(--sb));text-align:center;font-size:1.7rem;color:#fff08a}
-.pick .go{position:absolute;right:calc(2rem + var(--sr));bottom:calc(2rem + var(--sb));width:9rem;height:9rem;border-radius:50%;pointer-events:auto;touch-action:none;background:var(--yel);border:.34rem solid var(--ink);box-shadow:0 .55rem 0 var(--ink);display:grid;place-content:center;justify-items:center}
-.pick .go b{font-size:4rem;line-height:1}.pick .go span:empty{display:none}.pick .go span{font-size:1.2rem}.pick .go.none{background:#9a93b5}.pick .go:active{transform:translateY(.4rem);box-shadow:0 .1rem 0 var(--ink)}
-.pick:not(.aim) .go,.pick:not(.aim):not(.stab) .cards,.pick:not(.aim) .extra{visibility:hidden}
+.ptag b{position:absolute;left:0;top:0;translate:-50% -100%;transform-origin:50% 100%;display:flex;align-items:center;gap:.2rem;font-size:var(--fs,1.5rem);white-space:nowrap;padding:.1rem .33em .18rem;color:#c9c2e4;background:#3b3060;border:.18rem solid var(--ink);border-radius:.6rem;-webkit-text-stroke-width:.16em;transition:scale .12s var(--back)}
+.ptag.hot{z-index:2}.ptag.hot b{color:#fff;background:var(--kc);scale:1.35;box-shadow:0 0 0 .18rem #fff}
+.ptag.no.hot b{background:#8b84a8;scale:1.1;box-shadow:none}
+.ptag.short{display:none;z-index:3}.aim .ptag.short.on{display:block}.ptag.short b,.ptag.big b,.ptag.foe b{translate:-50% -50%;transform-origin:center}.ptag.short b{background:var(--red);color:#fff;font-size:1.6rem;border-radius:.4rem}
+.ptag.big b{font-size:calc(var(--fs)*1.25);background:#5a5178;color:#ff9aa6}.ptag.big span{position:absolute;left:0;top:1.4rem;translate:-50% 0;font-size:calc(var(--fs)*1.05);white-space:nowrap}
+.ptag.big.ok b{background:#e08a00;color:#fff}.ptag.big.ok.hot b{background:var(--yel)}.ptag.big.hot:not(.ok) b{background:var(--red);color:#fff;scale:1.15}
+.ptag.foe b{top:2.1rem;font-size:2rem;background:var(--red);color:#fff}.ptag.foe b:empty{display:none}.ptag.foe.hot b{scale:1}
+.fbar{position:absolute;left:-7rem;top:-.8rem;width:14rem;height:1.5rem;background:#4b1636;border:.24rem solid var(--ink);transform:skewX(-12deg);overflow:hidden}
+.fbar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ff8a7a 0 42%,#ff2f4e 42%)}.fbar u{position:absolute;top:0;bottom:0;background:#fff;animation:beat2 .35s infinite alternate}@keyframes beat2{to{opacity:.35}}
 
-.port .hud .hearts,.port .hearts{font-size:2.5rem;left:.9rem}.port .steps i{width:3rem}.port .boss{width:15rem}.port .top{top:calc(1.4rem + var(--st))}
-.port .blade{height:3.6rem;left:calc(50% + .6rem)}.port .blade .len{min-width:5.2rem;margin-right:.5rem}.port .blade .len b{font-size:2.2rem}.port .blade .len span{font-size:1.1rem}
-.port .seat{min-width:4.1rem;height:2.7rem;gap:0;padding:0 .2rem}.port .seats{gap:.25rem}.port .bd{width:1.35rem;height:1.35rem;font-size:1rem}.port .bd.r1{width:1.75rem;height:1.75rem;font-size:1.35rem}.port .bd.r2{width:2.1rem;height:2.1rem;font-size:1.65rem}.port .bd.r3{width:2.4rem;height:2.4rem;font-size:1.9rem}
-.port .blade .hilt{width:2.2rem}.port .blade .tip{right:-3.6rem;width:1.8rem}.port .blade::before{right:-1.8rem}
-.port .dash{width:7rem;height:7rem;bottom:calc(6.4rem + var(--sb));right:1rem}.port .stick{transform:translate(7rem,calc(var(--vh) - 13rem))}
-.port .cards{gap:.4rem;bottom:calc(.9rem + var(--sb))}.port .pcard{width:8.35rem}.port .pcard{width:8.35rem;height:9.6rem;padding:.4rem .5rem}.port .pcard p{white-space:normal;font-size:1.02rem;height:2.4rem}.port .pcard .ct{font-size:1.75rem}.port .pcard>u{font-size:.9rem;right:.4rem}.port .pcard em{font-size:1.25rem;left:.5rem}.port .pcard .bds{height:2.6rem}
-.port .pick .go{width:7.4rem;height:7.4rem;bottom:calc(12rem + var(--sb));right:1rem}.port .extra{bottom:calc(11.4rem + var(--sb));right:9rem;font-size:1.3rem}
+/* 三张牌。变了的亮，没变的暗 */
+.pbar{position:absolute;left:calc(1rem + var(--sl));right:calc(1.6rem + var(--sr));bottom:calc(1.1rem + var(--sb));display:flex;align-items:flex-end;justify-content:space-between;gap:1.4rem}
+.cards{flex:1;display:flex;justify-content:center;gap:1rem}
+.pcard{position:relative;flex:0 1 18rem;min-width:0;height:11.4rem;isolation:isolate;transition:translate .14s var(--back)}.pcard.lock{display:none}
+.face{position:absolute;inset:0;padding:1.05rem .8rem .4rem;background:var(--kd);background:color-mix(in srgb,var(--kc) 42%,#33284f);border:.28rem solid var(--ink);border-radius:1rem;box-shadow:0 .4rem 0 var(--ink)}
+.pcard>u{position:absolute;left:.8rem;top:-.95rem;padding:.1rem .6rem .16rem;font-size:1.25rem;text-decoration:none;color:#fff;background:var(--ink);border-radius:.6rem}
+.face .ct{font-size:2.3rem;line-height:1.1}.face em{position:absolute;right:.8rem;top:1rem;display:flex;align-items:center;gap:.3rem;font-size:2.3rem;line-height:1.1}.face em small{font-size:.62em;align-self:flex-end}.face s{text-decoration:none;opacity:.75;font-size:.8em}
+.to{width:1.1rem;height:1.3rem;overflow:visible}
+.face .ct,.face em{color:#d5cfe8}.face .bds{filter:brightness(.72)}
+.bds{display:flex;align-items:center;gap:.2rem}.face .bds{justify-content:center;height:6rem}
+.face .bd{--s:2.7rem}.face .bd.r1{--s:3.8rem}.face .bd.r2{--s:4.9rem}.face .bd.r3{--s:5.1rem}
+.face .bd u{display:block;position:absolute;left:calc(var(--s) - .5rem);bottom:-.4rem;translate:-50% 0;font-size:1.75rem;text-decoration:none;color:var(--yel)}
+.bd.up b{box-shadow:0 0 0 .22rem #fff,0 0 0 .5rem var(--yel)}
+.face p{position:absolute;left:0;right:0;bottom:.45rem;text-align:center;font-size:1.36rem;white-space:nowrap;line-height:1.15;color:var(--ink)}
+.pcard.new{translate:0 -.6rem}.new .face{background:var(--kc);box-shadow:0 .4rem 0 var(--ink),0 0 0 .3rem #fff}.new .face .ct,.new .face em{color:#fff}.new .face .bds{filter:none}
+.new .face:has(p) .bds{height:4.6rem}.face:has(p) .bd.r1{--s:3.5rem}
+.none .face{background:rgba(29,18,56,.55);border-style:dashed;box-shadow:none;display:grid;place-items:center;padding:0}.none .face .ct{color:#8f86b5;font-size:1.8rem}
+/* 被顶掉的那张：打着叉，从后头露出半截 */
+.old{display:none}.swap .old{display:flex;flex-direction:column;align-items:center;position:absolute;right:.7rem;top:-3.1rem;width:8.6rem;height:5rem;z-index:-1;padding-top:.2rem;background:var(--kd);background:color-mix(in srgb,var(--kc) 45%,#6b628c);border:.24rem solid var(--ink);border-radius:.8rem;rotate:7deg;transform-origin:50% 100%}
+.old b{font-size:1.5rem;color:#e6e0ff}.old .bds{height:1.9rem;max-width:7rem;filter:grayscale(.6)}.old .bd{--s:1.4rem}.old .bd.r1{--s:1.7rem}.old .bd.r2,.old .bd.r3{--s:2rem}
+.old::before,.old::after{content:"";position:absolute;z-index:2;left:50%;top:42%;width:8.4rem;height:.75rem;margin:-.37rem -4.2rem;background:var(--red);border:.18rem solid var(--ink);border-radius:.4rem;rotate:28deg}.old::after{rotate:-28deg}
+.pure{display:none}.sole .pure{display:block;position:absolute;right:-.6rem;top:-1.5rem;padding:.15rem .7rem .25rem;font-size:1.4rem;background:var(--pnk);border:.2rem solid var(--ink);border-radius:.6rem;rotate:5deg;z-index:2}
+.swap.sole .pure{top:auto;bottom:-.7rem}
+.stamp{position:absolute;right:-.5rem;bottom:-.7rem;font-size:4rem;line-height:1;color:#fff;-webkit-text-stroke-width:.2em;z-index:3}.stamp.s2{font-size:5rem}.stamp.s3{font-size:6rem}
+.thru{flex:none;width:9.4rem;height:9.4rem;border-radius:50%;pointer-events:auto;touch-action:none;background:var(--yel);border:.34rem solid var(--ink);box-shadow:0 .55rem 0 var(--ink);display:grid;place-content:center;justify-items:center}
+.thru b{font-size:4.4rem;line-height:1}.thru span:empty{display:none}.thru span{font-size:1.2rem}.thru.none{background:#9a93b5}.thru:active{transform:translateY(.4rem);box-shadow:0 .1rem 0 var(--ink)}
+.pick:not(.aim):not(.stab) .pbar,.stab .thru{visibility:hidden}
+/* 抱成王：全屏来一下 */
+.king{display:none;position:absolute;inset:0;overflow:hidden;place-items:center}.king.on{display:grid;animation:kingo 1.15s both}
+.king i{position:absolute;left:50%;top:44%;width:150vmax;height:150vmax;margin:-75vmax;background:repeating-conic-gradient(var(--kc) 0 9deg,var(--kl) 9deg 18deg);opacity:.85;animation:kingr 1.15s linear both}
+.king b{position:relative;top:-6%;font-size:11rem;line-height:1;color:var(--yel);-webkit-text-stroke-width:.14em;animation:kingb 1.15s both}
+@keyframes kingo{0%,82%{opacity:1}100%{opacity:0}}@keyframes kingr{to{transform:rotate(40deg)}}@keyframes kingb{0%{transform:scale(5) rotate(-12deg)}18%{transform:scale(.88) rotate(-4deg)}26%,100%{transform:rotate(-4deg)}}
+/* 头一回停的那只手 */
+.hand{display:none;position:absolute;left:0;top:0;width:0;height:0;z-index:4}.aim .hand.on{display:block}.hand .ic{position:absolute;left:-2.1rem;top:-1.1rem;font-size:6.4rem;transform-origin:40% 20%;transform:translateY(1.2rem) scale(1.12);transition:transform .12s;filter:drop-shadow(0 .4rem 0 rgba(29,18,56,.45))}.hand.down .ic{transform:none}
+.dsay{display:none;position:absolute;left:0;right:0;text-align:center;bottom:calc(14.4rem + var(--sb))}.aim .dsay.on{display:block}.dsay b{font-size:2.3rem;color:var(--yel)}
+
+/* 矮屏（手机横着拿）：高度最金贵，三张牌靠左竖着排，中间整块留给盘面 */
+.short .pbar{top:calc(1.6rem + var(--st))}.short .cards{flex:none;flex-direction:column;justify-content:space-between;gap:1.3rem;width:14rem;height:100%}.short .pcard{flex:1 1 0;height:auto;max-height:10rem}.short .pcard.new{translate:.6rem 0}
+.short .face{padding:.85rem .7rem .2rem}.short .face .ct,.short .face em{font-size:1.9rem}.short .face em{top:.85rem;right:.7rem}.short .face .bds{height:auto;position:absolute;left:.5rem;right:.5rem;top:3rem;bottom:.5rem}.short .face .bd{--s:2.2rem}.short .face .bd.r1{--s:3rem}.short .face .bd.r2,.short .face .bd.r3{--s:3.7rem}.short .face:has(p) .bds{height:auto;bottom:1.9rem}.short .face:has(p) .bd{--s:1.9rem}.short .face:has(p) .bd.r1{--s:2.5rem}.short .face p{font-size:1.15rem;bottom:.3rem}
+.short .old{right:-5.4rem;top:1.6rem;align-items:flex-end;padding-right:.5rem;rotate:4deg}.short .old::before,.short .old::after{left:64%;width:5.6rem;margin-left:-2.8rem}
+.short .thru{width:7.8rem;height:7.8rem}.short .thru b{font-size:3.7rem}.short .dsay{bottom:calc(.8rem + var(--sb))}.short .dsay b{font-size:2rem}
+.short .dash{bottom:calc(5.6rem + var(--sb))}
+/* 竖屏 */
+.port .hearts{font-size:2.5rem;left:calc(.9rem + var(--sl))}.port .steps i{width:3rem}.port .boss{width:21rem}.port .top{top:calc(4.1rem + var(--st))}
+.port .blade{height:3.6rem;left:calc(50% + .4rem);padding:0 .2rem 0 .7rem}.port .blade .len{min-width:4.7rem;margin-right:.4rem}.port .blade .len b{font-size:2.1rem}.port .blade .len span{font-size:1.1rem}
+.port .seat{width:4.5rem;height:2.7rem;padding:0 .25rem;gap:0}.port .seats{gap:.25rem}.port .bd{--s:1.4rem}.port .bd.r1{--s:1.75rem}.port .bd.r2{--s:2.1rem}.port .bd.r3{--s:2.3rem}
+.port .blade .hilt{width:1.7rem}.port .blade::before{right:-.6rem}.port .blade .tip{right:-2.2rem;width:1.6rem}
+.port .dash{width:7rem;height:7rem;bottom:calc(6.4rem + var(--sb));right:calc(1rem + var(--sr))}.port .stick{transform:translate(7rem,calc(var(--vh) - 13rem - var(--sb)))}
+.port .pbar{left:.8rem;right:.8rem;gap:.8rem;bottom:calc(1rem + var(--sb))}.port .cards{gap:.6rem}.port .pcard{flex:1 1 0;height:11.2rem}
+.port .face{padding:.95rem .5rem .3rem;text-align:center}.port .face .ct{display:block;font-size:1.9rem}.port .face em{position:static;justify-content:center;font-size:1.7rem}.port .face .bds{height:5.2rem}
+.port .face .bd{--s:2rem}.port .face .bd.r1{--s:2.7rem}.port .face .bd.r2{--s:3.5rem}.port .face .bd.r3{--s:3.6rem}.port .face .bd u{font-size:1.1rem}.port .face p{white-space:normal;font-size:1rem;left:.3rem;right:.3rem}.port .face:has(p) .bds{height:2.1rem}.port .face:has(p) .bd{--s:1.6rem}.port .face:has(p) .bd.r1{--s:1.9rem}
+.port .pcard>u{left:50%;translate:-50% 0;font-size:1.1rem;white-space:nowrap}.port .old{width:6.6rem;right:.4rem}.port .sole .pure{font-size:1.1rem;right:auto;left:50%;translate:-50% 0;top:-2.7rem;bottom:auto;white-space:nowrap}.port .swap.sole .pure{top:auto;bottom:-.8rem}.port .ptag.hot b{scale:1.2}
+.port .thru{width:7.4rem;height:7.4rem;margin-bottom:1.4rem}.port .thru b{font-size:3.6rem}.port .king b{font-size:7rem}.port .dsay{bottom:calc(14.8rem + var(--sb))}.port .dsay b{font-size:1.9rem}
+.port .stamp{font-size:3rem}.port .stamp.s2{font-size:3.6rem}.port .stamp.s3{font-size:4.2rem}
+@media(max-width:599px){.port .pbar{flex-direction:column;align-items:stretch;gap:1rem}.port .thru{width:auto;height:4.8rem;margin:0 0 .4rem;border-radius:1.2rem}.port .thru b{font-size:3.1rem}.port .cards{flex:none}.port .dsay{bottom:calc(20.6rem + var(--sb))}}

@@ -10,9 +10,11 @@ import { Show } from './show.js';
 import { Tutorial } from './tutorial.js';
 import { Cursor } from './cursor.js';
 import { PickView } from './pickview.js';
+import { title, press, swords, settings, help } from './menus.js';
+import { pause, ending } from './runs.js';
+import { ferryPanel, dead, result, dex } from './journey.js';
 
-const T = (ui, el, name, fn) => { el.append(h(`<h1 class="k">${name}</h1>`), ui.btn('走', fn, { first: true, cls: 'big yel' })); return {}; };
-const PANELS = { title: (ui, el) => T(ui, el, '越斩越长', () => ui.begin()), pause: (ui, el) => T(ui, el, '暂停', () => ui.G.game.resume()), ferry: (ui, el, d) => T(ui, el, '渡口', () => ui.G.game.land(d.isles.findIndex((q) => q.ok))), dead: (ui, el) => T(ui, el, '再来', () => ui.begin()), result: (ui, el) => T(ui, el, '通关', () => ui.begin()) };
+const PANELS = { title, press, swords, settings, help, pause, ending, ferry: ferryPanel, dead, result, dex };
 const MENU_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyR: 'alt' };
 
 export class UI {
@@ -53,11 +55,10 @@ export class UI {
   }
   hud(on) { this.hudOn = on; setCls(this.hudView.el, 'off', !on); }
   toast(t, life) { this.showView.toast(t, life); }
-  banner(o) { this.showView.banner(o); }
   cine(on) { this.showView.cine(on); }
   flash(c, s) { this.showView.flash(c, s); }
   mash(on, len, p) { this.showView.mash(on, len, p); }
-  drawOverlay(cx) { this.cursor.drawAim(cx); this.marks.draw(cx); }
+  drawOverlay(cx) { this.marks.draw(cx); }
   update(real) {
     for (let i = this.tasks.length - 1; i >= 0; i--) { const t = this.tasks[i]; if (t && (t.t -= real) <= 0) { this.tasks.splice(this.tasks.indexOf(t), 1); t.fn(); } }
     if (this.hudOn) { this.hudView.update(real); this.pickView.update(real); }
@@ -134,8 +135,8 @@ export class UI {
       if (n === this.focus) continue;
       const b = n.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, main = (hor ? dx : dy) * sg, side = Math.abs(hor ? dy : dx);
       const gap = hor ? Math.max(0, Math.abs(dy) - (a.height + b.height) / 2) : Math.max(0, Math.abs(dx) - (a.width + b.width) / 2);
-      if (main < Math.max(6, hor ? side * 0.2 : (a.height + b.height) * 0.12)) continue; // 左右键不选几乎在正上方、正下方的；上下键不选同一排的
-      const s = main + side * 0.35 + gap * 3; if (s < bs) { bs = s; best = n; }
+      if (main < Math.max(6, hor ? side * 0.2 : (a.height + b.height) * 0.12)) continue; // 左右键先在同一排里找，不选几乎在正上方、正下方的；上下键不选同一排的
+      const s = main + side * 0.35 + gap * 3 + (hor && gap ? 40 * this.u : 0); if (s < bs) { bs = s; best = n; }
     }
     if (best) this.setFocus(best);
   }

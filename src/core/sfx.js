@@ -203,6 +203,8 @@ export const SFX = {
     if (L > 1) k.boom(66 - 8 * L, 0.2 + 0.06 * L, 0.4);
     if (n === 3) { const at = t + 2 * st; k.modes(mel(o, 1) * 2, 0.13, STEEL, { at, d: 0.9 }); k.tone(mel(o, 1), 0.16, 0.16, { at: at + 0.02, a: 0.03, h: 0.05, vib: [15, 45] }); k.noise(0.1, 0.13, { at, a: 0.12, type: 'highpass', f: 4200, to: 8000 }); }
   } },
+  /** 线上又多压到一只、又穿过一只：木琴往上走一级 */
+  tally: { v: 0.6, tuned: 1, gap: 0.03, lag: 0.06, poly: 4, pr: 3, rev: 0.15, key: (o) => cat(clamp(o.n ?? 1, 1, 12), tone(o)), f(k, o) { const f = mel(o, clamp(o.n ?? 1, 1, 12) - 2); k.modes(f, 0.5, HOOK); k.tone(f, 0.12, 0.18, { type: 'triangle' }); k.noise(0.008, 0.4, { f: 5600, q: 0.9 }); } },
   /** 三颗挤成一团：憋气 0.18 秒，越挤越尖，然后被合体一把掐断 */
   squeeze: { v: 0.42, tuned: 1, gap: 0.1, poly: 1, pr: 3, key: (o) => cat(lvOf(o), clamp(o.chain ?? 0, 0, 4), tone(o)), f(k, o) {
     const L = lvOf(o) - 1, f = mel(o, 1 + clamp(o.chain ?? 0, 0, 4)) / (L > 1 ? 2 : 1), d = 0.19;

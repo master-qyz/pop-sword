@@ -12,7 +12,7 @@ export default {
   grass: { n: 900, c0: 0xc07a30, c1: 0xf4d468, c2: 0x7fd8a0, h: 0.95 },
   finisher: { pitch: 0.24 },
   music: 'desert', home: 2, coinK: 0.55,
-  table: [{ id: 'skeleton', w: 4, from: 0, n: [5, 8], form: 'line' }, { id: 'scorpion', w: 3, from: 0, n: [4, 7] }, { id: 'mummy', w: 3.2, from: 0.15, n: [5, 9], form: 'arc' }, { id: 'cactus', w: 1.5, from: 0.22, n: [2, 4], max: 8 }, { id: 'slime', w: 1.2, from: 0, to: 0.3, n: [6, 9] }],
+  table: [{ id: 'skeleton', w: 4, from: 0, n: [4, 7], form: 'line' }, { id: 'scorpion', w: 2.6, from: 0, n: [2, 4], max: 6 }, { id: 'mummy', w: 3.4, from: 0, n: [4, 7], form: 'arc' }, { id: 'cactus', w: 2, from: 0.3, n: [2, 4], max: 5 }],
   boss: 'sandworm',
   build(w) {
     const g = w.rng, up = () => ({ lean: g.range(0, 0.07), leanDir: g.range(0, 6) });
@@ -30,6 +30,6 @@ export default {
     for (const [x, z, a, n] of [[19, 24, 0.2, 3], [27, 31, 1.5, 3], [-18, -29, 0.4, 3], [-24, -36, 1.8, 2], [21, -26, -0.5, 3], [30, -30, 1.2, 2], [-20, 10, 1.4, 2], [14, 45, 0.1, 3], [-45, 4, 1.5, 2]]) w.row('wall', x - Math.cos(a) * 2 * (n - 1), z + Math.sin(a) * 2 * (n - 1), x + Math.cos(a) * 2 * (n - 1), z - Math.sin(a) * 2 * (n - 1), n, { scale: 1.05, pad: -0.4 });
     for (const [x, z, r, n] of [[22, 27, 4, 7], [-21, -32, 4, 6], [25, -28, 4, 6], [6, -39, 3, 4], [-6.5, -39, 3, 4], [38, -1, 4, 4], [-19, 13, 3, 4], [13, 41, 4, 5], [7, 6, 3, 3]]) w.grove('pot', x, z, r, n, { force: true });
     for (const [x, z, r, n] of [[46, 12, 6, 4], [38, 28, 7, 5], [-46, -30, 6, 3], [-14, -46, 6, 4], [18, -42, 6, 4], [-10, 48, 6, 4], [48, -20, 5, 3], [-48, 8, 5, 3], [30, 14, 4, 2], [-10, 17, 3, 2], [14, -13, 3, 2], [-27, -2, 3, 2]]) w.grove('mesa', x, z, r, n);
-    w.scatter('dead', 13, { r0: 14 }); w.scatter('cact', 16, { r0: 13, clump: 2, spread: 4 }); w.scatter('cactb', 18, { r0: 8, clump: 2, spread: 3 }); w.scatter('pot', 9, { r0: 9, clump: 3, spread: 1.6 });
+    w.scatter('dead', 15, { r0: 14 }); w.scatter('pot', 9, { r0: 9, clump: 3, spread: 1.6 }); // 仙人掌只长在绿洲边上：满地都是的话，分不清哪棵会动
   },
 };
