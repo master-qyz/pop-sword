@@ -6,7 +6,7 @@ import { STAGES } from '../content/stages/index.js';
 import { BOSSES } from '../content/bosses/index.js';
 import { KINDS, KIND_IDS } from '../content/kinds.js';
 import { BIGS } from '../content/bigs.js';
-import { DEPTH, kindsOf } from '../content/islands.js';
+import { DEPTH, kindsOf, mainKind } from '../content/islands.js';
 import { MAX_PRESS, PRESS } from '../content/press.js';
 import { RANK } from '../play/stack.js';
 import { shared, toonMat, toonMesh } from '../render/toon.js';
@@ -33,7 +33,7 @@ const pointing = (ui) => ui.G.input.mode !== 'touch' || ui.root.classList.contai
 // ———————————— 渡口 ————————————
 /** 三座岛各一块牌子：叫什么、差几米、住着谁、给什么。点牌子或点岛都是出发 */
 export function ferryPanel(ui, el, { isles }) {
-  const G = ui.G, F = G.ferry, len = G.sword.len, final = isles[0].final, lock = guard(0.35), mine = G.crew.kinds; let done = false, last = -1;
+  const G = ui.G, F = G.ferry, len = G.sword.len, final = isles[0].final, lock = guard(0.35), top = mainKind(G); let done = false, last = -1, shown = '';
   el.innerHTML = `<header class="fh"><h1 class="k">${final ? '最后一座' : '剑当桥，走'}</h1><p class="k">第 ${G.run.depth + 1} 座，一共 ${DEPTH.length} 座</p></header><div class="signs"></div><div class="dtip"><b class="k">${fmtLen(len)} 米</b></div>`;
   const box = el.querySelector('.signs'), tip = el.querySelector('.dtip'), hd = el.querySelector('.fh'), size = [], far = isles.reduce((m, q, i) => (q.ok ? i : m), 0);
   const go = (i) => {
@@ -42,10 +42,10 @@ export function ferryPanel(ui, el, { isles }) {
     done = true; el.classList.add('bye'); G.audio.play('pick'); F.go(i, () => ui.wipe(() => G.game.land(i)));
   };
   const nodes = isles.map((q, i) => {
-    const g = q.gift, foe = q.guest ? [q.guest] : [], all = [...q.kinds, ...foe];
+    const g = q.gift, all = [...q.kinds, ...(q.guest ? [q.guest] : [])].sort((a, b) => (b === top) - (a === top)); // 剑上最多的那种排头一个、套金圈：哪座岛能接着养大它，一眼看出来
     const n = h(`<button class="isg ${q.ok ? '' : 'nay'} ${final ? 'fin' : ''}" data-n tabindex="-1" ${i === far ? 'data-first' : ''} style="--ac:${css(q.def.ground?.rim)}"><span class="isb">
       <span class="s1"><b class="k">${esc(q.def.name)}</b>${q.ok ? '' : `<em>差 ${fmtLen(Math.max(0.1, q.need - len))} 米</em>`}</span>
-      <span class="s2">${all.map((k) => chip(k, mine.includes(k) ? 'mine' : '')).join('')}</span>
+      <span class="s2">${all.map((k) => chip(k, k === top ? 'mine' : '')).join('')}</span>
       <span class="s3">${final ? `${icon('crown')}<b>${esc(BOSSES[q.def.boss].name)}</b>` : ''}${g.id === 'trio' ? chip(g.kind) : icon(g.icon)}<b>${g.grow ? `剑长 ${fmtLen(g.grow(G.run.depth))} 米` : esc(g.name)}</b></span></span></button>`);
     ui.tap(n, () => go(i), null); hover(ui, n); box.append(n); return n;
   });
@@ -74,6 +74,7 @@ export function ferryPanel(ui, el, { isles }) {
     update(dt) {
       lock.tick(dt); if (!size.length) layout();
       const i = pointing(ui) ? nodes.indexOf(ui.focus) : -1; if (i !== last && !done) { if (last >= 0 && i >= 0) G.audio.play('click'); last = i; if (i >= 0) F.focus(i, [...isles[i].kinds, isles[i].guest]); nodes.forEach((n, j) => setCls(n, 'sel', j === i)); }
+      const now = fmtLen(len - (G.run.gain ?? 0) * (1 - F.out)); if (now !== shown) { shown = now; tip.firstElementChild.textContent = `${now} 米`; } // 终结斩点出来的那一截，当着面涨上去
       place(); nodes.forEach((n, j) => setCls(n, 'in', F.t > 0.3 + j * 0.05)); setCls(tip, 'in', F.t > 0.42);
     },
   };

@@ -3,9 +3,9 @@ import { merge, sph, cone, rbox, cyl, ico, tor, lathe, ext, dome } from '../../r
 import { ai } from '../../play/enemies.js';
 import { SH } from '../../render/fx.js';
 import { TAU, angOf, damp, ease, rand, randSign } from '../../core/util.js';
-import { ahead, at, first, inAim, inside, lurk, pace, prop, rig, span, telegraph, unwarn } from './kit.js';
+import { ahead, at, every, first, inAim, inside, lurk, pace, prop, rig, span, telegraph, unwarn } from './kit.js';
 
-const EYE = 0x24123f, W = 0xffffff, PI = Math.PI, FLAT = [PI / 2, 0, 0];
+const HOT = 0xff2f5f, EYE = 0x24123f, W = 0xffffff, PI = Math.PI, FLAT = [PI / 2, 0, 0];
 
 // ———————————— 模型 ————————————
 // 主色跟着它给的那一招走：点火橙、连斩绿、石刺棕、落雷紫。红色只留给预警，谁身上都不用
@@ -100,8 +100,11 @@ export function register(arch) {
   // 刀光：扁平月牙，前缘亮白
   arch.define('slash', () => {
     const cres = (a0, a1, r0, r1, n = 14) => { const o = [], b = []; for (let i = 0; i <= n; i++) { const t = i / n, a = a0 + (a1 - a0) * t, w = Math.sin(t * PI) ** 0.6; o.push([Math.sin(a) * r1, Math.cos(a) * r1]); b.unshift([Math.sin(a) * (r1 - (r1 - r0) * w), Math.cos(a) * (r1 - (r1 - r0) * w)]); } return [...o, ...b].reverse(); };
-    return merge([{ g: ext(cres(-2.2, 1.1, 0.72, 1), 0.012), c: PLUME2, r: FLAT }, { g: ext(cres(-1.4, 1.05, 0.88, 0.99), 0.03), c: W, r: FLAT }]);
+    return merge([{ g: ext(cres(-2.2, 1.1, 0.72, 1), 0.012), c: HOT, r: FLAT }, { g: ext(cres(-1.4, 1.05, 0.88, 0.99), 0.03), c: W, r: FLAT }]);
   }, { max: 20, outline: false, shadow: false });
+
+  // 石像鬼砸出来的刺：根是暗红、尖是白的，和自己人那排棕石刺分开
+  arch.define('gargspike', () => merge([[0.36, 1.7, 0, 0, 0.1, 0.05], [0.25, 1.1, 0.36, 0.06, 0.1, -0.42], [0.25, 1, -0.34, 0.05, 0.14, 0.46]].map(([r, h, x, z, rx, rz]) => ({ g: cone(r, h, 4), c: 0xd80e3a, ct: 0xffc0c8, p: [x, h / 2 - 0.12, z], r: [rx, 0, rz], flat: true }))), { max: 100, shadow: false });
 
   arch.define('warlock', () => merge([...warlockBody(), ...hand(-0.62, 0.82, 0.28), ...hand(0.62, 0.82, 0.28)]), { max: 60, cut: SPARK });
   arch.define('warlockbody', () => merge(warlockBody()), { max: 40 });
@@ -126,8 +129,11 @@ function whirl(e, G, r) {
 }
 /** 从脚下往 ang 方向顶出一排石刺，长 len 半宽 half：红条里头的算一下 */
 function spikes(e, G, len, half) {
-  const s = Math.sin(e.ang), c = Math.cos(e.ang), L = G.moves.spikes, h = G.hero, n = Math.max(4, Math.round((len - e.r) / (half * 1.5)));
-  for (let i = 0; i < n; i++) { const f = e.r + (len - e.r) * (i + 0.6) / n; if (L.length < 90) L.push({ x: e.x + s * f, z: e.z + c * f, a: rand(TAU), s: half * 0.95, t: -i * 0.022, life: 0.5 }); }
+  const s = Math.sin(e.ang), c = Math.cos(e.ang), h = G.hero, n = Math.max(4, Math.round((len - e.r) / (half * 1.5)));
+  for (let i = 0; i < n; i++) {
+    const f = e.r + (len - e.r) * (i + 0.6) / n, wait = i * 0.022, m = prop(G, 'gargspike', e.x + s * f, e.z + c * f, { ang: rand(TAU), scale: 0.01, life: 0.5 + wait, y: -0.1 });
+    every(G, () => { const p = (m.t - wait) / 0.5; m.scale = p <= 0 ? 0.01 : half * 1.25 * (p < 0.2 ? ease.outBack(p / 0.2) : p > 0.6 ? Math.max(0.01, 1 - (p - 0.6) / 0.4) : 1); return m.t >= m.life; });
+  }
   G.fx.dust(e.x + s * e.r, 0.2, e.z + c * e.r, 8, e.r * 0.6); G.audio.play('slam', { x: e.x, vol: 0.7 }); G.view.shake(0.16);
   const dx = h.x - e.x, dz = h.z - e.z, f = dx * s + dz * c; if (f > -e.r * 0.5 && f < len && Math.abs(dx * c - dz * s) < half + h.r * h.scale * 0.4) h.hurt(1, e.x, e.z);
 }
@@ -147,18 +153,18 @@ export const defs = {
     pose(e, dt, G) {
       const q = e.leap, lit = q && q.phase !== 'down'; e.fire = damp(e.fire, lit ? 1 : 0, lit ? 12 : 16, dt); if (!q) return;
       e.flapA = q.phase === 'crouch' ? damp(e.flapA, 0.9, 14, dt) : q.phase === 'air' ? Math.sin(e.t * 30) * 0.4 + 0.3 : damp(e.flapA, -0.4, 10, dt);
-      if (q.phase === 'down' && !q.boom) { q.boom = true; G.fx.burst(e.x, 0.3, e.z, { n: 8, colors: [0xff7a1f, 0xffc23a, 0xfff0b0], r: q.r * 0.5, speed: [2, 6], up: [2, 6], size: [0.25, 0.5], shape: 4, g: -2, life: [0.25, 0.45] }); }
+      if (q.phase === 'down' && !q.boom) { q.boom = true; G.fx.burst(e.x, 0.3, e.z, { n: 8, colors: [HOT, 0xff8098, W], r: q.r * 0.5, speed: [2, 6], up: [2, 6], size: [0.25, 0.5], shape: 4, g: -2, life: [0.25, 0.45] }); }
     },
   },
 
   // 拖着门板大剑一步一步走近，拧腰，抡一圈，跟一步再抡一圈，然后拄着剑喘气
   knight: {
-    id: 'knight', name: '重甲骑士', hp: 34, speed: 4.4, r: 0.78, h: 2.1, coin: 3, coinP: 0.6, color: 0xc6d4ff, juice: 0xb4f25a, weight: 4,
+    id: 'knight', name: '重甲骑士', hp: 34, speed: 5.4, r: 0.78, h: 2.1, coin: 3, coinP: 0.6, color: 0xc6d4ff, juice: 0xb4f25a, weight: 4,
     init(e) { e.sy = 2.2; e.sp = -0.2; e.n = 0; rig(e, 'knight', KNIGHT); },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), a = ai.toHero(e, G), R = span(e, 2.3), T = e.n ? 0.5 : 0.75;
       if (e.state === 'wind') {
-        ai.turn(e, a, 6, dt); if (d > R * 0.4) ai.walk(e, e.def.speed * 1.7, dt, a); // 红圈跟着他一起压过来：往外跑，或者从他身边闪过去
+        ai.turn(e, a, 6, dt); if (d > R * 0.4) ai.walk(e, e.def.speed * 1.75, dt, a); // 红圈跟着他一起压过来，比人跑得快：光往外跑甩不掉，得从他身边闪过去
         e.sy = damp(e.sy, 2.4, 12, dt); e.sp = damp(e.sp, -0.05, 12, dt); e.tiltZ = damp(e.tiltZ, -0.2, 10, dt); e.squash = 1 - 0.1 * Math.min(1, e.st / T); e.yOff = 0;
         if (e.st > T) { unwarn(e); ai.set(e, 'swing'); e.s0 = e.sy; whirl(e, G, R); }
       } else if (e.state === 'swing') {
@@ -204,8 +210,8 @@ export const defs = {
       if (e.state === 'wind') {
         e.yOff = damp(e.yOff, 0.7 * k, 6, dt); e.tiltX = damp(e.tiltX, -0.22, 8, dt); e.tiltZ = Math.sin(e.st * 40) * 0.04;
         if (e.st > 0.95) {
-          unwarn(e); ai.set(e, 'idle'); e.cd = rand(2.2, 3.4); e.tiltX = 0.4; const { x, z } = e.aim, r = 1.6 * k; G.moves.bolts.add(x + rand(-2, 2), 9 + G.view.dist * 0.3, z - 1, x, 0.3, z, 0.8 * k, 0.28);
-          G.fx.ring(x, z, r * 1.2, { color: 0xd6b0ff, life: 0.3 }); G.fx.burst(x, 0.4, z, { n: 7, colors: [W, 0xd6b0ff, 0xa050ff], speed: [4, 10], up: [3, 8], size: [0.2, 0.4], shape: SH.shard, g: 18 }); G.audio.play('zap', { x, vol: 0.7 }); if (inside(G, x, z, r)) G.hero.hurt(1, x, z);
+          unwarn(e); ai.set(e, 'idle'); e.cd = rand(2.2, 3.4); e.tiltX = 0.4; const { x, z } = e.aim, r = 1.6 * k; G.moves.bolts.add(x + rand(-2, 2), 9 + G.view.dist * 0.3, z - 1, x, 0.3, z, 0.8 * k, 0.28, 1);
+          G.fx.ring(x, z, r * 1.2, { color: 0xff8098, life: 0.3 }); G.fx.burst(x, 0.4, z, { n: 7, colors: [W, 0xff8098, HOT], speed: [4, 10], up: [3, 8], size: [0.2, 0.4], shape: SH.shard, g: 18 }); G.audio.play('zap', { x, vol: 0.7 }); if (inside(G, x, z, r)) G.hero.hurt(1, x, z);
         }
         return;
       }

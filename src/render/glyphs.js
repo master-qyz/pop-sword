@@ -102,25 +102,25 @@ export class Glyphs {
   }
 }
 
-/** 闪电：每道是一条朝向镜头的锯齿光带，每 0.04 秒重新抖一次 */
+/** 闪电：每道是一条朝向镜头的锯齿光带，每 0.04 秒重新抖一次。自己的是紫的，劈主角的那种（hot）是红的 */
 const BP = 11, BMAX = 64;
 export class Bolts {
   constructor(scene) {
     this.list = [];
     const g = this.geo = new THREE.BufferGeometry(), n = BMAX * BP * 2, idx = [];
-    this.pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); this.dat = new THREE.BufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    this.pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); this.dat = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
     for (let b = 0; b < BMAX; b++) for (let i = 0; i < BP - 1; i++) { const a = (b * BP + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     g.setAttribute('position', this.pos); g.setAttribute('aD', this.dat); g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uC: { value: new THREE.Color(0xb868ff) }, uD: { value: new THREE.Color(0x5a1fe0) } },
-      vertexShader: 'attribute vec2 aD; varying vec2 vD; void main(){ vD = aD; gl_Position = projectionMatrix * viewMatrix * vec4(position,1.0); }',
+      uniforms: { uC: { value: new THREE.Color(0xb868ff) }, uD: { value: new THREE.Color(0x5a1fe0) }, uC2: { value: new THREE.Color(0xff2f5f) }, uD2: { value: new THREE.Color(0xd00a3c) } },
+      vertexShader: 'attribute vec3 aD; varying vec3 vD; void main(){ vD = aD; gl_Position = projectionMatrix * viewMatrix * vec4(position,1.0); }',
       fragmentShader: /* glsl */`
-        varying vec2 vD; uniform vec3 uC, uD;
+        varying vec3 vD; uniform vec3 uC, uD, uC2, uD2;
         void main() {
           float x = abs(vD.x), core = step(x, 0.12), mid = step(x, 0.36), g = pow(max(0.0, 1.0 - x), 2.0) * 0.6;
-          vec3 c = mix(uD, uC, mid); c = mix(c, vec3(1.0), core); float a = max(g, mid) * vD.y; if (a < 0.01) discard;
+          vec3 c = mix(mix(uD, uD2, vD.z), mix(uC, uC2, vD.z), mid); c = mix(c, vec3(1.0), core); float a = max(g, mid) * vD.y; if (a < 0.01) discard;
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * mix(0.25, 0.9, mid));
@@ -128,7 +128,7 @@ export class Bolts {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13.5; this.mesh.layers.enable(1); scene.add(this.mesh);
   }
-  add(x0, y0, z0, x1, y1, z1, w = 0.5, life = 0.22) { if (this.list.length >= BMAX) this.list.shift(); this.list.push({ x0, y0, z0, x1, y1, z1, w, life, t: 0, s: rand(1000) }); }
+  add(x0, y0, z0, x1, y1, z1, w = 0.5, life = 0.22, hot = 0) { if (this.list.length >= BMAX) this.list.shift(); this.list.push({ x0, y0, z0, x1, y1, z1, w, life, hot, t: 0, s: rand(1000) }); }
   update(dt) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) >= L[i].life) L.splice(i, 1); }
   render(cam, wk) {
     const L = this.list; this.mesh.visible = L.length > 0; if (!L.length) return;
@@ -142,7 +142,7 @@ export class Bolts {
         const u = i / (BP - 1), env = Math.sin(u * Math.PI), j = (hash(s + i * 3.1) - 0.5) * 2 * amp * Math.min(1, env * 2.2), h = (hash(s + i * 5.3) - 0.5) * amp * env, ww = w * (0.55 + 0.45 * env), q = (b * BP + i) * 2;
         const x = o.x0 + dx * u + N.x * j, y = o.y0 + dy * u + N.y * j + h * 0.5, z = o.z0 + dz * u + N.z * j;
         p[q * 3] = x + N.x * ww; p[q * 3 + 1] = y + N.y * ww; p[q * 3 + 2] = z + N.z * ww; p[q * 3 + 3] = x - N.x * ww; p[q * 3 + 4] = y - N.y * ww; p[q * 3 + 5] = z - N.z * ww;
-        d[q * 2] = 1; d[q * 2 + 1] = al; d[q * 2 + 2] = -1; d[q * 2 + 3] = al;
+        d[q * 3] = 1; d[q * 3 + 3] = -1; d[q * 3 + 1] = d[q * 3 + 4] = al; d[q * 3 + 2] = d[q * 3 + 5] = o.hot;
       }
     }
     this.geo.setDrawRange(0, L.length * (BP - 1) * 6); this.pos.needsUpdate = this.dat.needsUpdate = true;

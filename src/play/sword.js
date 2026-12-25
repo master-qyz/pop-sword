@@ -48,11 +48,6 @@ export class Sword {
   get best() { return this.peak; }
 
   // ———————————— 长短 ————————————
-  /** 砍倒一只长多少：这一站该长的米数平摊到该来的怪头上；落后了长得快些，超出了慢些，不会差得太远 */
-  feed(k = 1) {
-    const D = this.G.director, [l0, l1] = this.G.stage.def.len, span = l1 - l0, want = l0 + span * D.done, g = span / D.total * clamp(1 + (want - this.len) / (span * 0.6), 0.45, 2.4) * k;
-    this.len += g; this.vel += Math.min(3.2, g * 26); this.pulse = 0; this.flash = Math.max(this.flash, 0.3); this.record(); this.checkTier(); return g;
-  }
   /** 按米数加长：礼物、吸血、化成剑长的怪 */
   give(v) { this.len += v; this.record(); this.pulse = 0; this.vel += Math.min(v, 3) * 8; this.flash = Math.max(this.flash, 0.6); this.checkTier(); return v; }
   gain(m) { return this.give(m * 0.5); }
@@ -70,10 +65,11 @@ export class Sword {
   /** 下一刀归哪个座位 */
   get turn() { return this.swing ? this.swing.i : this.seq; }
 
-  tryAttack() {
+  /** round：不管轮到哪一刀，都抡满一圈（停完那一下） */
+  tryAttack(round = false) {
     if (this.busy) { this.queue = 0.18; return; }
     if (this.cool > 0) return;
-    const G = this.G, s = G.stats, h = G.hero, i = this.seq, aim = h.aimAng, spin = i === 2, side = i === 1 ? -1 : 1, arc = spin ? TAU : s.arc, first = aim + side * s.arc / 2, [wind, dur, cool] = BEAT[i].map((v) => v / s.swingSpd);
+    const G = this.G, s = G.stats, h = G.hero, i = this.seq, aim = h.aimAng, spin = i === 2 || round, side = i === 1 ? -1 : 1, arc = spin ? TAU : s.arc, first = aim + side * s.arc / 2, [wind, dur, cool] = BEAT[spin ? 2 : i].map((v) => v / s.swingSpd);
     const seat = G.crew.seats[i];
     this.swing = {
       i, k: seat?.k ?? null, seat, kind: spin ? 'spin' : 'sweep', t: 0, wind, dur, cool, from: first, to: first - side * arc, a0: this.ang, last: first,
@@ -138,9 +134,9 @@ export class Sword {
     this.angVel = damp(this.angVel, this.forced ? 0 : clamp(av, -30, 30), 22, dt);
     const L = this.shown; this.bend = damp(this.bend, clamp(-this.angVel * 0.011, -0.22, 0.22) * L, 20, dt);
     const m = this.mesh, g = m.group, y = this.forced?.y ?? 0.95 * h.scale;
-    g.position.set(h.x + Math.sin(this.ang) * H, h.y + y, h.z + Math.cos(this.ang) * H);
+    const at = this.forced?.face ?? this.ang; g.position.set(h.x + Math.sin(at) * H, h.y + y, h.z + Math.cos(at) * H);
     g.rotation.set(this.pitch, this.ang, this.forced?.roll ?? 0); // roll 绕剑身长轴翻转：0 平放，π/2 刃口朝下
-    m.shape(L, width, this.bend);
+    m.shape(L, width, this.bend); this.fork(this.forced?.twin ?? null);
     this.pulse += dt * 3.2; this.flash = Math.max(0, this.flash - dt * 4); this.heat = Math.max(0, this.heat - dt * 2.2);
     const u = m.mat.uniforms; u.uPulse.value = this.pulse; u.uFlash.value = this.flash * 0.6; u.uHeat.value = this.heat; u.uTime.value = G.time.now; u.uTip.value = 1 - s.tipZone;
 
@@ -148,6 +144,13 @@ export class Sword {
     this.trail.life = F ? 0.28 : 0.22;
     if (trail) { this.addTrail(this.trail, t0, this.ang, 0, L); if (s.back > 0 && this.swing) this.addTrail(this.trail2, t0, this.ang, Math.PI, L * s.back); }
     this.trail.update(dt); this.trail2.update(dt);
+  }
+
+  /** 光剑停住时分成两道光，各压着一条判定线：照着剑身再画一份，几何和材质都借它的 */
+  fork(ang) {
+    let t = this.twin; const m = this.mesh, g = m.group; if (ang === null) { if (t) t.visible = false; return; }
+    if (t?.userData.of !== m.blade) { if (t) this.G.view.scene.remove(t); t = this.twin = new THREE.Group(); t.rotation.order = 'YXZ'; t.userData.of = m.blade; for (const c of g.children) if (c !== m.hilt) c.traverse((o) => { if (!o.isMesh || !c.visible) return; const q = new THREE.Mesh(o.geometry, o.material); q.frustumCulled = false; q.renderOrder = o.renderOrder; q.castShadow = o.castShadow; q.layers.enable(1); t.add(q); }); this.G.view.scene.add(t); }
+    t.visible = g.visible; t.position.copy(g.position); t.rotation.set(this.pitch, ang, 0);
   }
 
   addTrail(tr, a0, a1, off, L) {

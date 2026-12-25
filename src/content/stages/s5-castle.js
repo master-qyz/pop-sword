@@ -16,7 +16,7 @@ export default {
     glowA: 0.8, motes: { kind: 'ember', n: 280, c: [0xff7a3a, 0xffb84a, 0xff4a7a], vel: [0.9, 1.7, 0.4], size: 0.16, h: 14, sway: 1.5 },
   },
   // 地面压得暗而素：砖缝淡、毯子不用红，怪和红圈才跳得出来
-  ground: { style: 'flag', top: 0x5c4f8e, top2: 0x544784, top3: 0x675a9a, edge: 0x453a72, rim: 0xa08cd8, side: 0x4e3a86, side2: 0x33225e, deep: 0x7a2668, path: 0x3b2f80, path2: 0xd8a040, wob: 0.12, water: 0xff7a2a, water2: 0xffb030, foam: 0xfff0a0, tile: 0x6f61a6, tile2: 0x645698, accent: 0xd8a040 },
+  ground: { style: 'flag', top: 0x5c4f8e, top2: 0x544784, top3: 0x675a9a, edge: 0x453a72, rim: 0xa08cd8, side: 0x4e3a86, side2: 0x33225e, deep: 0x7a2668, path: 0x3b2f80, path2: 0xd8a040, wob: 0.12, water: 0x4a1238, water2: 0x340a2c, foam: 0xd8502a, tile: 0x6f61a6, tile2: 0x645698, accent: 0xd8a040 },
   grass: { n: 1500, shape: 'shard', c0: 0x3a2060, c1: 0xc858b0, c2: 0xff8a5a, h: 0.9 },
   // 蓄力更久、封顶更高：这一剑要够得着月亮
   finisher: { time: 6, auto: 0.5, tap: 0.1, cap: 99999, after: 6.2, pitch: 0.24 },
@@ -27,8 +27,8 @@ export default {
     const g = w.rng, G = w.G;
     // 长毯中轴 + 东西横道
     w.path([[0, 68], [0, 40], [0, 9]], 5); w.path([[0, -9], [0, -30], [0, -47]], 5); w.path([[-9, 0], [-30, 0], [-46, 0]], 3.4); w.path([[9, 0], [30, 0], [46, 0]], 3.4); w.plaza(0, 0, 10.5); w.plaza(-48, 0, 6); w.plaza(48, 0, 6);
-    // 熔池
-    w.pool(-26, 24, 5); w.pool(-31, 28, 3.6); w.pool(28, -20, 5); w.pool(33, -24, 3.4); w.pool(24, 34, 4);
+    // 熔岩沟：暗红的一条条，只有边上一线亮。别画成又圆又亮的一摊，跟红圈抢眼
+    for (const L of [[[-22, 31], [-27, 29], [-31, 31], [-36, 28]], [[27, -26], [31, -24], [35, -27]], [[20, 38], [25, 36], [30, 38]]]) for (const [i, [x, z]] of L.entries()) w.pool(x, z, i % 2 ? 2.4 : 3);
     w.addProp('idol', 0, -53, { rot: 0, scale: 1, grade: 1 }); w.addProp('watch', -51.5, 0, { rot: 1.57, scale: 1.05 }); w.addProp('watch', 51.5, 0, { rot: -1.57, scale: 1.05 }); w.addProp('watch', 33, 45, { rot: -2.5, scale: 1 });
     // 内城墙：北面两翼 + 四角塔楼，留出中门与侧门
     for (const s of [-1, 1]) {

@@ -49,8 +49,10 @@ export class Hud {
     if (this.hearts.length !== max) { this.r.hearts.innerHTML = Array.from({ length: max }, () => `<span>${icon('heart')}</span>`).join(''); this.hearts = [...this.r.hearts.children]; this.hpShown = -1; }
     this.hearts.forEach((n, i) => { const full = i < hp, was = i < this.hpShown; setCls(n, 'gone', !full); if (this.hpShown < 0 || full === was) return; if (full) anim(n, POP, 350); else { const f = h(`<i>${icon('heart')}</i>`); n.append(f); const a = anim(f, [{ transform: 'scale(1.7)', opacity: 1 }, { transform: 'translateY(1rem) scale(1.3) rotate(14deg)', opacity: 1, offset: 0.35 }, { transform: 'translateY(6rem) scale(.8) rotate(40deg)', opacity: 0 }], 800, { easing: 'ease-in', fade: true }); if (a) a.onfinish = () => f.remove(); else f.remove(); } }); this.hpShown = hp; // 掉的那颗心当场砸下去
   }
+  /** 头一回玩、手还没放上来：摇杆自己来回推着，直到他推了为止 */
+  beckon() { const G = this.G, on = G.game.idle && G.input.stick.id === null, r = this.r; setCls(r.stick, 'call', on); if (on) r.knob.style.transform = `translate(${(Math.sin(G.time.real * 3.2) * 34).toFixed(1)}px,0)`; else if (this.called) r.knob.style.transform = ''; this.called = on; }
   update(dt) {
-    const G = this.G, r = this.r, h = G.hero, D = G.director, sw = G.sword; if (!G.run || !this.def) return;
+    this.beckon(); const G = this.G, r = this.r, h = G.hero, D = G.director, sw = G.sword; if (!G.run || !this.def) return;
     if (h.hp !== this.hpShown || h.maxHp !== this.hearts.length) this.drawHearts(h.hp, h.maxHp);
     const boss = D.boss && D.boss.alive && !D.boss.dying ? D.boss : null, late = D.stage >= this.def.segs.length; setCls(r.boss, 'on', !!boss); setCls(r.steps, 'on', !boss);
     if (boss) {

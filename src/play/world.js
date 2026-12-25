@@ -336,6 +336,11 @@ export class World {
     uNear.value = this.G.finisher?.on ? Math.max(5, d - 9) : 5; // 演出低机位：镜头与主角之间不留遮挡
   }
 
+  /** 停住划线：挡着盘子的几样东西缩进地里（k 1 原样 → 0 缩没；停住时 update 不跑，自己送去画）。不给 k 就是时间恢复了，弹回来 */
+  tuck(list, k) {
+    for (const p of list) if (p.alive) { if (k !== undefined) p.batch.setMatrix(p.i, M.multiplyMatrices(p.m, K.makeScale(k, k, k))); else { p.pop = 0; if (!this.popping.includes(p)) this.popping.push(p); } } if (k !== undefined) for (const b of this.statics.values()) b.flush();
+  }
+
   // ———————————— 草地与小花 ————————————
   /** g: { n, c0 根色, c1 尖色, c2 点缀色, h, shape:'blade'|'shard' }；再用 addFlora 叠加一层花 */
   buildGrass(g, rng) { this.grass = new Grass(this, g, rng); }

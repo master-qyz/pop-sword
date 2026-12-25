@@ -74,9 +74,9 @@ const buildMound = () => merge([
 const PARTS = { seg: () => buildSeg(false), bare: () => buildSeg(true), skull: buildSkull, jaw: buildJaw, lids: buildLids, tail: buildTail, eyes: buildEyes, eyesX: buildEyesX, mound: buildMound };
 const cache = {}, geo = (n) => (cache[n] ??= PARTS[n]());
 
-/** 趴下时身子瘫成一个弯弯绕，头搭在最前面冲着勇者。从头到尾的走向 [x, z]，盘心为原点 */
+/** 趴下时身子横着瘫成一个扁扁的弯弯绕，头搭在最前面冲着勇者，从头到尾都在画面里。从头到尾的走向 [x, z]，盘心为原点 */
 const LAY = (() => {
-  const c = new THREE.CatmullRomCurve3([[0, 1.5], [0, -0.1], [-1.4, -0.7], [-3.1, -0.1], [-3.9, -1.1], [-2.9, -2.1], [-1, -2.2], [1.1, -2.1], [3, -2.2], [4, -1.1], [3.1, -0.1], [2.3, 0.9], [3.1, 1.9], [4.6, 1.9]].map(([x, z]) => new THREE.Vector3(x, 0, z))), L = c.getLength();
+  const c = new THREE.CatmullRomCurve3([[0, 2.2], [0, 0.9], [-1.3, 0.5], [-3.2, 1.1], [-4.7, 0.4], [-4.3, -1], [-2.6, -1.3], [-0.6, -1.1], [1.4, -1.3], [3.4, -1.1], [4.9, -0.2], [4.2, 1.1], [2.5, 0.9], [2.4, 2.3], [4, 2.6]].map(([x, z]) => new THREE.Vector3(x, 0, z))), L = c.getLength();
   return (d) => { const u = Math.min(1, d / L), p = c.getPointAt(u), t = c.getTangentAt(u), e = Math.max(0, d - L); return { x: p.x + t.x * e, z: p.z + t.z * e, a: angOf(-t.x, -t.z) }; };
 })();
 
@@ -149,7 +149,7 @@ export class Sandworm extends Boss {
         if (st < w && Math.random() < dt * 24) { const a = rand(TAU), r = 4.5 * K; G.fx.burst(this.x + Math.sin(a) * r, 1.5, this.z + Math.cos(a) * r, { n: 1, colors: this.dirt, ang: a + Math.PI, spread: 0.1, speed: [9 * K, 13 * K], up: [2, 5], size: [0.2, 0.4], shape: 2, g: 6, life: [0.3, 0.45] }); }
         if (st > w && this.n > 0 && (this.fire -= dt) <= 0) {
           this.fire = 0.52 / fast; this.n--; this.jaw = 1.4; const N = 5 + Math.min(2, this.hard), q = Math.sqrt(K), wide = 0.95, off = this.n % 2 ? wide / (N - 1) / 2 : 0, x = this.x + Math.sin(this.yaw) * 1.6 * K, z = this.z + Math.cos(this.yaw) * 1.6 * K; G.audio.play('spit', { x: this.x });
-          for (let i = 0; i < N; i++) G.shots.fire({ x, z, y: 1.1, ang: this.yaw - wide / 2 + wide * i / (N - 1) + off, speed: 9 * q, r: 0.42 * q, scale: 1.1 * q, spin: 7, arch: 'wormspit', color: 0xff5a86, life: 6 });
+          for (let i = 0; i < N; i++) G.shots.fire({ x, z, y: 1.1, ang: this.yaw - wide / 2 + wide * i / (N - 1) + off, speed: (7.6 + this.hard * 1.7) * q, r: 0.42 * q, scale: 1.1 * q, spin: 7, arch: 'wormspit', color: 0xff5a86, life: 6 });
         }
         if (!this.n && this.fire < -0.6) this.rest(); else if (!this.n) this.fire -= dt;
         break;
@@ -189,11 +189,11 @@ export class Sandworm extends Boss {
   /** 瞄准一条直线：前面有石头就画到石头为止 */
   lunge() {
     const K = this.gk, a = this.dir = this.toHero(), q = this.track(a, clamp(this.distHero() + 7 * K, 11 * K, 60), 1.3 * K); this.wall = q.prop; this.run = Math.max(q.prop ? q.d - 0.6 * K : q.edge ? q.d - 3 : q.d, 2); this.w = this.W(0.9); this.ax = this.x; this.az = this.z;
-    this.warn('line', this.x, this.z, { len: this.run + 1.5 * K, ang: a, half: 1.5 * K, life: this.w }); this.set('aim'); this.G.audio.play('charge', { x: this.x });
+    this.bar('line', this.x, this.z, { len: this.run + 1.5 * K, ang: a, half: 1.5 * K, life: this.w }); this.set('aim'); this.G.audio.play('charge', { x: this.x });
   }
   /** 冲到头：前面真有石头就撞懵，没有就咬个空 */
   bonk() {
-    const G = this.G, w = this.wall?.alive ? this.wall : null, K = this.gk; this.wall = null; if (!w) { G.audio.play('bite', { x: this.x }); G.view.shake(0.25); this.set('gulp'); return; }
+    const G = this.G, w = this.wall?.alive ? this.wall : null, K = this.gk; this.wall = null; this.unbar(); if (!w) { G.audio.play('bite', { x: this.x }); G.view.shake(0.25); this.set('gulp'); return; }
     if (!w.def.landmark) G.world.cutProp(w, this.dir, { kind: 'blast' }); G.view.shake(0.8); G.audio.play('slam', { x: this.x }); G.fx.ring(this.x, this.z, 5 * K, { color: 0xffffff, life: 0.4 }); G.fx.dust(this.x, 0.4, this.z, 14, 1.6 * K, this.dirt[1]); this.left = 0; this.set('dazed'); this.st = 0.6; this.expose(2.4 - this.hard * 0.15);
   }
   go(v, dt) {

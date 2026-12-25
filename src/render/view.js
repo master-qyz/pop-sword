@@ -4,6 +4,9 @@ import { shared } from './toon.js';
 import { lod } from './batch.js';
 import { clamp, damp, smooth } from '../core/util.js';
 
+const PITCH = 0.98;           // 打的时候的俯角（弧度，约 56°）
+const SIDE = [[1, 0, 0.97], [-1, 0, 0.97], [0, 1, 1], [0, -1, 1], [1, -1, 1.35], [-1, -1, 1.35]]; // 画面右、左、上、下四条边，加上底下两个角（摇杆、闪）
+
 export class View {
   constructor(G, canvas) {
     this.G = G;
@@ -27,12 +30,13 @@ export class View {
     this.focus = new THREE.Vector3(); this.pull = { x: 0, z: 0 };
     this.dist = 24;
     this.zoom = 1;            // 额外缩放（演出 / 冲击）
-    this.pitch = 0.98;        // 俯角（弧度，约 56°）
+    this.pitch = PITCH;
     this.yaw = 0;
     this.trauma = 0;
     this.kick = new THREE.Vector3();
     this.punch = 0;
     this.override = null;     // { x,y,z, dist, pitch, yaw, k } 演出镜头
+    this.lens = { x: 0, z: 0, d: 24 }; // 打的时候镜头对着离主角多远的地方、镜头多远，edge() 用
     this.fogK = [1.35, 3.4];
     this.quality = 1;
     this.top = 1; this.prev = 0; this.resetAdapt(); // 自适应画质的统计窗
@@ -78,17 +82,19 @@ export class View {
     const aspectK = clamp(1.25 / this.camera.aspect, 1, 1.75);
     const o = this.override;
     // 镜头多远按这一站定死，不跟着剑长缩放：剑长了，看着就是更长
-    let tx = hero.x, tz = hero.z, ty = 0.8, td = cam0 * aspectK, tp = 0.98, tyaw = 0, k = 5;
+    let tx = hero.x, tz = hero.z, ty = 0.8, td = cam0 * aspectK, tp = PITCH, tyaw = 0, k = 5;
     if (!o) {
       const look = Math.min(3 + len * 0.22, 9);
       tz += wide * 0.12; // 画面中心往下挪一点，朝下砍时剑尖不压在底部界面后面
-      if (this.camera.aspect < 1) td = Math.max(td, (wide * 1.15 + 2) / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect)); // 竖屏按左右宽度补
+      const tan = Math.tan(this.camera.fov * Math.PI / 360), small = Math.min(1, Math.min(innerWidth, innerHeight) / 820);
+      if (this.camera.aspect < 1) td = Math.min(Math.max(td, (wide * 1.15 + 2) / (tan * this.camera.aspect)), 0.52 * (def?.heroK ?? 1) * innerHeight / (tan * 41 * small)); // 竖屏按左右宽度补；但主角不能小过四十像素（手机按屏幕比例折算），宁可剑尖略出画面
+      else if (small < 0.6) td *= 0.88; // 手机横屏，两边空得很，凑近一点
       if (sword.finale) td = Math.max(td, sword.shown * 2.6);
       if (this.G.input.mode === 'mouse' && hero.aimAng !== undefined && this.G.input.attack) { tx += Math.sin(hero.aimAng) * look * 0.3; tz += Math.cos(hero.aimAng) * look * 0.3; }
       tx += hero.vx * 0.16; tz += hero.vz * 0.16;
       // Boss 战往 Boss 那边让一让；它在上方时多让些，不然脑袋顶在血条后面。慢慢跟，它一冲镜头别跟着甩
       const b = this.G.director.boss, on = b?.alive && !b.dying, bx = on ? b.x - hero.x : 0, bz = on ? b.z - hero.z : 0, q = Math.min(1, td * 0.42 / (Math.hypot(bx, bz) || 1));
-      this.pull.x = damp(this.pull.x, bx * q * 0.24, 2, dt); this.pull.z = damp(this.pull.z, bz * q * (bz < 0 ? 0.45 : 0.18), 2, dt); tx += this.pull.x; tz += this.pull.z;
+      this.pull.x = damp(this.pull.x, bx * q * 0.24, 2, dt); this.pull.z = damp(this.pull.z, bz * q * (bz < 0 ? 0.45 : 0.18), 2, dt); tx += this.pull.x; tz += this.pull.z; if (!sword.finale) { const L = this.lens; L.x = this.pull.x; L.z = wide * 0.12 + this.pull.z; L.d = td; }
     } else {
       tx = o.x ?? tx; ty = o.y ?? ty; tz = o.z ?? tz; td = o.dist ?? td; tp = o.pitch ?? tp; tyaw = o.yaw ?? 0; k = o.k ?? 5;
     }
@@ -154,6 +160,17 @@ export class View {
     const size = q > 0.9 ? 2048 : q > 0.6 ? 1024 : 512;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.resize();
+  }
+
+  /**
+   * 主角朝 a 这个方向，走多远就出了画面看得清的那块（扣掉底下的剑栏、顶上的小点、两个角上的摇杆和闪）。
+   * 刷怪、远程怪站位都拿它封顶：剑比屏幕长的时候，怪就该在剑里面，不能蹲在画面外
+   */
+  edge(a) {
+    const L = this.lens, u = this.G.ui?.u ?? 16, asp = this.camera.aspect, ky = Math.tan(this.camera.fov * Math.PI / 360), kx = ky * asp, s = Math.sin(a), c = Math.cos(a), sp = Math.sin(PITCH), cp = Math.cos(PITCH), low = 1 - 10.4 * u / innerHeight, top = 1 - (asp < 1 ? 12.4 : 6.4) * u / innerHeight;
+    const x0 = -L.x / kx, x1 = s / kx, y0 = (L.z * sp - 0.8 * cp) / ky, y1 = -c * sp / ky, d0 = L.d + 0.8 * sp + L.z * cp, d1 = -c * cp; let t = 60; // 屏幕上的横、竖和离镜头多远，都是走出去的米数的一次式
+    for (let i = 0; i < 6; i++) { const m = SIDE[i], k = i === 2 ? top : i === 3 ? low : m[2], v = m[0] * x1 + m[1] * y1 - k * d1; if (v > 1e-6) t = Math.min(t, (k * d0 - m[0] * x0 - m[1] * y0) / v); }
+    return Math.max(2, t);
   }
 
   /** 世界坐标 → 屏幕 CSS 像素 */

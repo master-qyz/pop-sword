@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { merge, sph, cone, rbox, cyl, ico, tor, lathe, ext } from '../../render/geo.js';
 import { ai } from '../../play/enemies.js';
-import { TAU, angOf, damp, ease, rand, randSign } from '../../core/util.js';
+import { TAU, angOf, clamp, damp, ease, rand, randSign } from '../../core/util.js';
 import { ahead, at, bite, every, first, inAim, inside, lob, lurk, pace, rig, telegraph } from './kit.js';
 
 const EYE = 0x24123f, W = 0xffffff, PI = Math.PI;
@@ -78,7 +78,7 @@ const moon = () => [
 
 export function register(arch) {
   arch.define('snowman', () => merge(snowman()), { max: 90, cut: W });
-  arch.define('snowball', () => merge([{ g: sph(1, 14, 9), c: 0x6fa4ff, ct: W }, { g: sph(0.3, 6, 5), c: W, p: [0.55, 0.62, 0.3] }, { g: sph(0.22, 6, 5), c: W, p: [-0.6, 0.55, 0.35] }, { g: sph(0.24, 6, 5), c: 0xa8c8ff, p: [0.1, -0.1, 0.92] }]), { max: 40, cut: W });
+  arch.define('snowball', () => merge([{ g: sph(1, 14, 9), c: 0x6fa4ff, ct: W }, { g: sph(0.3, 6, 5), c: W, p: [0.55, 0.62, 0.3] }, { g: sph(0.22, 6, 5), c: W, p: [-0.6, 0.55, 0.35] }, { g: sph(0.24, 6, 5), c: 0xa8c8ff, p: [0.1, -0.1, 0.92] }, { g: tor(0.96, 0.13, 5, 16), c: HOT, r: [PI / 2, 0, 0] }]), { max: 40, cut: W });
   arch.define('swordling', () => merge(swordSpirit()).scale(1.3, 1.3, 1.3), { max: 120, cut: 0xb8fff4 });
   arch.define('swordbead', () => { const g = merge(swordBead()), R = new THREE.Matrix4().makeRotationX(-0.85); g.applyMatrix4(R); g.attributes.aSmooth.applyMatrix4(R); g.computeBoundingBox(); const b = g.boundingBox; g.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2); g.computeBoundingBox(); return g; }, { max: 40, cut: 0xb8fff4 });
   arch.define('moonshot', () => merge(moon()), { max: 30, cut: W, shadow: false });
@@ -87,15 +87,6 @@ export function register(arch) {
   arch.define('magestaff', () => merge(mageStaff()), { max: 60, shadow: false });
   arch.define('iceflake', () => merge(flake()), { max: 60, cut: W });
 }
-
-/** 手里举着的、飞在半空的都算一个红圈：这一站最多亮几个，就最多几只一起出手；own 只数同一种的，最多占一半。
- *  再隔开半秒：一个接一个来躲得开，两三个叠着来只能挨着 */
-let last = 0;
-const room = (G, own) => {
-  const now = G.run.time, max = G.stage.def.reds ?? 4; if (now >= last && now - last < 0.5) return false;
-  let n = 0, m = 0; for (const e of G.enemies.list) if (e.warn || e.state === 'wind') { n++; if (e.id === own) m++; } for (const s of G.shots.list) if (s.warn) { n++; if (s.by?.id === own) m++; }
-  if (n >= max || m >= Math.ceil(max / 2)) return false; last = now; return true;
-};
 
 // ———————————— 雪人 ————————————
 const BALL = 0.62; // 雪球的半径（按个头算）
@@ -124,7 +115,7 @@ const MAGE = [
 ];
 
 export const defs = {
-  // 左摇右晃地凑过来，走几步就举起一颗大雪球高高抛过来：盯着地上的红圈躲
+  // 左摇右晃地凑过来，走几步就举起一颗大雪球高高抛过来。两个一组：头一个砸脚下，搭档过半秒砸你要跑去的地方，别闷头往一边跑
   snowman: {
     id: 'snowman', name: '雪人', hp: 18, speed: 2.8, r: 0.62, h: 1.8, coin: 1, color: 0xdff1ff, juice: W, weight: 1.1,
     init(e, G) { e.cd = first(G, 0.5, 1.8); e.ball = 0; rig(e, 'snowman', SNOWMAN); },
@@ -133,14 +124,15 @@ export const defs = {
       if (e.state === 'wind') {
         const p = Math.min(1, e.st / 0.5); e.ball = ease.outBack(p); e.yOff = 0; e.tiltZ = Math.sin(e.st * 24) * 0.05 * p; e.tiltX = -0.3 * p; e.squash = 1 - 0.2 * p; e.sqV = 0;
         if (e.st > 0.65) {
-          const k = e.scale, o = ahead(G, rand(0, 0.5)); ai.set(e, 'idle'); e.ball = 0; e.squash = 1.4; e.tiltX = 0.5; e.cd = rand(3.2, 4.8); G.audio.play('spit', { x: e.x });
+          const k = e.scale, h = G.hero, still = Math.hypot(h.vx, h.vz) < 2, o = ahead(G, e.late ? clamp(0.7 + d * 0.035, 0.8, 1.35) * (G.stage.def.wind ?? 1) : 0); // 搭档那颗算好落地时你跑到哪
+          if (e.late && still) { o.x += Math.sin(a) * 2.6 * k; o.z += Math.cos(a) * 2.6 * k; } ai.set(e, 'idle'); e.late = false; e.ball = 0; e.squash = 1.4; e.tiltX = 0.5; e.cd = rand(3.8, 5.4); G.audio.play('spit', { x: e.x });
           lob(G.shots.fire({ x: e.x, z: e.z, y: 2.5 * k, arch: 'snowball', scale: BALL * k, spin: 5, color: 0xdff1ff }), o.x, o.z, 1.5 * k, G, (x, z, r) => splash(x, z, r, G));
         }
         return;
       }
       e.tiltX = damp(e.tiltX, 0, 7, dt);
       if (d > G.sword.reach * 0.55 + e.r) { ai.walk(e, e.def.speed * (d > 14 ? 1.7 : 1), dt); ai.hop(e, 2.8, 0.2, dt); e.tiltZ *= 1.7; } else { e.yOff = damp(e.yOff, 0, 12, dt); e.tiltZ = Math.sin(e.t * 2.4) * 0.09; }
-      if (e.cd <= 0) { if (inAim(G, d, 9) && room(G, 'snowman')) ai.set(e, 'wind'); else e.cd = rand(0.15, 0.4); }
+      if (e.cd <= 0) { if (inAim(G, d, 9)) { ai.set(e, 'wind'); if (!e.late) { const q = G.enemies.list.find((u) => u !== e && u.id === 'snowman' && u.state === 'idle' && inAim(G, ai.distHero(u, G), 9)); if (q) { q.late = true; q.cd = 0.5; } } } else e.cd = rand(0.15, 0.4); }
     },
   },
 
@@ -155,11 +147,11 @@ export const defs = {
         if (e.st >= T) { e.warn = null; ai.set(e, 'chop'); e.tiltX = 0.75; e.yOff = 0.6 * k; e.squash = 0.7; G.audio.play('wave', { x: e.x, vol: 0.6 }); slash(e, G, e.len, e.half, e.v); } // 红条等月牙飞完才灭
       } else if (e.state === 'chop') { e.tiltX = damp(e.tiltX, 0, 6, dt); e.tiltZ = 0; if (e.st > 0.5) { ai.set(e, 'idle'); e.orb = angOf(e.x - h.x, e.z - h.z); e.side = randSign(); } }
       else {
-        const R = Math.max(4.2, G.sword.reach * 0.8) + Math.sin(e.t * 1.3) * 0.9 * k; e.orb += e.side * dt * 5 * k ** 0.6 / Math.max(5, d); const dx = h.x + Math.sin(e.orb) * R - e.x, dz = h.z + Math.cos(e.orb) * R - e.z, l = Math.hypot(dx, dz), v = Math.min(l * 3.5, e.def.speed * k ** 0.5 * (d > R + 5 ? 1.5 : 1));
+        const R = Math.min(G.view.edge(e.orb) - 1.5, Math.max(4.2, G.sword.reach * 0.8) + Math.sin(e.t * 1.3) * 0.9 * k); e.orb += e.side * dt * 5 * k ** 0.6 / Math.max(5, d); const dx = h.x + Math.sin(e.orb) * R - e.x, dz = h.z + Math.cos(e.orb) * R - e.z, l = Math.hypot(dx, dz), v = Math.min(l * 3.5, e.def.speed * k ** 0.5 * (d > R + 5 ? 1.5 : 1));
         if (l > 0.05) { e.x += dx / l * v * dt; e.z += dz / l * v * dt; ai.turn(e, l > 0.8 ? angOf(dx, dz) : e.orb + e.side * PI / 2, 6, dt); }
         e.tiltZ = damp(e.tiltZ, -e.side * 0.5, 5, dt); e.tiltX = damp(e.tiltX, Math.sin(e.t * 2.6) * 0.12, 9, dt); e.yOff = damp(e.yOff, (0.9 + Math.sin(e.t * 3.1) * 0.18) * k, 8, dt);
         if (e.cd <= 0) {
-          if (!inAim(G, d, 9) || !room(G, 'swordling')) { e.cd = rand(0.15, 0.4); return; }
+          if (!inAim(G, d, 9)) { e.cd = rand(0.15, 0.4); return; }
           const o = ahead(G, 0.3), W0 = G.stage.def.wind ?? 1; e.cd = rand(2.4, 3.8); ai.set(e, 'wind'); e.ang = angOf(o.x - e.x, o.z - e.z); e.half = 0.62 * k; e.len = Math.max(9 * k ** 0.5, d + 4 * k); e.v = 26 * k ** 0.5;
           telegraph(e, G, 'line', { len: e.len, ang: e.ang, half: e.half, life: T + e.len / e.v / W0 }); G.audio.play('charge', { x: e.x, vol: 0.6 });
         }
@@ -181,7 +173,7 @@ export const defs = {
       }
       e.yOff = damp(e.yOff, (0.22 + Math.sin(e.t * 2.6) * 0.1) * k, 8, dt); e.tiltX = damp(e.tiltX, 0, 6, dt); e.tiltZ = damp(e.tiltZ, -e.side * 0.14, 5, dt); if (Math.random() < dt * 0.25) e.side = -e.side;
       const v = d > far + 0.5 ? (d > far + 5 ? 1.7 : 1) : d < far * 0.5 ? -0.6 : 0; if (v) ai.walk(e, e.def.speed * v, dt, a); ai.walk(e, 1.2, dt, a + e.side * PI / 2);
-      if (e.cd <= 0) { if (inAim(G, d, far) && room(G, 'icemage')) ai.set(e, 'wind'); else e.cd = rand(0.15, 0.4); }
+      if (e.cd <= 0) { if (inAim(G, d, far)) ai.set(e, 'wind'); else e.cd = rand(0.15, 0.4); }
     },
   },
 };

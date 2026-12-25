@@ -15,7 +15,7 @@ export class Shots {
    * o: { x, z, y, ang, speed, r, dmg, color, life, arch(可选自定义原型), spin, friendly, pierce, onHit(target), onEnd(s), homing, accel, solid(不可斩), air:true（抛物线，空中不碰主角） }
    */
   fire(o) {
-    const s = { y: 0.9, r: 0.25, dmg: 1, life: 4, speed: 8, color: 0xff5aa0, t: 0, hits: null, ...o };
+    const s = { y: 0.9, r: 0.25, dmg: 1, life: 4, speed: 8, color: 0xff2f5f, t: 0, hits: null, ...o };
     if (!this.colors.has(s.color)) this.colors.set(s.color, new THREE.Color(s.color));
     s.c = this.colors.get(s.color);
     if (!s.friendly) s.by ??= this.G.enemies.acting;

@@ -5,7 +5,7 @@ import { SH } from '../../render/fx.js';
 import { TAU, clamp, ease, rand, randSign } from '../../core/util.js';
 import { ahead, bite, every, first, inAim, inside, lurk, pace, prop, span, telegraph, unwarn } from './kit.js';
 
-const EYE = 0x24123f, W = 0xffffff, H = Math.PI / 2;
+const HOT = 0xff2f5f, EYE = 0x24123f, W = 0xffffff, H = Math.PI / 2;
 const both = (f) => [f(-1), f(1)];
 
 // ———————————— 仙人球 ————————————
@@ -30,8 +30,8 @@ const cactusGeo = () => merge([
   { g: sph(0.11, 7, 5), c: 0x5a1f3f, p: [0, CY + 0.14, 0.64], r: [-0.3, 0, 0], s: [1.1, 1, 0.5] },
   ...both((k) => ({ g: sph(0.1, 6, 4), c: 0xff8fa8, p: [k * 0.36, CY + 0.2, 0.52], s: [1, 0.6, 0.5] })),
 ]);
-/** 地里顶出来的一丛 */
-const thornGeo = () => merge([[0, 0, 0.3, 1.5, 0, 0], [0.34, 0.1, 0.2, 0.95, 0.1, -0.42], [-0.32, 0.14, 0.2, 1.05, 0.12, 0.4], [0.05, -0.32, 0.18, 0.8, -0.45, 0]].map(([x, z, r, h, rx, rz]) => ({ g: cone(r, h, 5), c: 0x127a4c, ct: 0xc8ff7a, p: [x, h / 2 - 0.15, z], r: [rx, 0, rz], flat: true })));
+/** 地里顶出来的一丛：根是暗红、尖是白的，和自己人那排棕石刺分开 */
+const thornGeo = () => merge([[0, 0, 0.3, 1.5, 0, 0], [0.34, 0.1, 0.2, 0.95, 0.1, -0.42], [-0.32, 0.14, 0.2, 1.05, 0.12, 0.4], [0.05, -0.32, 0.18, 0.8, -0.45, 0]].map(([x, z, r, h, rx, rz]) => ({ g: cone(r, h, 5), c: 0xd80e3a, ct: 0xffc0c8, p: [x, h / 2 - 0.15, z], r: [rx, 0, rz], flat: true })));
 
 // ———————————— 骷髅兵 ————————————
 const BONE = 0xe9dcc4, BONE2 = 0xffffff, SASH = 0x2f9e2a, SASH2 = 0x8ff04e;
@@ -76,7 +76,7 @@ const scorpionGeo = (tail) => merge([
 ]);
 /** 飞出去的那条尾巴，针尖朝下 */
 const stingerGeo = () => merge([
-  { g: cone(0.34, 1.1, 7), c: 0xfff6b0, ct: 0xffe14a, p: [0, 0.35, 0], r: [Math.PI, 0, 0] }, { g: sph(0.52, 10, 8), c: 0x8a3cff, ct: 0xe6ccff, p: [0, 1.2, 0] },
+  { g: cone(0.34, 1.1, 7), c: 0xffd0d8, ct: HOT, p: [0, 0.35, 0], r: [Math.PI, 0, 0] }, { g: sph(0.52, 10, 8), c: 0x8a3cff, ct: 0xe6ccff, p: [0, 1.2, 0] },
   ...[[1.85, 0.4], [2.4, 0.35], [2.9, 0.3], [3.32, 0.24]].map(([y, r], i) => ({ g: sph(r, 9, 7), c: 0x5a2bb8, ct: 0xb07aff, p: [Math.sin(i * 0.9) * 0.14, y, 0] })),
 ]);
 
@@ -111,12 +111,12 @@ export function register(arch) {
 // ———————————— 出手 ————————————
 /** 主角踩没踩在从 (x,z) 朝 a 去的长条里 */
 const onBar = (G, x, z, a, len, half) => { const h = G.hero, r = h.r * h.scale * 0.4, dx = h.x - x, dz = h.z - z, f = dx * Math.sin(a) + dz * Math.cos(a); return f > -r && f < len + r && Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < half + r; };
-/** 地上顶出一排刺：从 (x,z) 朝 a 一路顶过去，隔 gap 一丛 */
-function thorns(G, x, z, a, len, k) {
-  const n = Math.max(2, Math.round(len / (1.15 * k)));
+/** 身边一圈全顶出刺来：从里往外冒，铺满半径 R 的红圈 */
+function thorns(G, x, z, R, k) {
+  const n = 22, a0 = rand(TAU);
   for (let i = 0; i < n; i++) {
-    const f = (i + 0.7) / n * len, wait = i * 0.022, s = prop(G, 'thornrow', x + Math.sin(a) * f, z + Math.cos(a) * f, { ang: rand(TAU), scale: 0.01, life: 0.6 + wait, hidden: true });
-    every(G, () => { const p = (s.t - wait) / 0.6; s.hidden = p <= 0; if (p > 0) s.scale = k * (p < 0.2 ? ease.outBack(p / 0.2) : p > 0.65 ? Math.max(0.01, 1 - (p - 0.65) / 0.35) : 1); return p >= 1; });
+    const f = Math.sqrt((i + 1.5) / (n + 1)) * R * 0.92, a = a0 + i * 2.4, wait = f / R * 0.12, s = prop(G, 'thornrow', x + Math.sin(a) * f, z + Math.cos(a) * f, { ang: rand(TAU), scale: 0.01, life: 0.6 + wait, hidden: true });
+    every(G, () => { const p = (s.t - wait) / 0.6; s.hidden = p <= 0; if (p > 0) s.scale = k * 1.15 * (p < 0.2 ? ease.outBack(p / 0.2) : p > 0.65 ? Math.max(0.01, 1 - (p - 0.65) / 0.35) : 1); return p >= 1; });
   }
 }
 /** 尾巴飞上天，等红圈满了扎在里头，再缩回去。e 半路被打断，尾巴就收回来，不伤人 */
@@ -183,19 +183,19 @@ export const defs = {
       e.scale *= 1.18; e.hp = e.maxHp; e.squash = 1.5; G.fx.burst(h.x, 1, h.z, { n: 6, colors: [VOID2, 0xffd0e8], ang: Math.atan2(e.x - h.x, e.z - h.z), spread: 0.4, speed: [4, 9], up: [2, 5], size: [0.2, 0.36], shape: SH.dot, life: [0.25, 0.4] });
     },
   },
-  // 一跳一跳挪近，憋足了往下一墩：红条底下顶出一排刺
+  // 一跳一跳挪近，憋足了往下一墩，身边一圈全顶出刺来：红圈是它的地盘，绕着走，或者趁它憋气先砍了
   cactus: {
-    id: 'cactus', name: '仙人球', hp: 26, speed: 2, r: 0.7, h: 1.8, coin: 2, color: 0x8fe86a, juice: 0xe6ffb0, weight: 3,
-    init(e, G) { G.arch.get('thornrow'); e.cd = first(G, 0.6, 2); },
+    id: 'cactus', name: '仙人球', hp: 26, speed: 3.6, r: 0.7, h: 1.8, coin: 2, color: 0x8fe86a, juice: 0xe6ffb0, weight: 3,
+    init(e, G) { G.arch.get('thornrow'); e.cd = first(G, 0.3, 1); },
     ai(e, dt, G) {
-      e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), a = ai.toHero(e, G), far = lurk(G), T = 0.95, half = 0.72 * e.scale;
+      e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), a = ai.toHero(e, G), R = Math.max(span(e, 2.6), G.sword.reach * 0.38), T = 0.95;
       if (e.state === 'wind') { // 蹲得越来越低，抖得越来越凶，蹦起来一墩
         const p = Math.min(1, e.st / T); e.squash = p < 0.8 ? 1 - 0.4 * ease.outQuad(p / 0.8) : 1.3; e.sqV = 0; e.tiltX = 0; e.tiltZ = Math.sin(e.st * 44) * 0.06 * p; e.yOff = p < 0.8 ? 0 : Math.sin((p - 0.8) / 0.2 * Math.PI) * 0.9 * e.scale;
-        if (p >= 1) { unwarn(e); ai.set(e, 'idle'); e.squash = 0.55; e.yOff = 0; e.cd = rand(2.6, 3.8); thorns(G, e.x, e.z, e.ang, e.L, e.scale); G.audio.play('slam', { x: e.x, vol: 0.4 }); G.view.shake(0.08); if (onBar(G, e.x, e.z, e.ang, e.L, half)) G.hero.hurt(1, e.x, e.z); }
+        if (p >= 1) { unwarn(e); ai.set(e, 'idle'); e.squash = 0.55; e.yOff = 0; e.cd = rand(2.6, 3.8); thorns(G, e.x, e.z, e.R, e.scale); G.audio.play('slam', { x: e.x, vol: 0.4 }); G.view.shake(0.08); if (inside(G, e.x, e.z, e.R)) G.hero.hurt(1, e.x, e.z); }
         return;
       }
-      ai.turn(e, a, 4, dt); e.tiltX = 0; const v = d > far - 1 ? 1 : 0; if (v) { ai.walk(e, e.def.speed, dt); ai.hop(e, 2.6, 0.3, dt); } else { e.yOff = 0; e.tiltZ = Math.sin(e.t * 2.4) * 0.07; }
-      if (e.cd <= 0 && inAim(G, d, far)) { ai.set(e, 'wind'); e.ang = a; e.L = d + 2.4 * e.scale; telegraph(e, G, 'line', { ang: a, len: e.L, half, life: T }); }
+      ai.turn(e, a, 4, dt); e.tiltX = 0; if (d > R * 0.7) { ai.walk(e, e.def.speed, dt); ai.hop(e, 2.6, 0.3, dt); } else { e.yOff = 0; e.tiltZ = Math.sin(e.t * 2.4) * 0.07; }
+      if (e.cd <= 0 && d < R * 1.15) { ai.set(e, 'wind'); e.R = R; telegraph(e, G, 'circle', { r: R, life: T }); G.audio.play('charge', { x: e.x, vol: 0.4 }); }
     },
     pose: (e) => pace(e),
   },

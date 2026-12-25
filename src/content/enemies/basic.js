@@ -36,30 +36,32 @@ export function register(arch) {
 function spill(G, x, z, r) { G.fx.ring(x, z, r * 1.2, { color: 0xffe14a, life: 0.3 }); G.fx.burst(x, 0.3, z, { n: 10, colors: [0xffe14a, 0xffa02e, 0xfff0c0], speed: [2, 6], up: [3, 7], size: [0.14, 0.32], g: 18 }); G.audio.play('thud', { x, vol: 0.35, pitch: 1.4 }); if (inside(G, x, z, r)) bite(G, 'shroom', x, z); }
 
 export const defs = {
-  // 蹦着靠近，近了就蹲一下扑过来：红圈是落点，扑空了会摔懵一会儿
+  // 蹦着靠近，到了剑尖跟前就蹲一下，从剑身上头扑过来：红圈是落点，扑空了会摔懵一会儿。剑越长，扑得越远
   slime: {
     id: 'slime', name: '史莱姆', hp: 9, speed: 3.8, r: 0.55, h: 0.85, coin: 1, color: 0x5fb8ff, weight: 0.8,
     init(e, G) { e.cd = first(G, 0.6, 2.2); },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), R = 5.5 * e.scale;
-      if (d < R && e.cd <= 0 && G.enemies.canLeap(e)) { const o = ahead(G, 0.25); G.enemies.leap(e, o.x, o.z); return; }
+      if (d < lurk(G, R) + 1 && e.cd <= 0 && G.enemies.canLeap(e)) { const o = ahead(G, 0.25); G.enemies.leap(e, o.x, o.z); return; }
       if (e.state !== 'jump') { ai.turn(e, ai.toHero(e, G), 7, dt); e.yOff = 0; if (e.st > (e.hw ?? 0.2)) { ai.set(e, 'jump'); e.squash = 0.6; e.back = d < R * 0.45; } }
       else { const p = e.st / 0.42; e.yOff = Math.sin(Math.min(1, p) * Math.PI) * 0.75 * e.scale; ai.walk(e, e.def.speed * (e.back ? -0.6 : 1.7), dt); if (p >= 1) { ai.set(e, 'idle'); e.yOff = 0; e.squash = 0.62; e.hw = rand(0.12, 0.4); } }
     },
   },
+  // 一路小跑过来，快到跟前就边跑边抡棒子：圈跟着它走，得往后撤。后几站剑长了，它也跑得快，不然走不到跟前就没了
   goblin: {
     id: 'goblin', name: '哥布林', hp: 16, speed: 3.9, r: 0.45, h: 1.35, coin: 1, color: 0x8fd64a, juice: 0xff5a6e,
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt;
-      const d = ai.distHero(e, G), R = span(e, 1.9);
+      const d = ai.distHero(e, G), R = span(e, 1.9), v = e.def.speed * e.scale ** 0.6;
       if (e.state === 'wind') {
+        if (d > R * 0.5) { ai.turn(e, ai.toHero(e, G), 5, dt); ai.walk(e, v, dt); }
         e.tiltX = -0.35 * Math.min(1, e.st / 0.3); e.yOff = 0;
         if (e.st > 0.55) { unwarn(e); ai.set(e, 'hit'); e.tiltX = 0.6; if (inside(G, e.x, e.z, R)) G.hero.hurt(1, e.x, e.z); }
       } else if (e.state === 'hit') { e.tiltX *= Math.exp(-8 * dt); if (e.st > 0.45) { ai.set(e, 'idle'); e.cd = rand(0.8, 1.6); } }
       else {
         ai.turn(e, ai.toHero(e, G), 8, dt); e.tiltX = 0.12;
-        if (d > R - 0.4) { ai.walk(e, e.def.speed, dt); ai.hop(e, 3.4, 0.22, dt); }
-        else if (e.cd <= 0) { ai.set(e, 'wind'); telegraph(e, G, 'circle', { r: R, life: 0.55, follow: e }); }
+        if (d > R - 0.4) { ai.walk(e, v, dt); ai.hop(e, 3.4, 0.22, dt); }
+        if (d < R + v * 0.45 && e.cd <= 0) { ai.set(e, 'wind'); telegraph(e, G, 'circle', { r: R, life: 0.55, follow: e }); }
       }
     },
     pose: (e) => pace(e),

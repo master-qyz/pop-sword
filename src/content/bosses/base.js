@@ -2,11 +2,15 @@
 import * as THREE from 'three';
 import { TAU, angOf, clamp, damp, dampAng, dist2, rand } from '../../core/util.js';
 import { toonMat, toonMesh } from '../../render/toon.js';
-import { merge, ext } from '../../render/geo.js';
+import { merge, ext, sph, tor } from '../../render/geo.js';
+import { freeOwn } from '../../render/split.js';
 
 const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** 每个 Boss 在第 1～5 站的血量系数。整体血量在 islands.js 的 DEPTH.bossHp，这里只管这一只打起来该有多长 */
 const HP = { kingslime: [0.85, 0.75, 0.5, 0.4, 0.35], treant: [1.3, 0.82, 0.66, 0.44, 0.4], sandworm: [1.75, 1.3, 1.15, 0.95, 0.8], swordsaint: [1, 0.8, 0.68, 0.51, 0.45], demonking: [0.7, 0.7, 0.7, 0.68, 0.66] };
+
+/** 老大打出来的东西一律这个红，和自己人的九种颜色都不撞 */
+export const HOT = 0xff2f5f;
 
 let starGeo = null;
 const star = (r) => Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, q = i % 2 ? r * 0.46 : r; return [Math.sin(a) * q, Math.cos(a) * q]; });
@@ -54,14 +58,19 @@ export class Boss {
     this.mat = toonMat(); this.mats = [this.mat]; // 全身共享材质，便于整体闪白；另建的材质也放进 mats
     this.parts = []; this.t = 0; this.state = 'intro'; this.st = 0; this.alive = true; this.flash = 0;
     this.dying = false; this.openT = 0; this.openMax = 1; this.openCd = 0; this.downed = false; this.tears = 0; this.channel = false; this.body0 = 3; this.sites = []; this.seq = 0; this.hurt0 = 0;
-    this.warns = []; this.mark = new Mark(G);
+    this.warns = []; this.held = null; this.mark = new Mark(G);
+    if (!G.arch.has('hotball')) G.arch.define('hotball', () => merge([{ g: sph(1, 12, 9), c: HOT, ct: 0xff8098 }, { g: tor(0.96, 0.2, 6, 18), c: 0xffffff, r: [Math.PI / 2, 0, 0] }]), { max: 160, cut: 0xffd0dc, shadow: false }); // 红芯套一道白箍，压在什么地面、什么招上都认得出
   }
   get site() { return this.sites[this.tears % this.sites.length]; }
   topAt(v) { return v.set(this.x, this.body0 * this.gk * 1.6, this.z); }
   /** 趴着时身子铺开多大（半径，米）：停住划线时按它摆盘、判断线捅没捅到 */
   get lying() { return this.body0 * this.gk * (this.o.lying ?? 1); }
+  /** 趴着时整个身子往镜头这边挪 r 成（占 lying），头顶那条血条才压不着：返回组内坐标 */
+  slump(r) { const q = this.lying / this.gk * r; return { x: -q * Math.sin(this.ang), z: q * Math.cos(this.ang) }; }
   /** 前摇时长：越往后越短，但至少留出反应的工夫 */
   W(t) { return Math.max(Math.min(t, 0.42), t * this.windK); }
+  /** 红多大就给多少时间：至少够从正中间跑出去，再加 m 秒反应。越往后老大个子越大，光按 W 缩短会变成跑不掉 */
+  fair(t, r, m = 0.46 - this.depth * 0.05) { const G = this.G; return Math.max(this.W(t), (r + G.hero.r * G.hero.scale * 0.5) / (G.stats.speed * G.hero.girth) + m); }
   /** 开始一招：之后用 missed 判断这招有没有打着人 */
   stake() { this.hurt0 = this.G.run.hurts; }
   get missed() { return this.G.run.hurts === this.hurt0; }
@@ -75,6 +84,8 @@ export class Boss {
   /** 被打趴：一直晕到 wake()。子类用 onDown() 摆姿势 */
   down() { const G = this.G; this.downed = true; this.openT = this.openMax = 1e9; this.channel = false; this.y = 0; this.clearWarns(); this.onDown?.(); G.time.slow(0.25, 0.8); G.view.shake(0.8); G.audio.play('bosssplit', { x: this.x }); G.fx.dust(this.x, 0.2, this.z, 20, this.body0 * this.gk * 0.7); }
   wake() { if (!this.downed) return; this.downed = false; this.openT = 0; this.openCd = 6; this.onClose?.(); this.onWake?.(); }
+  /** 想让它掉 f 成血，真会掉几成（牌上写的就是这个数） */
+  bleedable(f) { return Math.min(f, this.frac); }
   /** 那一剑捅进来：掉 frac 这么多血，留一滴给下一刀，身上缺一块 */
   bleed(frac) {
     if (this.dying) return; const G = this.G, h = G.hero, s = this.sites.length ? this.site : null, a = angOf(h.x - this.x, h.z - this.z), p = s ? s.at.getWorldPosition(V) : this.topAt(V), x = p.x, y = p.y, z = p.z, k = this.gk;
@@ -82,7 +93,7 @@ export class Boss {
     const bit = G.arch.get('p_bit'), c0 = new THREE.Color(s?.chunk ?? this.o.color ?? 0xffffff), c1 = new THREE.Color(s?.color ?? 0xffffff); G.audio.play('tear', { x: this.x });
     for (let i = 0; i < 9; i++) { const q = (i ? rand(0.45, 0.9) : 1.9) * k, d = a + rand(-1.3, 1.3); M.compose(S.set(x, y, z), Q.setFromAxisAngle(UP, d), V.setScalar(q)); G.debris.toss(bit, M, { dir: d, vh: rand(4, 11) * Math.sqrt(k), vy: rand(6, 13), life: rand(1, 1.6), big: !i, color: (i % 2 ? c1 : c0).clone() }); }
     G.fx.burst(x, y, z, { n: 26, colors: [s?.color ?? 0xffffff, this.o.color ?? 0xffffff], r: 0.5 * k, ang: a, spread: 1.4, speed: [5, 16], up: [3, 12], size: [0.2, 0.55], shape: 2, g: 20 });
-    this.hp = Math.max(1, this.hp - this.maxHp * frac); this.flash = 1.3; this.onTear?.();
+    this.hp = Math.max(1, this.hp - this.maxHp * this.bleedable(frac)); this.flash = 1.3; this.onTear?.();
   }
   /** 注册一个可命中部位。p: { r, h, x, z, onHit(hit)->{blocked}?, mul(伤害倍率) } */
   part(p) {
@@ -114,9 +125,14 @@ export class Boss {
     this.G.enemies.popAll(true); this.G.shots.clear();
     this.G.finisher.start(this);
   }
-  clearWarns() { for (const w of this.warns) w.cancelled = true; this.warns.length = 0; }
+  clearWarns() { for (const w of this.warns) w.cancelled = true; this.warns.length = 0; this.held = null; }
   /** 带自动清理的预警（参数同 fx.warn，时长不再另行缩放：招式计时与它用同一个数） */
   warn(kind, x, z, o) { const w = this.G.fx.warn(kind, x, z, o); this.warns.push(w); if (this.warns.length > 60) this.warns.shift(); return w; }
+  /** 蓄完力还要扑一阵、扫一阵的招：红的一直亮满到打完，再叫 unbar() */
+  bar(kind, x, z, o) { this.unbar(); return (this.held = this.warn(kind, x, z, o)); }
+  unbar() { if (this.held) this.held.cancelled = true; this.held = null; }
+  /** 打出去的弹，全是红的。o.r 判定半径 */
+  ball(o) { return this.G.shots.fire({ x: this.x, z: this.z, y: 1, arch: 'hotball', color: HOT, scale: o.r * 1.1, ...o }); }
   /** 圆形区域伤害主角。以自己为中心的招式会把人推出身体之外，免得贴身连环挨打 */
   strikeHero(x, z, r, dmg = 1) {
     const h = this.G.hero; if (dist2(x, z, h.x, h.z) >= (r + h.r) ** 2) return false;
@@ -144,6 +160,7 @@ export class Boss {
 
   /** 子类实现 think(dt)（出招）与 pose(dt)（动画）；基类处理公共计时 */
   update(dt) {
+    const w = this.held; if (w) w.t = Math.min(w.t, w.life - 0.035);
     this.t += dt; this.st += dt; this.flash = Math.max(0, this.flash - dt * 7); if (this.openCd > 0) this.openCd -= dt;
     if (this.openT > 0 && !this.downed && (this.openT -= dt) <= 0) { this.openT = 0; this.onClose?.(); }
     if (this.dying) this.gk = damp(this.gk, 1, 5, dt); else this.think(dt);
@@ -154,5 +171,5 @@ export class Boss {
   }
   think() {} pose() {}
   /** 终结斩期间 / 结束后的清理 */
-  dispose() { for (const p of [...this.parts]) this.dropPart(p); this.clearWarns(); this.G.view.scene.remove(this.group); this.mark.dispose(); this.alive = false; }
+  dispose() { for (const p of [...this.parts]) this.dropPart(p); this.clearWarns(); this.G.view.scene.remove(this.group); if (this.group.visible) freeOwn(this.group); /* 藏起来的是劈成了两半，等两半演完再还 */ this.mark.dispose(); this.alive = false; }
 }

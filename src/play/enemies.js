@@ -2,16 +2,19 @@
 // 行为与外形在 src/content/enemies/*.js 中定义。
 import * as THREE from 'three';
 import { ENEMIES } from '../content/enemies/index.js';
+import { cutsOf } from '../content/islands.js';
 import { TAU, angOf, clamp, dampAng, damp, rand, dist2 } from '../core/util.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), WHITE = new THREE.Color(1, 1, 1);
 const FROST = new THREE.Color(0.55, 0.85, 1.35), BURN = new THREE.Color(1.5, 0.75, 0.5);
 const CELL = 2.4;
 const SOFT = new Set(['dot', 'fire', 'orbit']); // 打不断前摇的
+const GAP = 0.5;           // 两次出手之间至少隔几秒，头一站再宽一点：剑短，得走到跟前才砍得着
+const busy = (e) => !!(e.warn || e.leap || e.state === 'wind' || e.state === 'puff');
 
 export class Enemies {
-  constructor(G) { this.G = G; this.list = []; this.targets = []; this.grid = new Map(); this.frozen = false; this.acting = null; this.winding = 0; this.rush = false; }
-  clear() { this.list.length = 0; this.targets.length = 0; this.frozen = this.rush = false; this.acting = null; }
+  constructor(G) { this.G = G; this.list = []; this.targets = []; this.grid = new Map(); this.frozen = false; this.acting = null; this.winding = 0; this.rush = false; this.lastAct = this.dry = 0; }
+  clear() { this.list.length = 0; this.targets.length = 0; this.frozen = this.rush = false; this.acting = null; this.lastAct = this.dry = 0; }
   get count() { return this.list.length; }
 
   /** 注册非普通敌人的可命中目标（Boss 部件等）。需含 { x, z, r, h, alive, takeHit(hit) } */
@@ -26,6 +29,8 @@ export class Enemies {
       id, def, G: this.G, arch: this.G.arch.get(def.arch ?? id), x, z, y: o.y ?? 0, vx: o.vx ?? 0, vz: o.vz ?? 0, vy: 0, ang: rand(TAU), hp, maxHp: hp, r: def.r * scale, h: def.h * scale, scale, alive: true, t: rand(10), state: 'idle', st: 0, flash: 0, spawnT: o.instant ? 0 : 0.45,
       squash: 1, sqV: 0, tiltX: 0, tiltZ: 0, yOff: 0, stun: 0, slow: 0, slowT: 0, burn: 0, burnT: 0, burnTick: 0, frozenT: 0, cd: rand(0.4, 1.4), warn: null, tint: null, minion: o.minion, takeHit: null,
     };
+    // 剑身一刀掉几成血：小个子怎么砍都是一刀，别的按几刀倒算；剑压加的血算在这里
+    const n = cutsOf(id), one = hp / n / (n > 1 ? (st.hpMul ?? 1) / (st.hp0 ?? st.hpMul ?? 1) : 1); e.cut = (k) => one * 1.12 * (n > 1 ? k : Math.max(1, k));
     e.takeHit = (hit) => this.damage(e, hit); def.init?.(e, this.G); this.list.push(e); this.targets.push(e); if (!o.instant) this.G.fx.dust(x, 0.1, z, 4, 0.4); return e;
   }
   damage(e, hit) {
@@ -44,8 +49,8 @@ export class Enemies {
     const G = this.G; this.remove(e); this.matrix(e, M); const fy = e.y + e.yOff + e.h * 0.5; if (!hit || hit.kind === 'silent') { G.fx.puff(e.x, fy, e.z, 5, new THREE.Color(e.def.color), 0.6); return; }
     const n = hit.kind === 'rock' || hit.kind === 'shadow' ? { x: Math.cos(hit.ang), y: 0.15, z: -Math.sin(hit.ang) } : { x: rand(-0.5, 0.5), y: 1, z: rand(-0.5, 0.5) }, pt = { x: e.x, y: e.y + e.yOff + e.h * rand(0.36, 0.62), z: e.z };
     G.debris.cut(e.arch, M, pt, n, { dir: hit.dir, power: clamp(0.8 + (hit.amount / e.maxHp) * 0.08, 0.8, 1.5) }); G.fx.pop(e.x, fy, e.z, e.def.juice ?? e.def.color, (G.stage.def.size ?? 1) * 0.9); if (hit.dir !== undefined) G.fx.spark(e.x, fy, e.z, hit.dir, 0xffffff, 3);
-    G.run.kills += e.minion ? 0.25 : 1; const st = G.stage?.def ?? {}; G.pickups.drop(e.x, e.z, { coin: Math.random() < (e.def.coinP ?? 0.3) ? (e.def.coin ?? 1) * (st.coinMul ?? 1) * 1.4 : 0 }); if (!e.minion) G.sword.feed();
-    e.def.onDeath?.(e, hit, G); G.bus.emit('kill', { e, hit });
+    G.run.kills += e.minion ? 0.25 : 1; const st = G.stage?.def ?? {}; G.pickups.drop(e.x, e.z, { coin: Math.random() < (e.def.coinP ?? 0.3) ? (e.def.coin ?? 1) * (st.coinMul ?? 1) * 1.4 : 0 }); 
+    this.dry = 0; e.def.onDeath?.(e, hit, G); G.bus.emit('kill', { e, hit });
   }
   /** 不声不响地摘走 */
   remove(e) { e.alive = false; if (e.warn) { e.warn.cancelled = true; e.warn = null; } const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); this.removeTarget(e); }
@@ -66,7 +71,8 @@ export class Enemies {
     // 网格分离
     const grid = this.grid; grid.clear();
     for (const e of L) { const k = ((Math.floor(e.x / CELL) + 512) << 10) | (Math.floor(e.z / CELL) + 512); let b = grid.get(k); if (!b) grid.set(k, (b = [])); b.push(e); }
-    this.winding = 0; for (const e of L) if (e.warn || e.leap?.phase === 'crouch') this.winding++;
+    this.winding = 0; for (const e of L) if (e.warn || e.leap?.phase === 'crouch') this.winding++; for (const s of G.shots.list) if (s.warn) this.winding++; // 抛过来的东西，落点那个圈也算一个
+    this.lastAct -= dt; this.dry += dt;
     for (let i = L.length - 1; i >= 0; i--) {
       const e = L[i];
       if (!e) continue;
@@ -109,8 +115,17 @@ export class Enemies {
     }
     this.acting = null;
   }
-  /** 前摇（挂着预警时）按这一站的 wind 加快；同时亮着的红圈不超过 reds 个。rush：就剩这几只了，快点过来 */
-  think(e, dt) { const d = this.G.stage.def; if (e.warn) dt /= d.wind ?? 1; else dt *= (d.haste ?? 1) * (this.rush ? 1.7 : 1); if (!e.warn && e.cd < 0.12 && this.winding >= (d.reds ?? 99)) e.cd = 0.12 + rand(0.35); const was = e.warn || e.leap; e.def.ai(e, dt, this.G); if (!was && (e.warn || e.leap)) this.winding++; /* 当场记上，同一帧里才不会一拥而上 */ }
+  /**
+   * 前摇（挂着预警时）按这一站的 wind 加快。rush：就剩这几只了，快点过来。
+   * 落在画面外头的跑快些追回来，看不见的时候不许出手。
+   * 出手要排队：同时亮着的红圈不超过 reds 个，而且两次出手之间隔开半秒，一个一个来才看得清往哪躲
+   */
+  think(e, dt) {
+    const d = this.G.stage.def, was = busy(e); if (e.warn) dt /= d.wind ?? 1; else dt *= (d.haste ?? 1) * (this.rush ? 1.7 : 1);
+    if (!e.warn) { const h = this.G.hero, x = e.x - h.x, z = e.z - h.z; if (Math.hypot(x, z) > this.G.view.edge(angOf(x, z)) + e.r) { dt *= 1.8; e.cd = Math.max(e.cd, 0.2); } }
+    if (!was && e.cd < 0.12) { if (this.winding >= (d.reds ?? 99)) e.cd = 0.12 + rand(0.35); else if (this.lastAct > 0) e.cd = Math.max(e.cd, 0.1); }
+    e.def.ai(e, dt, this.G); if (!was && busy(e)) { this.winding++; this.lastAct = d.depth ? GAP : GAP * 1.7; } // 当场记上，同一帧里才不会一拥而上
+  }
   // ———————————— 飞扑 ————————————
   /** 现在能不能扑：地上走的小怪，手头没在忙 */
   canLeap(e) { return e.alive && !e.leap && !e.warn && !e.act && e.spawnT <= 0 && e.frozenT <= 0 && e.stun <= 0 && !e.def.armor && !e.def.ghost && !e.def.noLeap && e.def.speed > 0 && e.state !== 'wind'; }

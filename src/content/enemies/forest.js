@@ -7,7 +7,7 @@ import { SH } from '../../render/fx.js';
 import { ahead, every, first, inAim, inside, lurk, pace, prop, span, telegraph, unwarn } from './kit.js';
 
 const EYE = 0x24123f, W = 0xffffff, H = Math.PI / 2;
-const HOT = new THREE.Color(1.7, 0.8, 0.6);
+const HOT = new THREE.Color(1.7, 0.8, 0.6), RED = 0xff2f5f; // RED：会伤人的东西都是这个红
 
 // ———————————— 模型 ————————————
 const both = (f) => [f(-1), f(1)];
@@ -17,6 +17,7 @@ const batGeo = (lift) => merge([
   { g: sph(0.31, 14, 10), c: 0x6a3ad4, ct: 0xc9a6ff, p: [0, 0.34, 0], s: [1, 0.95, 1] },
   { g: cone(0.12, 0.22, 5), c: 0xe4d0ff, p: [0, 0.66, -0.06], r: [-0.5, 0, 0], flat: true },
   ...both((k) => ({ g: ext([[0.1, -0.2], [0.55, -0.36], [1.02, -0.12], [0.9, 0.24], [0.7, 0.1], [0.54, 0.36], [0.34, 0.16], [0.1, 0.28]], 0.04), c: 0xff86c4, p: [0, 0.36, 0], r: [-H, -k * lift, 0], s: [k, 1, 1] })),
+  ...both((k) => ({ g: ext([[0.05, -0.24], [0.56, -0.45], [1.16, -0.15], [0.96, 0.36], [0.72, 0.2], [0.55, 0.48], [0.3, 0.24], [0.05, 0.34]], 0.02), c: 0xffe4f2, p: [0, 0.325, 0], r: [-H, -k * lift, 0], s: [k, 1, 1] })), // 翅膀外头一圈亮边，跟地上的蘑菇、花分开
   ...both((k) => ({ g: cyl(0.035, 0.05, 0.92, 5), c: 0x7a48e0, p: [k * 0.54 * Math.cos(lift), 0.37 + 0.54 * Math.sin(lift), 0.27], r: [0, k * 0.18, -k * (H - lift)] })),
   ...both((k) => ({ g: cone(0.16, 0.36, 6), c: 0x8a58ec, ct: 0xd8bcff, p: [k * 0.24, 0.68, -0.04], r: [-0.1, 0, -k * 0.5] })),
   ...both((k) => ({ g: cone(0.09, 0.24, 5), c: 0xffb8dc, p: [k * 0.24, 0.66, 0.045], r: [-0.04, 0, -k * 0.5] })),
@@ -72,8 +73,8 @@ const sporeGeo = () => merge([
   { g: sph(0.12, 8, 6), c: 0x5a2038, p: [0, 0.8, 0.55], s: [1.5, 0.6, 0.4] },
   ...both((k) => ({ g: rbox(0.2, 0.12, 0.3, 0.05, 2), c: 0xc4562e, p: [k * 0.17, 0.07, 0.04] })),
 ]);
-/** 从地里顶出来的一簇石刺：底下深、尖上亮，俯视也看得出是尖的 */
-const thornGeo = () => merge([[0.34, 1.7, 0, 0, 0.12, 0.06], [0.24, 1.15, 0.36, 0.08, 0.1, -0.42], [0.24, 1, -0.34, 0.06, 0.15, 0.46], [0.18, 0.75, 0.06, -0.34, -0.45, 0]].map(([r, h, x, z, rx, rz]) => ({ g: cone(r, h, 5), c: 0x7a4a2e, ct: 0xffe2a6, p: [x, h / 2 - 0.12, z], r: [rx, 0, rz], flat: true })));
+/** 从地里顶出来的一簇石刺：根是暗红、尖是白的，和自己人那排棕石刺分开 */
+const thornGeo = () => merge([[0.34, 1.7, 0, 0, 0.12, 0.06], [0.24, 1.15, 0.36, 0.08, 0.1, -0.42], [0.24, 1, -0.34, 0.06, 0.15, 0.46], [0.18, 0.75, 0.06, -0.34, -0.45, 0]].map(([r, h, x, z, rx, rz]) => ({ g: cone(r, h, 5), c: 0xd80e3a, ct: 0xffc0c8, p: [x, h / 2 - 0.12, z], r: [rx, 0, rz], flat: true })));
 
 export function register(arch) {
   arch.define('bat', () => batGeo(0.5), { max: 220, cut: 0xfff07a });
@@ -93,11 +94,11 @@ function wallAhead(e, G) {
   for (const p of G.world.near(e.x, e.z, r + 0.5)) { const dx = p.x - e.x, dz = p.z - e.z; if (p.def.solid && dx * dx + dz * dz < (p.r * 0.85 + r) ** 2 && dx * s + dz * c > 0) return true; }
   return G.world.outside(e.x + s * 0.7, e.z + c * 0.7, 0.9);
 }
-/** 从 e 脚下一路顶到红条那头的一排石刺，离它近的先冒。只是样子，伤人在红条到点那一下算 */
-function spikes(G, e, len, half) {
-  const s = Math.sin(e.ang), c = Math.cos(e.ang), k = e.scale, gap = 1.05 * k, n = Math.floor(len / gap);
+/** 照着红条从这头顶到那头的一排石刺。只是样子，伤人在红条到点那一下算 */
+function spikes(G, e) {
+  const { x: x0, z: z0, a, len, half } = e.bar, s = Math.sin(a), c = Math.cos(a), k = e.scale, gap = 1.05 * k, n = Math.round(len / gap);
   for (let i = 0; i < n; i++) {
-    const q = e.r + (i + 0.5) * gap, w = (i % 2 ? 0.3 : -0.3) * half, x = e.x + s * q + c * w, z = e.z + c * q - s * w, big = k * rand(1, 1.35), wait = i * 0.012, m = prop(G, 'thornroot', x, z, { ang: rand(TAU), scale: 0.01, life: 0.55 + wait, y: -0.1 });
+    const q = (i + 0.5) * len / n, w = (i % 2 ? 0.3 : -0.3) * half, x = x0 + s * q + c * w, z = z0 + c * q - s * w, big = k * rand(1, 1.35), wait = i * 0.012, m = prop(G, 'thornroot', x, z, { ang: rand(TAU), scale: 0.01, life: 0.55 + wait, y: -0.1 });
     every(G, () => { const t = m.t - wait; m.scale = t <= 0 ? 0.01 : big * (t < 0.1 ? ease.outBack(t / 0.1) : t > 0.35 ? Math.max(0.01, 1 - (t - 0.35) / 0.2) : 1); return m.t >= m.life; });
     if (i % 2) G.fx.dust(x, 0.1, z, 1, 0.4 * k, 0xb98a5a);
   }
@@ -150,7 +151,7 @@ export const defs = {
     pose: (e) => pace(e, e.st + (e.state === 'charge' ? DASH : 0)), // 冲完之前红条一直亮满
   },
 
-  // 走两步就把胳膊插进土里，抖一阵，地上顶出一排石刺
+  // 走两步就把胳膊插进土里，抖一阵，在人跑过去的前头横着顶出一排石刺：接着往前就撞上，得拐弯或者刹住
   sprout: {
     id: 'sprout', name: '树桩怪', hp: 16, speed: 2.7, r: 0.58, h: 1.15, coin: 1, color: 0xb9734a, juice: 0xc4ff62, weight: 1.4,
     init(e, G) { e.cd = first(G, 0.7, 2.4); },
@@ -159,14 +160,17 @@ export const defs = {
       if (e.state === 'wind') {
         const p = Math.min(1, e.st / DIG); e.yOff = 0; e.tiltX = 0.36 * Math.min(1, p * 3); e.tiltZ = Math.sin(e.st * 40) * 0.06 * p; e.squash = 1 - 0.26 * p; e.sqV = 0;
         if (p >= 1) {
-          unwarn(e); ai.set(e, 'hit'); e.squash = 1.35; e.cd = rand(2, 3.4); spikes(G, e, e.len, e.half); G.audio.play('emerge', { x: e.x, vol: 0.6 }); G.view.shake(0.08);
-          const h = G.hero, s = Math.sin(e.ang), c = Math.cos(e.ang), dx = h.x - e.x, dz = h.z - e.z, f = dx * s + dz * c; if (f > 0 && f < e.len + e.r && Math.abs(dx * c - dz * s) < e.half + h.r * h.scale * 0.4) h.hurt(1, h.x - s, h.z - c);
+          unwarn(e); ai.set(e, 'hit'); e.squash = 1.35; e.cd = rand(2, 3.4); spikes(G, e); G.audio.play('emerge', { x: e.x, vol: 0.6 }); G.view.shake(0.08);
+          const h = G.hero, { x, z, a, len, half } = e.bar, s = Math.sin(a), c = Math.cos(a), dx = h.x - x, dz = h.z - z, f = dx * s + dz * c; if (f > 0 && f < len && Math.abs(dx * c - dz * s) < half + h.r * h.scale * 0.4) h.hurt(1, e.x, e.z);
         }
       } else if (e.state === 'hit') { e.tiltX = ai.damp(e.tiltX, 0, 9, dt); e.tiltZ = 0; if (e.st > 0.6) ai.set(e, 'idle'); }
       else {
         ai.turn(e, ai.toHero(e, G), 6, dt); e.tiltX = 0;
         if (d > far) { ai.walk(e, e.def.speed * (e.yOff > 0.05 ? 1.6 : 0.6), dt); ai.hop(e, 2.3, 0.3, dt); e.tiltZ *= 1.9; } else { e.yOff = 0; e.tiltZ = Math.sin(e.t * 5) * 0.07; }
-        if (e.cd <= 0 && inAim(G, d, far)) { const o = ahead(G, 0.2); ai.set(e, 'wind'); e.ang = angOf(o.x - e.x, o.z - e.z); e.len = Math.min(d + 3, 34); e.half = 0.55 * e.scale; telegraph(e, G, 'line', { ang: e.ang, len: e.len + e.r, half: e.half, life: DIG }); G.audio.play('burrow', { x: e.x, vol: 0.5 }); }
+        if (e.cd <= 0 && inAim(G, d, far)) {
+          const h = G.hero, go = Math.hypot(h.vx, h.vz) > 2, o = ahead(G, DIG * (G.stage.def.wind ?? 1) * 0.85), a = (go ? angOf(h.vx, h.vz) : ai.toHero(e, G)) + H, len = 7 * e.scale; ai.set(e, 'wind'); // 站着不动的就顶在脚下
+          e.bar = { x: o.x - Math.sin(a) * len / 2, z: o.z - Math.cos(a) * len / 2, a, len, half: 0.6 * e.scale }; telegraph(e, G, 'line', { x: e.bar.x, z: e.bar.z, ang: a, len, half: e.bar.half, life: DIG }); G.audio.play('burrow', { x: e.x, vol: 0.5 });
+        }
       }
     },
     pose: (e) => pace(e),
@@ -180,7 +184,7 @@ export const defs = {
       if (e.state === 'wind') { // 膨胀、发烫、越闪越快
         const p = e.st / FUSE; ai.turn(e, a, 5, dt); e.yOff = 0; e.tiltX = 0; e.tiltZ = Math.sin(e.st * 38) * 0.05 * (1 + p); e.squash = 1 + 0.35 * p * p + 0.06 * Math.sin(e.st * 30); e.sqV = 0; e.tint = Math.sin(e.st * e.st * 48) > 0 ? HOT : null;
         if (p >= 1) {
-          const { x, z } = e; G.fx.ring(x, z, R * 1.1, { color: 0xffe14a, life: 0.35, width: 0.5 }); G.fx.burst(x, 0.8, z, { n: 9, colors: [0xff9a1f, 0xffd22e, 0xfff0b0], r: 0.6 * R, speed: [1, 5], up: [1, 5], size: [0.3 * R, 0.55 * R], life: [0.25, 0.5], shape: SH.puff, g: -2, drag: 4, grow: true });
+          const { x, z } = e; G.fx.ring(x, z, R * 1.1, { color: RED, life: 0.35, width: 0.5 }); G.fx.burst(x, 0.8, z, { n: 9, colors: [RED, 0xff8098, 0xffe4e4], r: 0.6 * R, speed: [1, 5], up: [1, 5], size: [0.3 * R, 0.55 * R], life: [0.25, 0.5], shape: SH.puff, g: -2, drag: 4, grow: true });
           G.view.shake(0.16); G.audio.play('explode', { x, vol: 0.7 }); if (inside(G, x, z, R)) G.hero.hurt(1, x, z); G.enemies.kill(e, { kind: 'silent' });
         }
       } else {

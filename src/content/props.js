@@ -16,6 +16,9 @@ const side = (s, pts) => (s > 0 ? pts : pts.map(([x, y]) => [-x, y]).reverse());
 /** 小火苗 */
 const flame = (y, k = 1) => [{ g: cone(0.42 * k, 1.1 * k, 7), c: 0xff5a2b, ct: 0xffb02e, p: [0, y + 0.45 * k, 0], flat: true }, { g: cone(0.24 * k, 0.6 * k, 6), c: 0xffb02e, ct: 0xffe14a, p: [0.24 * k, y + 0.3 * k, 0.12 * k], r: [0, 0, -0.3], flat: true }, { g: cone(0.26 * k, 0.72 * k, 6), c: 0xffd23c, ct: 0xfff6c0, p: [-0.1 * k, y + 0.4 * k, 0.24 * k], r: [0.12, 0, 0.12], flat: true }];
 
+/** 砍下来的残块快点收走：小的半秒化掉，大件落地就化，别跟怪混在一起 */
+const tidy = (p, G) => { for (const d of G.debris.list) if (!d.t) d.life = Math.min(d.life, d.still ? 1.2 : d.big ? 1.1 : 0.6); };
+
 export const PROPS = {
   // —— 青草浮岛 ——
   bush:   { arch: 'bush',   tier: 0, r: 0.6, solid: false, coin: 0.4, grow: 0.015, fx: 'leaf', max: 160 },
@@ -30,14 +33,14 @@ export const PROPS = {
   // —— 蘑菇幽林 ——
   mini:   { arch: 'p_mini', tier: 0, r: 0.5, solid: false, coin: 0.5, grow: 0.02, fx: 0x7ff6ff, glow: { c: 0x2fd8e8, r: 1.5 }, max: 140 },
   fern:   { arch: 'p_fern', tier: 0, r: 0.6, solid: false, coin: 0.4, grow: 0.015, fx: 0x5fe0b8, max: 140 },
-  dusk:   { arch: 'p_dusk', tier: 1, r: 0.45, solid: true, coin: 2, grow: 0.07, fx: 0xb48aff, big: true, max: 140 },
-  cap1:   { arch: 'p_shroomA', tier: 1, r: 0.55, size: 1, solid: true, coin: 2.5, grow: 0.08, fx: 0xff8ad0, big: true, glow: { c: 0xff5ab8, r: 2.4 }, max: 90 },
-  cap2:   { arch: 'p_shroomA', tier: 2, r: 0.95, size: 1.75, solid: true, coin: 5, grow: 0.14, fx: 0xff8ad0, big: true, glow: { c: 0xff5ab8, r: 3.8 }, max: 90 },
-  cap3:   { arch: 'p_shroomA', tier: 3, r: 1.5, size: 2.9, solid: true, coin: 12, grow: 0.3, fx: 0xff8ad0, big: true, glow: { c: 0xff5ab8, r: 6 }, bits: 0xff9ad6, max: 90 },
-  horn1:  { arch: 'p_shroomB', tier: 1, r: 0.5, size: 1, solid: true, coin: 2.5, grow: 0.08, fx: 0x8ff8ff, big: true, glow: { c: 0x2fd8e8, r: 2.6 }, max: 70 },
-  horn2:  { arch: 'p_shroomB', tier: 2, r: 0.8, size: 1.8, solid: true, coin: 5, grow: 0.14, fx: 0x8ff8ff, big: true, glow: { c: 0x2fd8e8, r: 4.2 }, max: 70 },
+  dusk:   { arch: 'p_dusk', tier: 1, r: 0.45, solid: true, coin: 2, grow: 0.07, fx: 0x9aa4e8, big: true, max: 140, onCut: tidy },
+  cap1:   { arch: 'p_shroomA', tier: 1, r: 0.55, size: 1, solid: true, coin: 2.5, grow: 0.08, fx: 0xa8e0d4, big: true, glow: { c: 0x2fb8b0, r: 1.8 }, max: 90, onCut: tidy },
+  cap2:   { arch: 'p_shroomA', tier: 2, r: 0.95, size: 1.75, solid: true, coin: 5, grow: 0.14, fx: 0xa8e0d4, big: true, glow: { c: 0x2fb8b0, r: 2.8 }, max: 90, onCut: tidy },
+  cap3:   { arch: 'p_shroomA', tier: 3, r: 1.5, size: 2.9, solid: true, coin: 12, grow: 0.3, fx: 0xa8e0d4, big: true, glow: { c: 0x2fb8b0, r: 4.4 }, bits: 0x9fd4c8, max: 90, onCut: tidy },
+  horn1:  { arch: 'p_shroomB', tier: 1, r: 0.5, size: 1, solid: true, coin: 2.5, grow: 0.08, fx: 0x8ff8ff, big: true, glow: { c: 0x2fd8e8, r: 2.6 }, max: 70, onCut: tidy },
+  horn2:  { arch: 'p_shroomB', tier: 2, r: 0.8, size: 1.8, solid: true, coin: 5, grow: 0.14, fx: 0x8ff8ff, big: true, glow: { c: 0x2fd8e8, r: 4.2 }, max: 70, onCut: tidy },
   moss:   { arch: 'p_moss', tier: 2, r: 1.15, solid: true, coin: 4.5, grow: 0.13, fx: 'stone', big: true, max: 50 },
-  root:   { arch: 'p_root', tier: 3, r: 1.7, solid: true, coin: 11, grow: 0.28, fx: 'wood', big: true, bits: 0x8a5ab8, max: 24 },
+  root:   { arch: 'p_root', tier: 3, r: 1.7, solid: true, coin: 11, grow: 0.28, fx: 'wood', big: true, bits: 0x6a7ab0, max: 24, onCut: tidy },
   elf:    { arch: 'p_elf',  tier: 4, r: 2.5, solid: true, coin: 40, grow: 0.65, fx: 0xffc8f0, big: true, landmark: '精灵树屋', glow: { c: 0xffc24a, r: 6.5 }, bits: 0xff9ad6, max: 6 },
   // —— 赤沙遗迹 ——
   pot:    { arch: 'p_pot',  tier: 0, r: 0.5, solid: true, coin: 4, grow: 0.02, fx: 0xff9a5a, max: 120 },
@@ -131,17 +134,17 @@ const forest = {
   ]), { max: 60, cut: 0xffffff, emissive: 0x1c3a4a }],
   p_fern: [() => around(8, (a, i, s, c) => { const k = i & 1 ? 0.62 : 1; return [{ g: cone(0.2, 1.1 * k, 4), c: 0x1f7f88, ct: 0x7ff6c0, p: [s * 0.36 * k, 0.32 * k, c * 0.36 * k], r: [c * 0.95, a * 0, -s * 0.95], s: [1, 1, 1], flat: true }]; }).concat([{ g: tor(0.13, 0.05, 4, 7, 4.6), c: 0x5fe8c8, p: [0.05, 0.55, 0.05], r: [0, 0.6, 0] }]), { max: 60, cut: 0xd0ffe8 }],
   p_dusk: [() => [
-    { g: cyl(0.2, 0.36, 1.5, 7), c: 0x3a2560, ct: 0x7a4fa0, p: [0, 0.75, 0] }, { g: cyl(0.13, 0.19, 1.1, 6), c: 0x7a4fa0, p: [0.18, 1.85, 0], r: [0, 0, -0.35] },
-    ...around(4, (a, i, s, c) => ({ g: cone(0.14, 0.75, 5), c: 0x3a2560, p: [s * 0.36, 0.14, c * 0.36], r: [c * 1.2, 0, -s * 1.2], flat: true })),
-    { g: ico(1.2, 1), c: 0x4a35b8, ct: 0x9a78ff, p: [0.1, 2.5, 0], s: [1.08, 0.72, 1.04], flat: true }, { g: ico(0.85, 1), c: 0x6a4fd8, ct: 0xd4a4ff, p: [0.35, 3.2, 0.05], s: [1, 0.78, 1], flat: true }, { g: ico(0.62, 1), c: 0x4a35b8, ct: 0xb48aff, p: [-0.85, 2.3, 0.45], s: [1, 0.8, 1], flat: true },
+    { g: cyl(0.2, 0.36, 1.5, 7), c: 0x26406a, ct: 0x4a7098, p: [0, 0.75, 0] }, { g: cyl(0.13, 0.19, 1.1, 6), c: 0x4a7098, p: [0.18, 1.85, 0], r: [0, 0, -0.35] },
+    ...around(4, (a, i, s, c) => ({ g: cone(0.14, 0.75, 5), c: 0x26406a, p: [s * 0.36, 0.14, c * 0.36], r: [c * 1.2, 0, -s * 1.2], flat: true })),
+    { g: ico(1.2, 1), c: 0x2a5c98, ct: 0x62a4d0, p: [0.1, 2.5, 0], s: [1.08, 0.72, 1.04], flat: true }, { g: ico(0.85, 1), c: 0x3a78b0, ct: 0x9cd4ec, p: [0.35, 3.2, 0.05], s: [1, 0.78, 1], flat: true }, { g: ico(0.62, 1), c: 0x2a5c98, ct: 0x7ab8dc, p: [-0.85, 2.3, 0.45], s: [1, 0.8, 1], flat: true },
     ...[[0.95, 2.65, 0.85], [-0.2, 2.85, 0.98], [0.75, 3.62, 0.5], [-0.95, 2.72, 0.55], [0.1, 3.75, 0]].map((p) => ({ g: ico(0.14, 0), c: 0xa8fff4, p })),
-  ], { max: 50, cut: 0xffc8f8, emissive: 0x0c0820 }],
+  ], { max: 50, cut: 0xe0f4ff, emissive: 0x061420 }],
   p_shroomA: [() => [
-    { g: lathe([[0.44, 0], [0.32, 0.4], [0.25, 1.05], [0.34, 1.6]], 10), c: 0xb8a0e8, ct: 0xfff0ff, p: [0, 0, 0] }, { g: cyl(0.27, 0.5, 0.18, 10), c: 0xf4e0ff, p: [0, 1.12, 0], flat: true },
-    { g: cyl(1.14, 0.34, 0.3, 16), c: 0xffa0dc, ct: 0xffe0f8, p: [0, 1.58, 0] },
-    { g: dome(1.2, 16, 5, 0.5), c: 0xff6ac4, ct: 0xc42f9c, p: [0, 1.7, 0], s: [1, 0.8, 1] },
-    ...spots(1.7, 1.2, 0.8, 0xffeaff, [[0.4, 1.25, 0.27], [2.4, 0.95, 0.22], [4.3, 0.9, 0.25], [0.9, 0.5, 0.2], [5.4, 0.45, 0.17], [3.3, 0.42, 0.2], [1.75, 0.3, 0.14]]),
-  ], { max: 40, cut: 0xfff0dc, emissive: 0x2a0a2a }],
+    { g: lathe([[0.44, 0], [0.32, 0.4], [0.25, 1.05], [0.34, 1.6]], 10), c: 0x8fb0c0, ct: 0xeaf6f2, p: [0, 0, 0] }, { g: cyl(0.27, 0.5, 0.18, 10), c: 0xdcecf0, p: [0, 1.12, 0], flat: true },
+    { g: cyl(1.14, 0.34, 0.3, 16), c: 0xa8d4cc, ct: 0xe0f4ee, p: [0, 1.58, 0] },
+    { g: dome(1.2, 16, 5, 0.5), c: 0x6fc0b0, ct: 0x3a8c8a, p: [0, 1.7, 0], s: [1, 0.8, 1] },
+    ...spots(1.7, 1.2, 0.8, 0xe4fff4, [[0.4, 1.25, 0.27], [2.4, 0.95, 0.22], [4.3, 0.9, 0.25], [0.9, 0.5, 0.2], [5.4, 0.45, 0.17], [3.3, 0.42, 0.2], [1.75, 0.3, 0.14]]),
+  ], { max: 40, cut: 0xf0fae8, emissive: 0x08201e }],
   p_shroomB: [() => [
     { g: lathe([[0.3, 0], [0.16, 0.5], [0.13, 1.3], [0.34, 1.85], [0.95, 2.16], [1.2, 2.42], [1.14, 2.52], [0.8, 2.36], [0, 2.12]], 13), c: 0x2a6fd0, ct: 0x7ffaf0 },
     { g: tor(1.17, 0.07, 3, 13), c: 0xe0ffff, p: [0, 2.47, 0], r: [Math.PI / 2, 0, 0] },
@@ -154,11 +157,11 @@ const forest = {
     ...[[0.2, 1.75, 0.15, 0.2, 0x3fe0e8], [0.5, 1.6, -0.1, 0.15, 0xff6fc0], [-0.95, 0.95, 0.42, 0.16, 0xffb84a]].flatMap(([x, y, z, r, c]) => [{ g: cyl(r * 0.4, r * 0.4, 0.28, 5), c: 0xe8d8ff, p: [x, y + 0.08, z] }, { g: dome(r, 8, 3, 0.52), c, ct: W, p: [x, y + 0.2, z] }]),
   ], { max: 24, cut: 0xd8e4ff }],
   p_root: [() => [
-    { g: tor(1.55, 0.42, 6, 11, Math.PI), c: 0x5a3a88, ct: 0x9a6ac8, p: [0, 0.1, 0], flat: true }, { g: tor(1.0, 0.27, 5, 9, Math.PI), c: 0x4a2f78, ct: 0x8a5ab8, p: [0.35, 0, 0.62], r: [0.15, 0.7, 0], flat: true }, { g: tor(0.95, 0.24, 5, 9, Math.PI), c: 0x4a2f78, ct: 0x8a5ab8, p: [-0.55, 0, -0.5], r: [-0.1, -0.9, 0], flat: true },
-    ...[-1.55, 1.55].map((x) => ({ g: ico(0.62, 1), c: 0x4a2f78, ct: 0x7a4fa8, p: [x, 0.2, 0], s: [1, 0.8, 1], flat: true })),
+    { g: tor(1.55, 0.42, 6, 11, Math.PI), c: 0x3e4a80, ct: 0x6f86b8, p: [0, 0.1, 0], flat: true }, { g: tor(1.0, 0.27, 5, 9, Math.PI), c: 0x34406e, ct: 0x6076a8, p: [0.35, 0, 0.62], r: [0.15, 0.7, 0], flat: true }, { g: tor(0.95, 0.24, 5, 9, Math.PI), c: 0x34406e, ct: 0x6076a8, p: [-0.55, 0, -0.5], r: [-0.1, -0.9, 0], flat: true },
+    ...[-1.55, 1.55].map((x) => ({ g: ico(0.62, 1), c: 0x34406e, ct: 0x5a6e9e, p: [x, 0.2, 0], s: [1, 0.8, 1], flat: true })),
     { g: ico(0.55, 1), c: 0x1f8f86, ct: 0x6ff0b0, p: [0.1, 1.98, 0], s: [1.7, 0.45, 0.9], flat: true },
     ...[[0.35, 2.05, 0.18, 0.24, 0x3fe0e8], [-0.2, 2.1, 0, 0.18, 0xff6fc0], [-1.35, 0.95, 0.38, 0.2, 0xffb84a], [1.42, 0.75, 0.36, 0.2, 0x3fe0e8]].map(([x, y, z, r, c]) => ({ g: dome(r, 8, 3, 0.6), c, ct: W, p: [x, y + 0.05, z] })),
-    ...[[-0.8, 1.62, 0.5], [0.9, 1.52, -0.6]].map(([x, y, rz]) => ({ g: cone(0.13, 0.6, 5), c: 0x9a6ac8, ct: 0xe0b8ff, p: [x, y + 0.2, 0], r: [0.2, 0, rz], flat: true })),
+    ...[[-0.8, 1.62, 0.5], [0.9, 1.52, -0.6]].map(([x, y, rz]) => ({ g: cone(0.13, 0.6, 5), c: 0x6f86b8, ct: 0xc4d4f0, p: [x, y + 0.2, 0], r: [0.2, 0, rz], flat: true })),
   ], { max: 12, cut: 0xffd0f0 }],
   p_elf: [() => [
     { g: cyl(1.3, 2.1, 4.4, 9), c: 0x4a2f78, ct: 0x9a68b8, p: [0, 2.2, 0], flat: true }, ...around(6, (a, i, s, c) => ({ g: cone(0.6, 2.4, 4), c: 0x4a2f78, ct: 0x7a4fa8, p: [s * 2.0, 0.42, c * 2.0], r: [c * 1.12, 0, -s * 1.12], flat: true }), 0.5),

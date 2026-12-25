@@ -37,7 +37,7 @@ export class Input {
     this.tablet = tablet(); this.fingerT = -1e9; // 手指最后一次碰屏的时刻
     this.mode = this.fit(this.tablet || matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-    this.pk = null; // 停住时正在划线的那根手指（或鼠标）
+    this.pk = null; this.pkAt = { x: 0, y: 0, x0: 0, y0: 0, late: false }; // 停住时正在划线的那根手指（或鼠标）：现在在哪儿、从哪儿按下的、是不是点了穿以后才按的
     this.navDir = null; this.navT = 0; this.padOff = false;
     this.kbAim = false; this.mdx = 0; // 用 J/K/U 攻击时朝移动方向挥，鼠标动了再交还给光标
     this.taps = 0; // 任意"攻击"按下次数，终结斩用它来数连打
@@ -95,7 +95,7 @@ export class Input {
     // 侧键是浏览器的后退、前进，中键会弹出滚动罗盘：都不要
     for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, (e) => { if (e.button === 1 || e.button > 2) e.preventDefault(); });
     addEventListener('pointermove', (e) => {
-      if (e.pointerId === this.pk) this.G.pick.drag(e.clientX, e.clientY); if (this.finger(e)) return this.stickMove(e);
+      if (e.pointerId === this.pk) { this.pkAt.x = e.clientX; this.pkAt.y = e.clientY; this.G.pick.drag(e.clientX, e.clientY); } if (this.finger(e)) return this.stickMove(e);
       if (this.mode === 'touch' && performance.now() - this.fingerT < 1000) return; // 有的浏览器在手指点过之后补发一个假的鼠标移动
       if (e.buttons & 2) { const r = this.right; r.t = performance.now(); if (Math.hypot(e.clientX - r.x, e.clientY - r.y) > 24) r.drag = r.t; }
       if (this.kbAim && (this.mdx += Math.hypot(e.clientX - this.mouse.x, e.clientY - this.mouse.y)) > 6) this.kbAim = false;
@@ -138,7 +138,9 @@ export class Input {
   }
 
   /** 停住时：按哪儿、拖到哪儿都是在划线（见 play/pick.js） */
-  pickDown(e) { this.taps++; if (this.pk !== null) return; this.pk = e.pointerId; this.G.pick.down(e.clientX, e.clientY); }
+  pickDown(e) { this.taps++; if (this.pk !== null) return; this.pk = e.pointerId; const x = e.clientX, y = e.clientY; this.pkAt = { x, y, x0: x, y0: y, late: this.G.pick.phase === 'stab' }; this.G.pick.down(e.clientX, e.clientY); }
+  /** 时间一恢复，还按在左边的那根手指就地变成摇杆：不用抬起来重按 */
+  handOver() { const id = this.pk, p = this.pkAt; if (id === null) return; this.pk = null; if (this.mode !== 'touch' || this.stick.id !== null || p.x > innerWidth * 0.6) return; Object.assign(this.stick, { id, ox: p.late ? p.x0 : p.x, oy: p.late ? p.y0 : p.y, x: 0, y: 0 }); this.stickMove({ pointerId: id, clientX: p.x, clientY: p.y }); }
   // —— 触屏：左侧六成是浮动摇杆（按下处即原点）；右侧空白处点一下就是闪，没点准按钮也闪得出去 ——
   stickDown(e) {
     this.taps++;

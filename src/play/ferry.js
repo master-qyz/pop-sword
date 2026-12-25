@@ -102,7 +102,7 @@ export class Ferry {
     for (const m of D?.group.children ?? []) if (m.instanceMatrix && m.instanceMatrix === D.islets?.instanceMatrix) m.visible = false;
     if (this.isles[0].q.final) this.dusk();
     G.hero.visible(true); G.hero.scale = 1.62; G.hero.speedNow = 0; for (const b of G.crew.list) b.trod = false; G.ui.flash('#fff', 0.24); G.audio.play('ferry');
-    this.setCross(); this.camera(1.3); this.hits = 0;
+    this.setCross(); this.camera(1.3); this.hits = 0; this.said = false;
   }
   /** 岛上站着的怪：能串到的每样至少一只，外来的站最前面 */
   crowd(o) {
@@ -127,7 +127,7 @@ export class Ferry {
     for (const o of this.isles) o.s = fin ? D : Math.max(o.q.need * unit, D * 0.29); if (this.isles[2]) this.isles[1].s = clamp(this.isles[1].s, this.isles[0].s + 9.6 * k, D - (port ? 12.5 : 10.4) * k); // 按远近摆，但谁也别挡着谁
     // 剑按比例画；够得着的一定搭上码头，够不着的一定露出缺口
     let L = len * unit; for (const o of this.isles) L = o.q.ok ? Math.max(L, o.s + 1.3) : Math.min(L, o.s - 1.7);
-    this.L = Math.min(L, D * 1.17);
+    this.L = Math.min(L, D * 1.17); const was = G.sword.len - (G.run.gain ?? 0); let L0 = was * unit; for (const o of this.isles) if (o.q.ok && !fin && was < o.q.need) L0 = Math.min(L0, o.s - 1.7); this.L0 = clamp(L0, D * 0.2, this.L); // 终结斩点出来的那一截：剑先搭到原来的长度，再当着面伸出去
     for (const o of this.isles) {
       const off = 3.7 * k + (fin ? 2.1 : port ? 1.9 : 2.6 + o.i * 0.6), bx = -az, bz = -ax; // 岛在剑桥的里侧（横屏是远处，竖屏是右边）
       o.k = k; o.x = this.px + ax * o.s + bx * off; o.z = this.pz + az * o.s + bz * off; o.g.scale.setScalar(k); o.g.position.set(o.x, o.y, o.z);
@@ -166,9 +166,11 @@ export class Ferry {
     if (this.mode === 'cross') this.sail(real); else this.pose(real);
     return true;
   }
+  /** 多出来的那一截伸出去几成了 */
+  get out() { return ease.outCubic(clamp01((this.t - 0.6) / 0.45)); }
   sail(dt) {
     const G = this.G, h = G.hero, sw = G.sword, L = G.crew.list, t = this.t, R = this.run, up = clamp01((t - 0.16) / 0.15), fall = ease.inQuad(up);
-    sw.overrideLen = this.L; sw.forced = { ang: this.a, pitch: lerp(-1.15, 0.026, fall), roll: this.port ? 0 : lerp(-HP, 0.62, fall), fan: up > 0 && up < 1 };
+    sw.overrideLen = lerp(this.L0, this.L, this.out); if (t > 0.6 && this.L - this.L0 > 0.4 && !this.said) { this.said = true; G.audio.play('thrust', { len: 9 }); sw.flash = 1; G.view.shake(0.2); } sw.forced = { ang: this.a, pitch: lerp(-1.15, 0.026, fall), roll: this.port ? 0 : lerp(-HP, 0.62, fall), fan: up > 0 && up < 1 };
     if (up >= 1 && !this.hits) { this.hits = 1; G.view.shake(0.45); G.audio.play('slam'); for (const o of this.isles) if (o.q.ok) { G.fx.dust(o.dx, 0.8, o.dz, 7, 1); G.fx.burst(o.dx, 0.9, o.dz, { n: 8, color: 0xffffff, speed: [3, 8], up: [2, 7], size: [0.16, 0.34], shape: SH.star }); } for (const b of L) b.e.sqV -= 9; }
     // 人
     const k0 = clamp01(t / 0.24); h.face = this.a; h.vx = h.vz = 0; let x = this.px - this.ax * (1 - k0) * 8, z = this.pz - this.az * (1 - k0) * 8, y = Math.sin(k0 * Math.PI) * 2; h.speedNow = k0 < 1 ? 12 : 0;

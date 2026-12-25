@@ -1,7 +1,7 @@
 // 噬月魔王：两只大手拍、抡着手扫过一条、天上掉月亮、双拳砸地拔不出来。血掉到三分之二、三分之一各趴一次，爬起来就更狠。
 // 躲法四样：拍，出红圈；扫，上下让开那一条；月石，别站着不动；双拳，跑远，回头砍卡住的他。
 import * as THREE from 'three';
-import { Boss } from './base.js';
+import { Boss, HOT } from './base.js';
 import { CACHE, Cloak, once } from './swordsaint.js';
 import { merge, sph, cone, cyl, rbox, tor, dome, lathe, ext, cap, ico } from '../../render/geo.js';
 import { toonMesh, toonMat } from '../../render/toon.js';
@@ -13,7 +13,7 @@ const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Ma
 const K0 = 1.12, SLAP_R = 2.8, FIST_R = 5.6, SWIPE = 11, FALL = 1.36;
 // 每一轮固定次序，看两遍就能背下来。新花样总排在最前面，双拳紧跟着：躲开了就有一段放心砍的时候
 const SEQ = [['slap', 'fists', 'swipe', 'slap'], ['rain', 'fists', 'slap', 'swipe'], ['swipe', 'fists', 'rain', 'slap']];
-const REST = [1.6, 1.45, 1.2], FLOOR = [0.65, 0.32, 0];
+const REST = [1.3, 1.15, 0.95], FLOOR = [0.65, 0.32, 0];
 
 // ———————————— 模型 ————————————
 /** 沿折线排一串渐细的圆柱（犄角）。pts: [[x,y,z]...] rad: 半径 c0→c1 渐变 */
@@ -82,12 +82,13 @@ const handGeo = (s) => merge([
   { g: cyl(0.72, 0.98, 1.0, 14), c: ROBE, ct: 0x4a2c9c, p: [0, 0.56, -1.12], r: [Math.PI / 2, 0, 0] }, { g: tor(0.98, 0.13, 6, 20), c: GOLD, p: [0, 0.56, -1.6] }, { g: tor(0.72, 0.1, 6, 18), c: GOLD, p: [0, 0.56, -0.66] }, { g: sph(0.24, 10, 8), c: PINK, p: [0, 1.38, -1.1], s: [1, 0.6, 1] },
 ]);
 const orbGeo = () => sph(0.5, 14, 10), haloGeo = () => merge([{ g: crescent(3.1, 0.3, 0.22) }]);
-const rockGeo = () => merge([{ g: ico(1, 1), c: 0xffd860, ct: 0xfffbe0, flat: true }, { g: sph(0.34, 8, 6), c: 0xe0a030, p: [0.6, 0.6, 0.4], s: [1, 0.5, 1] }, { g: sph(0.26, 8, 6), c: 0xe0a030, p: [-0.5, 0.75, -0.3], s: [1, 0.5, 1] }]);
+/** 天上掉的石头：会砸人，所以是红的 */
+const rockGeo = () => merge([{ g: ico(1, 1), c: 0xe8204c, ct: 0xffc4cc, flat: true }, { g: sph(0.34, 8, 6), c: 0x9a1238, p: [0.6, 0.6, 0.4], s: [1, 0.5, 1] }, { g: sph(0.26, 8, 6), c: 0x9a1238, p: [-0.5, 0.75, -0.3], s: [1, 0.5, 1] }]);
 function defineArch(G) {
   if (G.arch.has('demonhand0')) return;
   G.arch.define('demonhand0', () => handGeo(-1), { max: 2, cut: PINK }); G.arch.define('demonhand1', () => handGeo(1), { max: 2, cut: PINK });
   G.arch.define('demonhorn0', () => hornGeo(-1), { max: 2, cut: BONE }); G.arch.define('demonhorn1', () => hornGeo(1), { max: 2, cut: BONE });
-  G.arch.define('moonrock', rockGeo, { max: 30, cut: 0xfff6c8 });
+  G.arch.define('moonrock', rockGeo, { max: 30, cut: 0xffd0d8 });
 }
 export class DemonKing extends Boss {
   /** 预热：警告期间每帧拼一个部件，避免登场那一帧卡顿。全部备好返回 true */
@@ -118,7 +119,7 @@ export class DemonKing extends Boss {
       h.part = this.part({ r: 1.6, h: 2, mul: 0.5, hand: h, onHit: (hit) => this.guard(hit, 0.5) }); return h;
     });
     this.core = this.part({ r: 2.5, h: 6.5, onHit: (hit) => this.guard(hit, 1) });
-    this.rocks = []; this.batch = new SliceBatch(G.view.scene, G.arch.get('moonrock').geo, { max: 40, cut: 0xfff6c8 });
+    this.rocks = []; this.batch = new SliceBatch(G.view.scene, G.arch.get('moonrock').geo, { max: 40, cut: 0xffd0d8 });
     this.phase = 0; this.kb = K0; this.body0 = 2.9; this.size = 4.8; this.hue = 0; this.vx = this.vz = 0; this.rise = -11 * this.gk; this.fall = 0; this.lastHand = 1;
     this.c = { lean: 0, head: 0, sink: 0, roll: 0 };
   }
@@ -144,7 +145,7 @@ export class DemonKing extends Boss {
       case 'rain': spd = 1; this.turn(this.toHero(), 3, dt); this.raining(); break;
       case 'fists': this.turn(this.dir, 6, dt); if (this.st >= this.T) this.smash(); break;
       case 'stuck': if (this.openT <= 0 && this.st > 0.8) { for (const q of this.hands) { q.mode = 'idle'; G.fx.dust(q.x, 0.2, q.z, 10, 2); } G.audio.play('emerge', { vol: 0.5, x: this.x }); this.rest(0.8); } break;
-      case 'down': this.turn(0, 9, dt); this.vx = this.vz = 0; break;
+      case 'down': this.turn(-0.4, 9, dt); this.vx = this.vz = 0; break;
       case 'wake': this.turn(this.toHero(), 4, dt); this.at(0.55, () => this.roar()); if (this.st > 1.5) this.rest(0.3); break;
     }
     // 缓慢漂移：始终待在主角北面、场地偏北侧
@@ -157,9 +158,9 @@ export class DemonKing extends Boss {
   rest(k = 1) { this.restT = REST[this.phase] * k; this.set('drift'); }
   next() {
     const G = this.G, h = G.hero, L = SEQ[this.phase], a = L[this.seq++ % L.length];
-    if (a === 'slap') { this.left = [2, 2, 3][this.phase]; this.gapT = 0; }
-    else if (a === 'swipe') { this.left = this.phase === 2 ? 2 : 1; this.reach(); return; }
-    else if (a === 'rain') { this.left = 3 + this.phase; this.beat = 0.45; G.audio.play('charge', { x: this.x }); }
+    if (a === 'slap') { this.left = 3 + (this.phase > 1 ? 1 : 0); this.gapT = 0; }
+    else if (a === 'swipe') { this.left = this.phase ? 2 : 1; this.reach(); return; }
+    else if (a === 'rain') { this.left = 4 + this.phase; this.beat = 0.45; G.audio.play('charge', { x: this.x }); }
     else { const d = clamp(this.distHero(), 4 * this.k, 8 * this.k); this.dir = this.toHero(); this.T = this.W(2.2); this.fx = this.x + Math.sin(this.dir) * d; this.fz = this.z + Math.cos(this.dir) * d; for (const q of this.hands) this.lift(q, 'fist', this.fx + q.s * 1.15 * this.k, this.fz, this.T); this.warn('circle', this.fx, this.fz, { r: FIST_R * this.gk, life: this.T }); G.audio.play('charge', { x: this.x }); }
     this.set(a);
   }
@@ -183,7 +184,7 @@ export class DemonKing extends Boss {
     const G = this.G, h = G.hero; this.gapT -= dt;
     if (this.left > 0 && this.gapT <= 0) {
       const q = this.hands.find((w) => w.i !== this.lastHand && w.mode === 'idle');
-      if (q) { const o = { x: h.x + h.vx * 0.22, z: h.z + h.vz * 0.22 }; G.world.clampIn(o, 1.5); this.lastHand = q.i; this.left--; this.gapT = 1.6 / this.fast; const T = this.W([1.9, 1.7, 1.5][this.phase]); this.lift(q, 'slap', o.x, o.z, T); this.warn('circle', o.x, o.z, { r: SLAP_R * this.k, life: T }); }
+      if (q) { const o = { x: h.x + h.vx * 0.22, z: h.z + h.vz * 0.22 }; G.world.clampIn(o, 1.5); this.lastHand = q.i; this.left--; this.gapT = 1.45 / this.fast; const T = this.W([1.6, 1.42, 1.25][this.phase]); this.lift(q, 'slap', o.x, o.z, T); this.warn('circle', o.x, o.z, { r: SLAP_R * this.k, life: T }); }
     }
     if (this.left <= 0 && this.hands.every((q) => q.mode === 'idle')) this.rest();
   }
@@ -193,12 +194,12 @@ export class DemonKing extends Boss {
   // —— 扫：一只手伸到边上，沿着红条一把抹过去 ——
   reach() {
     const G = this.G, h = G.hero, q = this.hands.find((w) => w.i !== this.lastHand), L = SWIPE * this.gk, o = { x: h.x + q.s * L, z: h.z }; G.world.clampIn(o, 1); this.lastHand = q.i; this.left--;
-    this.T = this.W([1.8, 1.65, 1.5][this.phase]); this.sw = { q, a: angOf(h.x - q.s * L - o.x, h.z - o.z), len: Math.hypot(h.x - q.s * L - o.x, h.z - o.z), x: o.x, z: o.z, d: 0, hit: false }; this.lift(q, 'swipe', o.x, o.z, this.T);
-    this.warn('line', o.x, o.z, { ang: this.sw.a, len: this.sw.len, half: 2 * this.k, life: this.T + 0.26 }); G.audio.play('charge', { x: this.x }); this.set('swipe');
+    this.T = this.W([1.6, 1.45, 1.3][this.phase]); this.sw = { q, a: angOf(h.x - q.s * L - o.x, h.z - o.z), len: Math.hypot(h.x - q.s * L - o.x, h.z - o.z), x: o.x, z: o.z, d: 0, hit: false }; this.lift(q, 'swipe', o.x, o.z, this.T);
+    this.bar('line', o.x, o.z, { ang: this.sw.a, len: this.sw.len, half: 2 * this.k, life: this.T }); G.audio.play('charge', { x: this.x }); this.set('swipe');
   }
   swiping() {
     const G = this.G, h = G.hero, w = this.sw, q = w.q, p = (this.st - this.T) / 0.36; if (p < 0) return;
-    if (p >= 1) { if (q.mode === 'swipe') { q.mode = 'hold'; q.t = 0; G.view.shake(0.3); } if (p < 1.9) return; if (this.left > 0) this.reach(); else this.rest(); return; }
+    if (p >= 1) { if (q.mode === 'swipe') { this.unbar(); q.mode = 'hold'; q.t = 0; G.view.shake(0.3); } if (p < 1.9) return; if (this.left > 0) this.reach(); else this.rest(); return; }
     this.at(this.T, () => { G.audio.play('swing', { x: q.x, len: 9, pitch: 0.6 }); G.view.shake(0.35); });
     const s = Math.sin(w.a), c = Math.cos(w.a), d0 = w.d, d = w.d = w.len * ease.inOutCubic(p), dx = h.x - w.x, dz = h.z - w.z, f = dx * s + dz * c; q.x = w.x + s * d; q.z = w.z + c * d;
     if (!w.hit && f > d0 - 1.5 * this.k && f < d + 1.5 * this.k && Math.abs(dx * c - dz * s) < 1.9 * this.k + h.r) w.hit = h.hurt(1, h.x - s, h.z - c, { iframe: 1.6 });
@@ -217,7 +218,7 @@ export class DemonKing extends Boss {
     const G = this.G; for (let i = this.rocks.length - 1; i >= 0; i--) {
       const r = this.rocks[i]; r.t += dt; if (r.t < r.life) continue; this.rocks.splice(i, 1); const R = 2.3 * this.gk;
       this.strikeHero(r.x, r.z, R * 0.92); this.crush(r.x, r.z, R * 0.8); G.view.shake(0.12); G.audio.play('explode', { x: r.x, vol: 0.6 });
-      G.fx.burst(r.x, 0.5, r.z, { n: 8, colors: [MOON, W, 0xffb52a], speed: [3, 10], up: [4, 11], size: [0.3, 0.6], shape: 2, g: 20 }); G.fx.dust(r.x, 0.2, r.z, 4, R * 0.6);
+      G.fx.burst(r.x, 0.5, r.z, { n: 8, colors: [HOT, W, 0xff8098], speed: [3, 10], up: [4, 11], size: [0.3, 0.6], shape: 2, g: 20 }); G.fx.dust(r.x, 0.2, r.z, 4, R * 0.6);
     }
   }
 
@@ -225,7 +226,7 @@ export class DemonKing extends Boss {
   smash() {
     const G = this.G, R = FIST_R * this.gk, x = this.fx, z = this.fz; for (const q of this.hands) { q.mode = 'stuck'; q.t = 0; q.x = q.tx; q.z = q.tz; q.y = -0.5 * this.k; }
     G.view.shake(1); G.audio.play('slam', { x }); G.audio.play('explode', { x, vol: 0.6 }); G.fx.ring(x, z, R * 1.25, { color: W, life: 0.45, width: 0.3 }); G.fx.dust(x, 0.2, z, 30, R * 0.7); this.stake(); this.strikeHero(x, z, R * 0.95); this.crush(x, z, R * 0.9);
-    if (this.phase === 2) for (let i = 0; i < 12; i++) G.shots.fire({ x, z, y: 1, ang: (i + 0.5) / 12 * TAU, speed: 7 * Math.sqrt(this.gk), r: 0.45 * Math.sqrt(this.gk), color: 0xffb02e, life: 5 });
+    if (this.phase === 2) for (let i = 0; i < 12; i++) this.ball({ x, z, ang: (i + 0.5) / 12 * TAU, speed: 7 * Math.sqrt(this.gk), r: 0.45 * Math.sqrt(this.gk), life: 5 });
     if (this.missed) this.expose(2.6); this.set('stuck');
   }
 
@@ -238,7 +239,7 @@ export class DemonKing extends Boss {
     const G = this.G, k = this.gk; this.halo.visible = true; G.view.shake(0.9); G.view.zoomPunch(0.1); G.audio.play('roar', { x: this.x, pitch: 0.9 + this.phase * 0.12 }); G.fx.ring(this.x, this.z, 9 * k, { color: MOON, life: 0.6, width: 0.3 }); G.fx.dust(this.x, 0.2, this.z, 20, 3 * k);
   }
   /** 第一剑捅得再深，也得留够血爬起来打第二段 */
-  bleed(f) { super.bleed(this.phase ? f : Math.min(f, this.frac - 0.35)); }
+  bleedable(f) { return this.phase ? super.bleedable(f) : clamp(this.frac - 0.35, 0, f); }
   onTear() {
     const s = this.sites[Math.min(this.tears, 2) - 1], m = this.horns[s.horn]; if (!m.visible) return; m.updateWorldMatrix(true, false); m.visible = false;
     this.G.debris.toss(this.G.arch.get('demonhorn' + s.horn), m.matrixWorld, { dir: s.horn ? 1.2 : -1.2, vh: 9, vy: 15, life: 2.4, big: true }); this.G.audio.play('slice', { n: 5, tip: true, x: this.x });
@@ -261,7 +262,7 @@ export class DemonKing extends Boss {
     // 趴下：整个人往前拍在地上，脸仰起来冲着镜头
     const down = st === 'down'; this.fall = down ? Math.min(1, this.fall + dt / 0.55) : damp(this.fall, 0, st === 'dying' ? 12 : 7, dt); const f = ease.inQuad(this.fall), bob = Math.sin(t * 1.9) * 0.14 * (1 - f) * (st === 'dying' ? 0 : 1), j = st === 'dying' ? 0.5 : 0;
     if (down) this.at(0.55, () => { G.view.shake(0.8); G.audio.play('slam', { x: this.x }); G.fx.dust(this.x, 0.2, this.z, 26, 3.5 * k); });
-    this.rig.scale.setScalar(k); this.rig.position.set(j ? Math.sin(t * 47) * 0.07 * j : 0, this.rise + (c.sink + bob + f * 1.5) * k, (j ? Math.cos(t * 41) * 0.05 * j : 0) - f * 3.2 * k); this.rig.rotation.x = f * FALL;
+    const D = this.slump(0.22 * f), q = 1 - 0.2 * f; this.rig.scale.setScalar(k * q); this.rig.position.set(D.x * this.gk + j ? Math.sin(t * 47) * 0.07 * j : 0, this.rise + (c.sink + bob + f * 1.5) * k, D.z * this.gk + (j ? Math.cos(t * 41) * 0.05 * j : 0) - f * 3.2 * k * q); this.rig.rotation.x = f * FALL;
     this.torso.rotation.set(c.lean, 0, c.roll); this.head.rotation.set(c.head - c.lean * 0.6 - 0.14 - f * (FALL + 0.35), clamp(angDiff(this.ang, this.toHero()), -0.6, 0.6) * (st === 'dying' || down ? 0 : 0.8), Math.sin(t * 1.3) * 0.03 + f * 0.16, 'YXZ');
     this.cloak.update(dt, t, 0.35 + Math.hypot(this.vx, this.vz) * 0.12, clamp(side * 0.2, -1, 1), lift, 0.1 - c.sink - this.rise / k);
     // 越往后越亮越凶：第二段脑后一轮月，第三段烧起来
@@ -281,7 +282,7 @@ export class DemonKing extends Boss {
       // lx,ly,lz：相对身体的目标位置；pit 前俯 rol 侧翻
       let lx = q.s * 3.75, ly = 2 + Math.sin(t * 2.1 + q.i * 2) * 0.22, lz = 1.9, pit = 0.42, rol = q.s * -0.12, yaw = -q.s * 0.2, m = 7, free = true;
       if (st === 'dying') { lx = q.s * 3.2; ly = 0; lz = 2.7; pit = rol = 0; yaw = -q.s * 0.35; m = 9; }
-      else if (st === 'down') { lx = q.s * 4.3; ly = 0; lz = 1.6; pit = 0; rol = 0; yaw = q.s * 0.35; m = 13; }
+      else if (st === 'down') { const D = this.slump(0.22), i = this.gk / k; lx = q.s * 3.5 + D.x * i; ly = 0; lz = 1.1 + D.z * i; pit = 0; rol = 0; yaw = q.s * 0.35; m = 13; }
       else if (st === 'intro') { const e = clamp((this.st - (q.i ? 0.8 : 0.45)) / 0.3, 0, 1); lx = q.s * 5; lz = 2.6; ly = e < 1 ? -4 + 8.5 * Math.sin(e * Math.PI * 0.75) : 0; pit = e < 1 ? -0.7 : 0; m = 40; if (this.st > 2.1) { ly = 2; m = 6; pit = 0.4; } }
       else if (q.mode === 'slap' || q.mode === 'fist') {
         free = false; const p = clamp(q.t / q.dur, 0, 1), z0 = 0.86, z = q.tz - 0.4 * k; q.x = damp(q.x, q.tx, 9, dt); q.z = damp(q.z, z, 9, dt); q.y = p < z0 ? damp(q.y, 7.2 * k, 8, dt) : (q.top ??= q.y) * (1 - ease.inQuad((p - z0) / (1 - z0)));

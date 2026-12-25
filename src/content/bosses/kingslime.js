@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Boss } from './base.js';
 import { merge, dome, sph, cone, cyl, box, tor } from '../../render/geo.js';
 import { toonMat, toonMesh } from '../../render/toon.js';
+import { every } from '../enemies/kit.js';
 import { TAU, clamp, damp, ease, lerp } from '../../core/util.js';
 
 const EYE = 0x24123f;
@@ -20,7 +21,7 @@ const SEQ = [['hop', 'hop', 'soar', 'spit', 'hop', 'slide'], ['slide', 'hops', '
 export class KingSlime extends Boss {
   constructor(G, x, z) {
     super(G, x, z, { id: 'kingslime', name: '史莱姆大王', hp: 1500, color: 0x6fc4ff });
-    const skin = toonMat(), mk = (parts, mat = this.mat) => toonMesh(merge(parts), { mat }); // 脸单用一份材质：全身闪金时表情还得看得清
+    const skin = toonMat(), mk = (parts, mat = this.mat) => { const m = toonMesh(merge(parts), { mat }); m.userData.own = true; return m; }; // 脸单用一份材质：全身闪金时表情还得看得清
     this.body = mk([{ g: dome(1, 40, 22, 0.64), c: 0x2a78e8, ct: 0x9fe6ff, p: [0, 0.34, 0] }, { g: sph(0.2, 10, 8), c: 0xf0fcff, p: [-0.4, 1.05, 0.3], s: [1, 0.55, 1] }]);
     this.faces = Object.fromEntries(Object.entries(FACES).map(([k, f]) => { const m = mk(f(), skin); m.visible = false; this.group.add(m); return [k, m]; }));
     this.crown = mk([{ g: cyl(0.4, 0.36, 0.2, 14), c: 0xffc82e, p: [0, 0.1, 0] }, ...Array.from({ length: 6 }, (_, i) => ({ g: cone(0.1, 0.3, 6), c: 0xffd95a, p: [Math.sin(i / 6 * TAU) * 0.35, 0.32, Math.cos(i / 6 * TAU) * 0.35] })), { g: sph(0.09, 8, 6), c: 0xff3b5e, p: [0, 0.12, 0.38] }]);
@@ -66,7 +67,7 @@ export class KingSlime extends Boss {
         this.sq = damp(this.sq, 0.4, 9, dt); this.lean = Math.sin(this.st * 55) * 0.05 * this.st; this.turn(this.toHero(), 6, dt);
         if (this.st > this.W(0.6)) {
           this.lean = 0; this.sqV = 9; this.aim.x = h.x; this.aim.z = h.z; this.lock = false; this.set('soar'); G.audio.play('bossjump', { big: true }); G.fx.dust(this.x, 0.2, this.z, 18, 2 * k);
-          this.slamR = this.size * 1.75 * k; this.trackT = this.W(1); this.fallT = this.W(0.85);
+          this.slamR = this.size * 1.75 * k; this.trackT = this.W(1); this.fallT = this.fair(0.85, this.slamR, 0.3);
         }
         break;
       case 'soar': { // 影子先追着人走，锁定之后才砸下来
@@ -78,6 +79,7 @@ export class KingSlime extends Boss {
         break;
       }
       case 'splat': // 摊成一滩，半天收不拢
+        if (this.downed) this.turn(0, 14, dt);
         if (this.openT <= 0 && this.st > 0.7) { this.sqV = 5; this.restT = 0.5; this.set('rest'); }
         break;
       case 'coil': // 往后缩，准备滚过来。红线画到哪就撞到哪
@@ -102,8 +104,8 @@ export class KingSlime extends Boss {
         this.turn(this.toHero(), 4, dt); this.wide = damp(this.wide, 1, 5, dt); const gap = 0.36 / fast, N = 3 + this.splits;
         if (this.st > gap) {
           this.st = 0; const i = this.n++, m = 10 + this.splits * 2, sp = (6.5 + this.hard) * Math.sqrt(k); this.sq = 0.75;
-          for (let j = 0; j < m; j++) G.shots.fire({ x: this.x, z: this.z, y: 1, ang: this.ang + (j + (i % 2) * 0.5) / m * TAU, speed: sp, r: 0.36 * Math.sqrt(k), color: 0xff5aa0, life: 9 });
-          if (this.hard && i % 2) for (const s of [-0.16, 0, 0.16]) G.shots.fire({ x: this.x, z: this.z, y: 1, ang: this.toHero() + s, speed: sp * 1.7, r: 0.42 * Math.sqrt(k), color: 0xffa02e, life: 6 }); // 后面几站：环里夹一把直冲着人来的
+          for (let j = 0; j < m; j++) this.ball({ x: this.x, z: this.z, ang: this.ang + (j + (i % 2) * 0.5) / m * TAU, speed: sp, r: 0.36 * Math.sqrt(k), life: 9 });
+          if (this.hard && i % 2) for (const s of [-0.16, 0, 0.16]) this.ball({ x: this.x, z: this.z, ang: this.toHero() + s, speed: sp * 1.7, r: 0.42 * Math.sqrt(k), life: 6 }); // 后面几站：环里夹一把直冲着人来的
           G.audio.play('spit'); if (this.n >= N) { this.restT = 1.1; this.set('rest'); }
         }
         break;
@@ -122,7 +124,7 @@ export class KingSlime extends Boss {
   }
   hop() { // 跳多远看人在哪，站再远也够得着；越远在空中越久
     const G = this.G, a = this.toHero(), d = this.distHero(), last = this.hopN === 1; this.from = { x: this.x, z: this.z }; this.to = { x: this.x + Math.sin(a) * d, z: this.z + Math.cos(a) * d }; G.world.clampIn(this.to, 2.5);
-    this.air = this.W(0.88) + Math.min(d, 50) * 0.008; this.hopR = this.size * (last ? 1.3 : 1.1) * this.gk; this.warn('circle', this.to.x, this.to.z, { r: this.hopR, life: this.air }); this.sqV = 7; this.set('air'); G.audio.play('bossjump');
+    this.hopR = this.size * (last ? 1.3 : 1.1) * this.gk; this.air = this.fair(0.88, this.hopR) + Math.min(d, 50) * 0.004; this.warn('circle', this.to.x, this.to.z, { r: this.hopR, life: this.air }); this.sqV = 7; this.set('air'); G.audio.play('bossjump');
   }
   land(r) {
     const G = this.G; this.sq = 0.5; this.sqV = 0;
@@ -130,18 +132,20 @@ export class KingSlime extends Boss {
   }
   slam() {
     const G = this.G, r = this.slamR; this.y = 0; this.shade.visible = false; this.stake(); this.land(r); this.strikeHero(this.x, this.z, r); this.sq = 0.24; G.view.shake(0.9); G.fx.pop(this.x, 1, this.z, 0x9fe6ff, 3 * this.gk);
-    if (this.splits) for (let i = 0, n = 8 + this.hard * 3; i < n; i++) G.shots.fire({ x: this.x, z: this.z, y: 0.9, ang: i / n * TAU, speed: 9 * Math.sqrt(this.gk), r: 0.4 * Math.sqrt(this.gk), color: 0x5fd0ff, life: 5 }); // 血少了之后，砸一下溅一圈
+    if (this.splits) for (let i = 0, n = 8 + this.hard * 3, q = Math.sqrt(this.gk); i < n; i++) { // 血少了之后，砸一下在红圈边上溅出一圈红珠子：先原地蹦一下给人看见，再往外飞
+      const a = i / n * TAU, s = this.ball({ x: this.x + Math.sin(a) * r, z: this.z + Math.cos(a) * r, ang: a, speed: 0, r: 0.42 * q, scale: 0.01, air: true, life: 5 }); every(G, () => { const u = Math.min(1, s.t / 0.5); s.scale = 0.46 * q * ease.outBack(u); s.y = 0.9 + Math.sin(u * Math.PI) * 1.6; if (u < 1) return !G.shots.list.includes(s); s.air = false; s.speed = 9 * q; return true; });
+    }
     // 人就在边上却没砸着：摊得太狠，收不回来
     if (this.missed && this.near(this.x, this.z, r + 11 * this.gk)) this.expose(2.3 - this.hard * 0.15); this.set('splat');
   }
   coil() {
     const G = this.G, a = this.dir = this.ang = this.toHero(), k = this.gk, want = this.distHero() + (this.splits ? 13 : 9) * k, q = this.track(a, want, this.size * 0.75 * k);
-    this.wall = q.prop; this.edge = q.edge; this.run = Math.max(q.d, 1); this.gone = 0; this.coilT = this.W(this.twice === 0 && this.state === 'slide' ? 0.7 : 0.95); G.audio.play('charge', { x: this.x });
-    this.warn('line', this.x, this.z, { ang: a, len: this.run + this.size * 0.8 * k, half: this.size * 0.8 * k, life: this.coilT }); this.set('coil');
+    this.wall = q.prop; this.edge = q.edge; this.run = Math.max(q.d, 1); this.gone = 0; this.coilT = this.fair(this.twice === 0 && this.state === 'slide' ? 0.7 : 0.95, this.size * 0.8 * k, 0.36); G.audio.play('charge', { x: this.x });
+    this.bar('line', this.x, this.z, { ang: a, len: this.run + this.size * 0.8 * k, half: this.size * 0.8 * k, life: this.coilT }); this.set('coil');
   }
   /** 滚到头：前面真有东西就撞晕，没东西就刹住 */
   bonk() {
-    const G = this.G, w = this.wall?.alive ? this.wall : null; this.lean = 0;
+    const G = this.G, w = this.wall?.alive ? this.wall : null; this.lean = 0; this.unbar();
     if (!w && !this.edge) { this.restT = 0.9; if (this.twice-- > 0) this.coil(); else this.set('rest'); return; }
     if (w) G.world.cutProp(w, this.dir, { kind: 'blast' });
     G.view.shake(0.8); G.audio.play('slam'); G.fx.ring(this.x, this.z, this.R * 2, { color: 0xffffff, life: 0.4 }); G.fx.dust(this.x, 0.2, this.z, 20, this.R * 0.6); this.x -= Math.sin(this.dir) * this.R * 0.35; this.z -= Math.cos(this.dir) * this.R * 0.35; this.sq = 0.5; this.sqV = 0;

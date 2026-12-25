@@ -28,8 +28,8 @@ export function ahead(G, t) {
   const h = G.hero, k = t * Math.min(1, 8 / (Math.hypot(h.vx, h.vz) || 1)), o = { x: h.x + h.vx * k, z: h.z + h.vz * k };
   G.world.clampIn(o, 1); return o;
 }
-/** 远程怪站多远：刚好在横扫之外、串又够得着的地方 */
-export const lurk = (G, near = 9) => Math.max(near, Math.min(G.sword.reach + 1.6, 30));
+/** 远程怪站多远：刚好在横扫之外；剑比屏幕还长时就站在画面边上，不许躲到画面外头去。好一会儿没砍倒谁，它们就越凑越近，不许在远处一直磨 */
+export function lurk(G, near = 6.5) { const e = G.enemies.acting, h = G.hero, cap = e ? G.view.edge(angOf(e.x - h.x, e.z - h.z)) - 1.5 : 30; return Math.min(cap, Math.max(near, G.sword.reach + 1.6)) * (1 - 0.65 * clamp((G.enemies.dry - 1.2) / 2.5, 0, 1)); }
 /** 越往后越急（0～1，第三站起拉满）：剑长以后小怪活不过两秒，再慢悠悠走近、看清楚了才动手，就等于没来过 */
 const haste = (G) => Math.min(1, (G.stage?.def.depth ?? 0) / 2);
 /** 出场后第一次出手的等待秒数 */

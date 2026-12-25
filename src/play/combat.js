@@ -14,9 +14,9 @@ export class Combat {
   /** 圆形范围伤害（怪自己的爆炸、坠落物） */
   blast(x, z, r, dmg, o = {}) { const T = this.G.enemies.targets; for (let i = T.length - 1; i >= 0; i--) { const t = T[i]; if (!t?.alive || o.skip === t) continue; const dx = t.x - x, dz = t.z - z; if (Math.hypot(dx, dz) > r + t.r) continue; const ang = angOf(dx, dz); this.strike(t, { kind: 'blast', raw: dmg, ang, dir: ang, sign: 1, knock: o.knock ?? 1, ...o }); } }
 
-  /** 单体结算。hit: { kind, dmg(倍率) | raw(固定), ang, dir, sign, swing, knock }。raw 的都是招式打出来的，不算"刀" */
+  /** 单体结算。hit: { kind, dmg(倍率) | raw(固定), ang, dir, sign, swing, knock }。raw 的都是招式打出来的，不算"刀"。剑身砍小怪几刀倒按个头定死（islands.js 的 CUTS），剑长只管一刀扫到几只 */
   strike(t, hit) {
-    const G = this.G; hit.amount = (hit.raw ?? G.stats.dmg * (hit.dmg ?? 1) * (1 + G.sword.len * 0.05)) * rand(0.92, 1.08); const res = t.takeHit(hit) ?? {}, melee = !hit.raw;
+    const G = this.G; hit.amount = (hit.raw ?? t.cut?.(hit.dmg ?? 1) ?? G.stats.dmg * (hit.dmg ?? 1) * (1 + G.sword.len * 0.05)) * rand(0.92, 1.08); const res = t.takeHit(hit) ?? {}, melee = !hit.raw;
     if (res.blocked) { if (melee) { G.fx.spark(t.x, 1, t.z, hit.ang + Math.PI, 0xffffff, 7); G.audio.play('clang', { x: t.x }); G.view.shake(0.08); } return res; }
     if (melee) {
       const w = hit.swing, n = w ? w.n++ : 0; G.audio.play(res.killed ? 'slice' : 'hit', { n, x: t.x });

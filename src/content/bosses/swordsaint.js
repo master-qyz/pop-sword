@@ -47,7 +47,7 @@ export class Cloak {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSmooth', new THREE.BufferAttribute(smo, 3)); g.setIndex(idx);
     this.mat = toonMat({ side: THREE.DoubleSide }); if (o.from) for (const k of ['flash', 'flashColor']) this.mat.userData[k] = o.from.userData[k];
-    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false;
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.userData.own = true; this.mesh.castShadow = true; this.mesh.frustumCulled = false;
     const om = outlineMat(); om.side = THREE.DoubleSide;
     const out = new THREE.Mesh(g, om); out.userData.outline = true; out.frustumCulled = false; this.mesh.add(out);
     this.flow = 0; this.sway = 0;
@@ -141,7 +141,7 @@ const slitGeo = () => { const g = new THREE.BufferGeometry(); g.setAttribute('po
 
 const define = (G) => { if (!G.arch.has('saintsword')) { G.arch.define('sainthat', hatGeo, { max: 4, cut: 0xffe9a8 }); G.arch.define('saintsword', () => merge(bladeDown(2.1, 0.3)), { max: 40, cut: 0xffc0cc }); } };
 // 出招次序固定，看两轮就背得下来。前一套是趴下之前（后几站直接从第二套打起），带 2 的连着来两下
-const SEQ = [['iai', 'cross', 'rain', 'iai', 'spin'], ['iai2', 'spin', 'cross2', 'iai2', 'rain']];
+const SEQ = [['iai', 'cross', 'rain', 'iai', 'spin'], ['iai2', 'spin', 'cross2', 'rain', 'iai']];
 
 export class SwordSaint extends Boss {
   /** 预热：警告期间每帧拼一个部件，避免登场那一帧卡顿。全部备好返回 true */
@@ -192,11 +192,11 @@ export class SwordSaint extends Boss {
       case 'iai': {
         const p = clamp(this.st / 0.15, 0, 1), f = this.from; this.x = f.x + (this.to.x - f.x) * p; this.z = f.z + (this.to.z - f.z) * p; this.trail.add(this.x, 0.5, this.z, this.x, 3.2 * K, this.z);
         if (!this.hitDone && this.inLine(h, h.r * h.scale * 0.5, f.x, f.z, this.aim, this.run * p, IAI * K)) this.hitDone = this.bite(this.x - Math.sin(this.aim) * 2, this.z - Math.cos(this.aim) * 2);
-        if (p >= 1) { this.slit(f.x, f.z, this.aim, this.run, 0.5 * K); this.mow((q) => this.inLine(q, q.r, f.x, f.z, this.aim, this.run, IAI * K), this.run + 2, this.aim); G.audio.play('slice', { n: 5, tip: true, x: this.x }); G.view.shake(0.25); this.set('sheath'); }
+        if (p >= 1) { this.unbar(); this.slit(f.x, f.z, this.aim, this.run, 0.5 * K); this.mow((q) => this.inLine(q, q.r, f.x, f.z, this.aim, this.run, IAI * K), this.run + 2, this.aim); G.audio.play('slice', { n: 5, tip: true, x: this.x }); G.view.shake(0.25); this.set('sheath'); }
         break;
       }
-      case 'sheath': if (this.more > 0 ? this.st > 0.28 : this.st > 1.05 / fast) { if (this.more-- > 0) this.iai(0.72); else this.rest(0.5); } break;
-      // 十字：叉画在脚下，人跳起来劈到叉的正中，剑卡进地里拔半天
+      case 'sheath': if (this.more > 0 ? this.st > 0.28 : this.st > 1.05 / fast) { if (this.more-- > 0) this.iai(0.8); else this.rest(0.5); } break;
+      // 十字：人踩在叉的一条腿上，叉心在他跟剑圣之间，往旁边让一步就出去了；剑圣跳起来劈到叉的正中，剑卡进地里拔半天
       case 'cross': {
         const T = this.wt, up = clamp((this.st - T + 0.5) / 0.5, 0, 1); this.turn(angOf(this.to.x - this.x, this.to.z - this.z), 12, dt); if (up > 0 && !this.hop) { this.hop = true; this.from = { x: this.x, z: this.z }; G.audio.play('bossjump', { x: this.x }); G.fx.dust(this.x, 0.2, this.z, 10, K); }
         if (up > 0) { this.x = this.from.x + (this.to.x - this.from.x) * up; this.z = this.from.z + (this.to.z - this.from.z) * up; this.y = Math.sin(up * Math.PI) * 4.2 * K; }
@@ -209,14 +209,14 @@ export class SwordSaint extends Boss {
       case 'dizzy': if (this.st > 1.1 / fast) this.rest(0.5); break;
       // 剑雨：剑往地里一插，天上的剑追着人的脚后跟一把一把扎下来
       case 'plant': {
-        const t0 = this.W(0.75), gap = 0.45 / fast, n = 6 + this.hard + this.woke; if (this.st < t0) this.turn(this.toHero(), 8, dt);
+        const t0 = this.W(0.75), gap = 0.45 / fast, n = 5 + this.hard + this.woke; if (this.st < t0) this.turn(this.toHero(), 8, dt);
         if (this.st >= t0 && !this.planted) { this.planted = true; G.audio.play('slam'); G.audio.play('summon', { x: this.x }); G.view.shake(0.4); G.fx.ring(this.x, this.z, 5 * K, { color: 0xffffff, life: 0.4 }); G.fx.dust(this.x, 0.2, this.z, 12, 1.2 * K); }
         while (this.planted && this.drops < n && this.st > t0 + this.drops * gap) { this.drops++; this.drop(); }
         if (this.drops >= n && this.st > t0 + n * gap + this.W(1.1)) { if (this.missed && this.expose(1.8)) this.set('pant'); else this.rest(0.8); }
         break;
       }
       case 'pant': if (this.openT <= 0 && this.st > 0.4) this.rest(0.4); break; // 一剑没扎着，拄着剑喘
-      case 'down': this.turn(0, 14, dt); break;
+      case 'down': this.turn(1.05, 14, dt); break;
       case 'wake': // 撑地弹起来，剑噌地长出一截。离得远就往人这边落，不然半个身子在画面外头
         this.turn(this.toHero(), 8, dt); if (this.st < 0.4) { this.y = Math.sin(this.st / 0.4 * Math.PI) * 1.8 * K; if (this.distHero() > 7 * K) this.push(this.toHero(), 9 * K, dt); } else this.y = 0;
         if (this.st > 0.5 && this.len < LEN[1]) { this.len = LEN[1]; this.lenV = 30; this.pulse = 0; G.audio.play('tierUp', { tier: 4 }); G.view.shake(0.4); G.fx.ring(this.x, this.z, 6 * K, { color: 0xffffff, life: 0.4 }); }
@@ -236,11 +236,11 @@ export class SwordSaint extends Boss {
   }
   iai(t) {
     const G = this.G, K = this.gk, a = this.toHero(), L = clamp(this.distHero() + 6 * K, 11 * K, 60); this.from = { x: this.x, z: this.z }; this.to = { x: this.x + Math.sin(a) * L, z: this.z + Math.cos(a) * L }; G.world.clampIn(this.to, 3);
-    this.wt = this.W(t); this.run = Math.hypot(this.to.x - this.x, this.to.z - this.z); this.aim = angOf(this.to.x - this.x, this.to.z - this.z); this.warn('line', this.x, this.z, { len: this.run, ang: this.aim, half: IAI * K, life: this.wt }); this.set('iaiWind'); G.audio.play('charge', { x: this.x });
+    this.wt = this.W(t); this.run = Math.hypot(this.to.x - this.x, this.to.z - this.z); this.aim = angOf(this.to.x - this.x, this.to.z - this.z); this.bar('line', this.x, this.z, { len: this.run, ang: this.aim, half: IAI * K, life: this.wt }); this.set('iaiWind'); G.audio.play('charge', { x: this.x });
   }
-  /** tilt 0 是斜叉，再来一下转成正十字：原先站的空格里正好有一道 */
+  /** tilt 0 是斜叉，再来一下转成正十字：原先站的空格里正好有一道。叉心顺着离剑圣最近的那条腿挪开两步，别让人正好站在交点上 */
   cross(tilt, t) {
-    const G = this.G, h = G.hero, K = this.gk, R = SPAN * K; this.to = { x: h.x, z: h.z }; G.world.clampIn(this.to, 3); this.wt = this.W(t); this.hop = false; this.arms4 = [Math.PI / 4 + tilt, -Math.PI / 4 + tilt];
+    const G = this.G, h = G.hero, K = this.gk, R = SPAN * K, q = Math.PI / 4 + tilt + Math.round((angOf(this.x - h.x, this.z - h.z) - Math.PI / 4 - tilt) / (Math.PI / 2)) * Math.PI / 2; this.to = { x: h.x + Math.sin(q) * 2.2 * K, z: h.z + Math.cos(q) * 2.2 * K }; G.world.clampIn(this.to, 3); this.wt = this.W(t); this.hop = false; this.arms4 = [Math.PI / 4 + tilt, -Math.PI / 4 + tilt];
     for (const a of this.arms4) this.warn('line', this.to.x - Math.sin(a) * R, this.to.z - Math.cos(a) * R, { len: R * 2, ang: a, half: CROSS * K, life: this.wt }); this.set('cross'); G.audio.play('charge', { x: this.x });
   }
   crossed() {
@@ -313,9 +313,9 @@ export class SwordSaint extends Boss {
     }
     sp ??= drag(sy); const T = { hip, lean, tw, roll, head, sp, sy, so, bz }; for (const n in T) c[n] = damp(c[n], T[n], k, dt); c.la = dampAng(c.la, la, k, dt);
     if (this.dying) { this.y = damp(this.y, 0, 14, dt); this.turn(this.toHero(), 9, dt); }
-    // 趴：整个人朝前扑平，头冲着人，脚朝后，斗笠掀到后脑勺
+    // 趴：整个人朝前扑平，斜着躺，从头到脚都在画面里；斗笠掀到后脑勺
     const lie = this.lie = damp(this.lie, st === 'down' ? 1 : 0, 9, dt), { body, legs, rig, head: H } = this, run = clamp(this.spd / 7, 0, 1) * (1 - lie); this.walk += dt * (3 + this.spd * 1.1);
-    const hy = 1.25 + c.hip + Math.abs(Math.sin(this.walk)) * 0.07 * run + Math.sin(t * 2.6) * 0.02; rig.rotation.x = lie * 1.5; rig.position.set(bx, this.lift + lie * 0.72 * S, c.bz - lie * 2.1 * S);
+    const hy = 1.25 + c.hip + Math.abs(Math.sin(this.walk)) * 0.07 * run + Math.sin(t * 2.6) * 0.02; rig.rotation.x = lie * 1.5; const D = this.slump(0.3 * lie); rig.position.set(bx + D.x, this.lift + lie * 0.72 * S, c.bz + D.z - lie * 1.75 * S);
     body.position.set(0, hy, 0); body.rotation.set(c.lean, c.tw, c.roll, 'YXZ'); H.rotation.set(c.head - c.lean * 0.55 - lie * 2.05, -c.tw * 0.75, 0, 'YXZ'); H.position.z = 0.08 - lie * 0.12;
     this.hat.position.set(0, 0.36 - lie * 0.3, -0.12 - lie * 0.55); this.hat.rotation.x = -0.42 - lie * 0.75;
     const sw = Math.sin(this.walk) * 0.6 * run, wide = c.hip < -0.25 ? 0.4 : 0.25;

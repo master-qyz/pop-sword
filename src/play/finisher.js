@@ -99,9 +99,11 @@ export class Finisher {
     for (let i = 0; i < 26; i++) { const z = h.z - 1.5 - i * 2.2; if (G.world.outside(h.x, z)) break; G.fx.burst(h.x, 0.3, z, { n: 5, color: 0xffffff, speed: [2, 9], up: [4, 13], size: [0.2, 0.5], shape: 2, delay: i * 0.012 }); G.fx.dust(h.x, 0.2, z, 2, 0.8); }
     G.fx.ring(b.x, b.z, 16, { color: 0xffffff, life: 0.7 }); G.fx.burst(b.x, 2.5, b.z, { n: 40, color: b.o?.color ?? 0xffffff, speed: [4, 16], up: [4, 14], size: [0.2, 0.5] }); G.fx.stars(b.x, 3, b.z, 26);
     for (let i = 0; i < 26; i++) G.pickups.add('coin', b.x, b.z, (G.stage.def.coinMul ?? 1) * 1.6, { sp: rand(3, 13), wait: rand(1.2, 1.8) });
-    G.run.finisher = this.len;
+    G.run.finisher = this.len; this.keep();
     G.audio.play('finisherImpact'); this.emit('impact');
   }
+  /** 点得越狠，真的多长一截（最多这一站该长的四分之一）：剑缩回来停在这个长度上，渡口就能多够着一座岛 */
+  keep() { const G = this.G, [a, b] = G.stage.def.len; G.run.gain = (b - a) * 0.25 * clamp(this.tapsN * this.cfg.tap / 2.2, 0, 1); if (G.run.gain > 0) G.sword.give(G.run.gain); }
   end() {
     const G = this.G; this.on = false;
     G.sword.forced = null; G.sword.overrideLen = null; G.hero.frozen = false; G.hero.pose = null; G.hero.y = 0; G.enemies.frozen = false;

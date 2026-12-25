@@ -41,7 +41,7 @@ export function rate(list, L, r, seats, rule = RULE) {
 
 /**
  * 摆一盘。o: { rnd, n 几只, w, d 半宽半深, r 圆盘半径, L 剑长, seats, rule, bag: [[种, 权重]...], hues 最多几种颜色, rr 线认多宽（鲨齿比圆盘宽）, want 最好的线该穿几只（越往后越多：剑越长串得越长）, fixed 已经占了位子的 [{x,z,r}], shape 摆死的 }
- * 返回 { list: [{ x, z, k }], best, long 压得最多的那条, def 默认线, easy 最长的线是不是就是最好的 }
+ * 返回 { list: [{ x, z, k }], best, show 最好那条、勇者站在盘子里那头（教学演的就是它）, long 压得最多的那条, def 默认线, easy 最长的线是不是就是最好的 }
  */
 export function deal(o) {
   const { rnd, n, w, d, r, L, seats, rule = RULE, bag, fixed = [], tries = 12, rr = r, hues = 4 } = o; let top = null;
@@ -56,12 +56,17 @@ export function deal(o) {
     s -= Math.abs(best.n - want) + Math.max(0, most - want - 2) + (n - list.length) * 2; if (rate(list, L * 1.12, rr, seats, rule)[0].v > best.v + 0.4) s += 0.7;
     s += rnd() * 0.6; if (!top || s > top.s) top = { s, list, all, best, long };
   }
-  const { list, all, best, long } = top; return { list, best, long, all, def: easyLine(all, best, w, d, r, L), easy: best.n >= long.n };
+  const { list, all, best, long } = top; return { list, best, long, all, show: ends([best], w, d, r, L)[0], def: easyLine(all, best, w, d, r, L), easy: best.n >= long.n };
 }
-/** 一定格就摆着的那条：穿得到两只以上、但不是最好的；勇者要站在盘子里头，别一开场人就在画外 */
+/** 每条线两头都能站人：按"勇者在不在盘子里、剑尖出去多少、是不是从上往下捅（人会被头一只的牌子盖住）"排，最妥当的在前 */
+function ends(L0, w, d, r, L) {
+  const tip = (q) => ({ x: q.x + Math.sin(q.a) * L, z: q.z + Math.cos(q.a) * L }), out = (q) => Math.max(0, Math.abs(q.x) - w - r * 0.3) + Math.max(0, Math.abs(q.z) - d - r * 0.3);
+  return L0.flatMap((q) => [q, { ...q, ...tip(q), a: q.a + Math.PI }]).map((q, i) => ({ q, s: out(q) * 3 + out(tip(q)) + (Math.max(0, Math.cos(q.a)) + i * 0.02) * r })).sort((a, b) => a.s - b.s).map((e) => e.q);
+}
+/** 一定格就摆着的那条：能用，但只有最好那条的六成以下（闭眼点"穿"得有代价，动手划才有赚头）；勇者要站在盘子里头，别一开场人就在画外 */
 function easyLine(all, best, w, d, r, L) {
-  const back = (q) => ({ ...q, x: q.x + Math.sin(q.a) * L, z: q.z + Math.cos(q.a) * L, a: q.a + Math.PI }), out = (q) => Math.max(0, Math.abs(q.x) - w - r * 0.3) + Math.max(0, Math.abs(q.z) - d - r * 0.3);
-  const mid = all.filter((q) => q.n >= 2 && q.v < best.v - 0.1 && q.v > 0).flatMap((q) => [q, back(q)]).map((q, i) => ({ q, s: out(q) * 3 + out({ x: q.x + Math.sin(q.a) * L, z: q.z + Math.cos(q.a) * L }) + i * 0.02 * r })).sort((a, b) => a.s - b.s); return mid[0]?.q ?? best;
+  const low = all.filter((q) => q.n && q.v > 0 && q.v < best.v * 0.6), two = low.filter((q) => q.n >= 2), any = two.length ? two : low.length ? low : all.filter((q) => q.n && q.v < best.v - 0.1);
+  return ends(any.length ? any : [best], w, d, r, L)[0];
 }
 /**
  * 撒点：互相隔开，圆盘不叠，前后还要多让一点（怪有个头，后面的会被前面的挡住）。实在挤就一点点放宽。

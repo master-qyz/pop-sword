@@ -107,13 +107,13 @@ class Decals {
             float r = length(vP), a = 0.0; vec3 c = uC;
             if (uK < 0.5) { // 冲击环
               float w = uP.x * (1.0 - uT); a = step(r, 0.98) * step(0.98 - w, r); c = mix(c, vec3(1.0), step(0.98 - w * 0.35, r));
-            } else if (uK < 3.5) { // 预警：1 圆、2 扇形（uP.x 半角）、3 直线（+z）。墨线 + 白线双描边，压在同色地面上也看得清
+            } else if (uK < 3.5) { // 预警：1 圆、2 扇形（uP.x 半角）、3 直线（+z）。墨线 + 白线双描边，里头几乎不透
               float dm = uK < 1.5 ? (1.0 - r) * uS.x : uK < 2.5 ? min((1.0 - r) * uS.x, (uP.x - abs(atan(vP.x, vP.y))) * r * uS.x) : min((1.0 - abs(vP.x)) * uS.x, (1.0 - abs(vP.y)) * uS.y);
               float px = fwidth(length(vP * uS)), hs = min(uS.x, uK < 2.5 ? uS.x : uS.y);
               float ink = min(max(0.12, px * 2.0), hs * 0.2), ln = ink + min(max(0.2, px * 3.0), hs * 0.25);
               if (dm < 0.0) discard;
               float prog = uK < 2.5 ? step(r, uT) : step(vP.y * 0.5 + 0.5, uT);
-              if (dm < ink) { c = vec3(0.012, 0.004, 0.03); a = 0.95; } else if (dm < ln) { c = mix(uC, vec3(1.0), 0.82); a = 1.0; } else a = 0.34 + prog * 0.3;
+              if (dm < ink) { c = vec3(0.012, 0.004, 0.03); a = 0.95; } else if (dm < ln) { c = mix(uC, vec3(1.0), 0.82); a = 1.0; } else { c = uC * mix(vec3(0.66, 0.2, 0.4), vec3(1.0), prog); a = mix(0.86, 0.95, prog); } // 底下是绿草、蓝冰、棕地还是自己的招，从头一帧起都得是红的
             } else { // 实心圆斑
               a = step(r, 1.0) * 0.6;
             }

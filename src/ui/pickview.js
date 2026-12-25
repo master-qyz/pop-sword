@@ -9,6 +9,8 @@ import { h, refs, setText, setCls, setVar, setScaleX, anim, SHAKE } from './dom.
 
 const NTH = ['第一刀', '第二刀', '第三刀'];
 const TO = '<svg class="to" viewBox="0 0 12 14"><path d="M2 2L10 7L2 12Z" fill="#fff" stroke="#1d1238" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/></svg>';
+/** 分三瓣的心，亮着 n 瓣：法棍吃掉的那只算进去以后攒到第几瓣，三瓣满了回一颗 */
+const petals = (n) => `<i class="petal" style="--n:${n}">${icon('heart')}${icon('heart')}<svg class="ic" viewBox="0 0 64 64"><path d="M32 33V17M32 33L49 44M32 33L15 44" fill="none" stroke="#1d1238" stroke-width="5"/></svg></i>`;
 /** n 只里最大的那只是几级 */
 const top = (n) => (n > 0 ? shape(n)[0] : -1);
 
@@ -33,7 +35,7 @@ export class PickView {
   room() {
     const W = innerWidth, u = this.ui.u, box = (n) => n.getBoundingClientRect(), c = box(this.r.cards), g = box(this.r.go), p = box(this.ui.hudView.r.pause), say = this.G.pick.demo ? 1 : 0, m = Math.max(u * 0.8, W - p.right - u * 0.5); // 暂停键离右边多远，安全区就有多宽
     if (this.ui.root.classList.contains('short')) return { x0: c.right + u * 1.4, x1: g.left - u * 0.2, y0: p.top + u * 0.9, y1: g.bottom - u * (0.4 + say * 2.4) };
-    return { x0: m, x1: W - m, y0: this.ui.portrait ? p.bottom + u : p.top + u * 0.9, y1: c.top - u * (2 + say * 3) };
+    return { x0: m, x1: W - m, y0: this.ui.portrait ? p.bottom + u : p.top + u * 0.9, y1: c.top - u * (2 + say * (this.ui.portrait ? 4.5 : 3)) };
   }
 
   // ———————————— 一次停的几个阶段 ————————————
@@ -43,7 +45,7 @@ export class PickView {
   }
   aim() {
     const P = this.G.pick, box = this.r.tags; box.textContent = ''; this.items = P.list.map((o) => { const el = h(`<div class="ptag" style="${kc(o.k)}"><b class="k"></b></div>`); box.append(el); return { o, el, y: 1.7 * P.r }; });
-    if (P.big) { const b = P.big, d = b.def, lack = b.need - this.G.sword.len, el = h(`<div class="ptag big ${b.ok ? 'ok' : ''}"><b class="k">${b.ok ? `${icon(d.icon)}${d.power}` : `差 ${Math.max(0.1, lack).toFixed(1)} 米`}</b><span class="k">${d.name}</span></div>`); box.append(el); this.items.push({ o: b, el, y: 0, dz: b.r * 1.15, big: true }); }
+    if (P.big) { const b = P.big, d = b.def, lack = b.need - this.G.sword.len, el = h(`<div class="ptag big ${b.ok ? 'ok' : ''}">${b.ok ? '' : `<b class="k">差 ${Math.max(0.1, lack).toFixed(1)} 米</b>`}<${b.ok ? 'b' : 'span'} class="k">${icon(d.icon)}${d.power}</${b.ok ? 'b' : 'span'}></div>`); box.append(el); this.items.push({ o: b, el, y: 0, dz: b.r * 1.15, big: true }); }
     if (P.body) { const el = h('<div class="ptag foe"><div class="fbar"><i></i><u></u></div><b class="k"></b></div>'); box.append(el); this.boss = { el, bar: el.querySelector('i'), cut: el.querySelector('u'), text: el.lastChild }; this.items.push({ o: { x: P.body.x, z: P.body.z - P.body.r * 1.2 }, el, y: P.body.r * 0.5, boss: true }); } else this.boss = null;
     setCls(this.el, 'aim', true); this.draw(true); this.place(); this.cards.forEach((c, i) => anim(c.el, [{ transform: 'translateY(14rem)' }, { transform: 'none' }], 260, { delay: i * 45, fill: 'backwards', easing: 'cubic-bezier(.2,1.3,.5,1)' }));
   }
@@ -70,7 +72,7 @@ export class PickView {
     const G = this.G, P = G.pick, R = P.res; if (!R || P.phase !== 'aim') return; const spare = `${icon('grow')}+${G.crew.spareLen.toFixed(1)}米`;
     for (const { o, el, big, boss } of this.items) {
       setCls(el, 'hot', boss ? P.bossHit : o.hot); if (big || boss) continue; const no = o.hot && o.no, eat = o.hot && o.eaten, s = no ? 1 : eat ? 2 : 0; setCls(el, 'no', no || eat); // 坐不下的、被剑吃掉的，标签直接换成你会得到的东西
-      if (el._s !== s) { el._s = s; el.firstChild.innerHTML = no ? spare : eat ? icon('heart') : KINDS[o.k].title; }
+      if (el._s !== s) { el._s = s; el.firstChild.innerHTML = no ? spare : eat ? petals(Math.min(3, (G.run.ate ?? 0) + 1)) : KINDS[o.k].title; }
     }
     if (this.boss) { const b = this.boss, f = P.boss.frac, d = Math.min(f, P.bleed); setScaleX(b.bar, f); b.cut.style.left = `${(f - d) * 100}%`; b.cut.style.width = `${d * 100}%`; setText(b.text, P.bossHit ? `掉 ${Math.round(P.bleed * 100)}% 血` : ''); }
     this.cards.forEach((c, i) => this.card(c, R.seats[i], R.diff.find((q) => q.i === i), R, fresh)); setCls(this.r.go, 'none', !P.hot.length && !P.bossHit);

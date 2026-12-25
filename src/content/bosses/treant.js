@@ -105,10 +105,11 @@ const buildBough = () => { const at = (k) => [Math.sin(k * 5) * 0.3, 0.3 * Math.
   { g: cyl(r * 0.94, r, BOUGH / 6 + 0.16, 8), c: 0x7a3f28, ct: 0xb06a3c, p, r: [rx, 0, -ry] }, ...(i % 2 ? [{ g: cone(0.17, 0.8, 5), c: 0x8f4c2a, ct: 0xd08a52, p: [p[0] + r * 0.9, p[1] + 0.2, p[2]], r: [0.6, 0, -0.9] }] : []), { g: sph(0.4, 7, 5), c: 0x4fae5a, ct: MOSS, p: [p[0] - 0.1, p[1] + r * 0.85, p[2]], s: [1.2, 0.4, 1.3] }]; }).flat()); };
 const buildFist = () => merge([{ g: sph(1.15, 12, 9), c: 0x8f4c2a, ct: 0xcf8748, s: [1.05, 0.9, 1] }, ...[-0.62, 0, 0.62].map((x) => ({ g: sph(0.46, 9, 7), c: 0x7a3f28, ct: 0xc27a42, p: [x, 0.1, 0.92], s: [0.85, 0.95, 1.1] })), { g: sph(0.6, 8, 5), c: 0x4fae5a, ct: MOSS, p: [0, 0.85, -0.25], s: [1.35, 0.42, 1.1] }]);
 /** 砸人的大果子：带壳帽的橡果 */
-const buildFruit = () => merge([{ g: sph(0.92, 14, 10), c: 0xe8860e, ct: 0xffe06a, p: [0, 0, 0], s: [1, 1.12, 1] }, { g: dome(1.02, 14, 6), c: 0x6a3b28, ct: 0xa8683c, p: [0, 0.22, 0], s: [1, 0.78, 1] }, { g: cyl(0.1, 0.14, 0.5, 6), c: 0x5f2f2a, p: [0, 1.2, 0] }, { g: cone(0.16, 0.36, 6), c: 0xffe06a, p: [0, -1.1, 0], r: [Math.PI, 0, 0] }]);
+const buildFruit = () => merge([{ g: sph(0.92, 14, 10), c: 0xd8123c, ct: 0xff6a80, p: [0, 0, 0], s: [1, 1.12, 1] }, { g: dome(1.02, 14, 6), c: 0x8a1038, ct: 0xc83a58, p: [0, 0.22, 0], s: [1, 0.78, 1] }, { g: cyl(0.1, 0.14, 0.5, 6), c: 0x5f2f2a, p: [0, 1.2, 0] }, { g: cone(0.16, 0.36, 6), c: 0xffd0d8, p: [0, -1.1, 0], r: [Math.PI, 0, 0] }]);
+/** 会扎人的根是红的，和自己人那排棕色石刺分开 */
 const buildSpike = () => merge([
-  { g: cone(0.66, 1.4, 7), c: 0x7a4030, ct: 0xc07a48, p: [0, 0.55, 0] }, { g: cone(0.42, 1.8, 7), c: 0xb8703c, ct: 0xffedb8, p: [0.12, 1.4, 0], r: [0, 0, -0.18] },
-  { g: cone(0.28, 1.1, 6), c: 0x8f4c2a, ct: 0xffdc98, p: [-0.46, 0.6, 0.12], r: [0, 0, 0.5] }, { g: cone(0.28, 1, 6), c: 0x8f4c2a, ct: 0xffdc98, p: [0.44, 0.5, -0.25], r: [-0.4, 0, -0.6] },
+  { g: cone(0.66, 1.4, 7), c: 0x8a1038, ct: 0xe02850, p: [0, 0.55, 0] }, { g: cone(0.42, 1.8, 7), c: 0xe02850, ct: 0xfff0f0, p: [0.12, 1.4, 0], r: [0, 0, -0.18] },
+  { g: cone(0.28, 1.1, 6), c: 0xc01c48, ct: 0xffd8dc, p: [-0.46, 0.6, 0.12], r: [0, 0, 0.5] }, { g: cone(0.28, 1, 6), c: 0xc01c48, ct: 0xffd8dc, p: [0.44, 0.5, -0.25], r: [-0.4, 0, -0.6] },
 ]);
 const buildBird = () => merge([
   { g: sph(0.3, 9, 6), c: 0xffc82e, ct: 0xfff08a, p: [0, 0.28, 0], s: [1, 0.95, 1.1] }, { g: cone(0.09, 0.22, 5), c: 0xff7a2e, p: [0, 0.3, 0.38], r: [Math.PI / 2, 0, 0] },
@@ -162,7 +163,7 @@ export class Treant extends Boss {
     this.bough = new THREE.Group(); this.limb = m('bough'); this.fist = m('fist'); this.bough.add(this.limb, this.fist); this.bough.visible = false; this.group.add(this.bough);
     this.grain = new THREE.Mesh(geo('grain'), new THREE.MeshBasicMaterial({ vertexColors: true })); this.grain.visible = false; this.tower.add(this.grain);
     this.spikeB = new SliceBatch(G.view.scene, geo('spike'), { max: 110, cut: CREAM }); this.fruitB = new SliceBatch(G.view.scene, geo('fruit'), { max: 16, cut: CREAM });
-    this.trail = new ArcTrail(G.view.scene, { life: 0.22, max: 70 }); this.trail.mat.uniforms.uC.value.set(0xffe3a8); this.trail.mat.uniforms.uC2.value.set(0xb8703c);
+    this.trail = new ArcTrail(G.view.scene, { life: 0.22, max: 70 }); this.trail.mat.uniforms.uC.value.set(0xffd0d8); this.trail.mat.uniforms.uC2.value.set(0xe02050);
 
     // 被捅的那一下：右边树冠连胳膊没了，脑门上豁一块
     const at = new THREE.Object3D(); at.position.set(1.3, 2.6, 0.6); this.head.add(at); this.sites = [{ at, mesh: this.wood, c: [1.35, 2, 1.1], r: 1.15, color: CREAM, deep: RING, chunk: 0x8f4c2a }];
@@ -213,8 +214,8 @@ export class Treant extends Boss {
       }
       case 'sweep': this.sweep(dt); break;
       case 'lop': this.falling(dt); break;
-      case 'down': // 转半圈，仰面栽倒，脑袋冲着人
-        this.turn(Math.PI, 13, dt); this.leanTo = 0; this.armTo = 0; this.moTo = 1; this.tip = st < 0.42 ? ease.inQuad(st / 0.42) : 1 - 0.07 * Math.abs(Math.sin((st - 0.42) * 9)) * Math.exp((0.42 - st) * 6);
+      case 'down': // 转过身，仰面横着栽倒，脑袋歪在左边：竖着躺就有半截在画面外头
+        this.turn(Math.PI - 0.95, 13, dt); this.leanTo = 0; this.armTo = 0; this.moTo = 1; this.tip = st < 0.42 ? ease.inQuad(st / 0.42) : 1 - 0.07 * Math.abs(Math.sin((st - 0.42) * 9)) * Math.exp((0.42 - st) * 6);
         if (st >= 0.42 && !this.done) { this.done = true; this.leaves(30); G.view.shake(0.7); G.audio.play('slam', { x: this.x }); for (let i = -1; i <= 1; i++) G.fx.dust(this.x, 0.2, this.z + i * 2.6 * K, 10, 2.2 * K); this.crownV -= 6; crushProps(G, this.x, this.z + 1.8 * K, 4.4 * K); }
         break;
       case 'wake': // 一挺身蹦起来
@@ -257,7 +258,7 @@ export class Treant extends Boss {
       for (let d = 3.2 * K, i = 0; d < len && this.spikes.length < 108; d += 1.45 * K, i++) { const w = (i % 2 ? 0.42 : -0.42) * K, x = this.x + s * d + c * w, z = this.z + c * d - s * w; if (!G.world.outside(x, z, 0.5)) this.spikes.push({ x, z, a: rand(TAU), k: rand(0.85, 1.15), t: -i * 0.014 }); }
     }
   }
-  tickSpikes(dt) { const L = this.spikes; for (let i = L.length - 1; i >= 0; i--) { const s = L[i], was = s.t; s.t += dt; if (was <= 0 && s.t > 0) this.G.fx.burst(s.x, 0.3, s.z, { n: 2, colors: [0xb8754a, CREAM], speed: [1, 5], up: [4, 9], size: [0.14, 0.3], shape: 2, g: 20 }); if (s.t > 0.75) L.splice(i, 1); } }
+  tickSpikes(dt) { const L = this.spikes; for (let i = L.length - 1; i >= 0; i--) { const s = L[i], was = s.t; s.t += dt; if (was <= 0 && s.t > 0) this.G.fx.burst(s.x, 0.3, s.z, { n: 2, colors: [0xe02850, CREAM], speed: [1, 5], up: [4, 9], size: [0.14, 0.3], shape: 2, g: 20 }); if (s.t > 0.75) L.splice(i, 1); } }
 
   // ———————————— 果子 ————————————
   drop(x, z) { const G = this.G, o = { x, z }; G.world.clampIn(o, 1.5); const T = this.W(1.1), r = 2 * this.gk; this.fruits.push({ ...o, x0: this.x, z0: this.z, y0: this.height * 0.7, t: 0, T, r, a: rand(TAU) }); this.warn('circle', o.x, o.z, { r, life: T }); this.crownV += 5; this.leaves(4); G.audio.play('spit', { x: this.x }); }
@@ -265,12 +266,12 @@ export class Treant extends Boss {
     const G = this.G, L = this.fruits;
     for (let i = L.length - 1; i >= 0; i--) {
       const s = L[i]; s.t += dt; if (s.t >= s.T + 0.45) { L.splice(i, 1); continue; } if (s.t < s.T || s.hit) continue;
-      s.hit = true; this.strikeHero(s.x, s.z, s.r * 0.92); G.view.shake(0.16); G.audio.play('thud', { x: s.x }); G.fx.dust(s.x, 0.2, s.z, 7, s.r * 0.6); G.fx.burst(s.x, 0.4, s.z, { n: 6, colors: [0xffc83a, 0x8f4c2a], r: 0.6, speed: [3, 7], up: [3, 8], size: [0.16, 0.34], shape: 2, g: 20 });
+      s.hit = true; this.strikeHero(s.x, s.z, s.r * 0.92); G.view.shake(0.16); G.audio.play('thud', { x: s.x }); G.fx.dust(s.x, 0.2, s.z, 7, s.r * 0.6); G.fx.burst(s.x, 0.4, s.z, { n: 6, colors: [0xff4a6a, 0x8f4c2a], r: 0.6, speed: [3, 7], up: [3, 8], size: [0.16, 0.34], shape: 2, g: 20 });
     }
   }
 
   // ———————————— 大臂 ————————————
-  aimSweep(w) { this.st = 0; this.done = this.hurtOnce = false; this.windT = w; this.R = this.armR; this.aim = this.toHero(); this.prevA = this.aim - this.side * (HALF + 0.35); this.warn('sector', this.x, this.z, { r: this.R, ang: this.aim, half: HALF, life: w }); this.G.audio.play('charge', { x: this.x }); }
+  aimSweep(w) { this.st = 0; this.done = this.hurtOnce = false; this.windT = w; this.R = this.armR; this.aim = this.toHero(); this.prevA = this.aim - this.side * (HALF + 0.35); this.bar('sector', this.x, this.z, { r: this.R, ang: this.aim, half: HALF, life: w }); this.G.audio.play('charge', { x: this.x }); }
   sweep(dt) {
     const G = this.G, h = G.hero, w = this.windT, dur = 0.32, t = this.st, R = this.R, s = this.side, half = HALF;
     if (t < w) { this.turn(this.aim, 9, dt); this.boughK = damp(this.boughK, 0.4 + 0.5 * t / w, 10, dt); this.boughA = this.aim - s * (half + 0.35 * t / w); this.leanTo = -0.12; this.moTo = 0.5; return; } // 大臂往后拉满
@@ -282,7 +283,7 @@ export class Treant extends Boss {
       let cut = 0; for (const p of G.world.near(this.x, this.z, R)) { const dx = p.x - this.x, dz = p.z - this.z; if (cut < 3 && p.def.big && !p.def.landmark && p.def.tier < 2 && Math.hypot(dx, dz) < R && Math.abs(angDiff((lo + hi) / 2, angOf(dx, dz))) < (hi - lo) / 2 + 0.05) { cut++; G.world.cutProp(p, angOf(dx, dz) + s * Math.PI / 2, { kind: 'blast', quiet: true }); } } // 挡路的树一并抽断
       this.prevA = this.boughA = a; return;
     }
-    this.leanTo = 0; if (t < w + dur + 0.3) return;
+    this.unbar(); this.leanTo = 0; if (t < w + dur + 0.3) return;
     if (++this.n < this.times) { this.side *= -1; this.aimSweep(this.W(1.1)); } else if (t > w + dur + 0.5) this.rest();
   }
 
@@ -325,8 +326,8 @@ export class Treant extends Boss {
     if (dying) { this.ang = dampAng(this.ang, 0, 6, dt); this.leanTo = 0.03; this.armTo = 0.75 + Math.sin(t * 9) * 0.25; this.moTo = 0.7 + Math.sin(t * 13) * 0.3; this.shake = 1; if (Math.random() < dt * 14) this.leaves(2); this.calm = damp(this.calm ?? 1, G.finisher.phase === 'hold' || G.finisher.phase === 'slash' ? 0 : 1, 9, dt); } // 剑落下时站直，保证从正中间劈开
     this.lean = damp(this.lean, this.leanTo, 9, dt); this.arm = damp(this.arm, this.armTo, 11, dt); this.mo = damp(this.mo, this.moTo, 14, dt); this.shake = Math.max(0, this.shake - dt * 4);
     const w = 1 / Math.sqrt(this.sq), n = this.logs.length + 1; this.tower.scale.set(w, this.sq, w);
-    // 仰面躺下：绕着脚跟倒，身子抬到树干半径那么高；脸往前挪一点，免得被血条挡住，树根在后头
-    this.tower.rotation.x = -T * Math.PI / 2; this.tower.position.set(0, Math.sin(Math.min(1, Math.max(0, T)) * Math.PI / 2) * 1.75, T * (ROOT_H + this.logs.length * LOG_H - 1.5));
+    // 仰面躺下：绕着脚跟倒，身子抬到树干半径那么高；整棵树的正中落在圆盘上
+    this.tower.rotation.x = -T * Math.PI / 2; const D = this.slump(0.36 * T); this.tower.position.set(D.x, Math.sin(Math.min(1, Math.max(0, T)) * Math.PI / 2) * 1.75, D.z + T * (ROOT_H + this.logs.length * LOG_H + 0.5));
     // 逐节累加倾角，整座塔像弹簧一样晃
     const walk = this.state === 'walk' && !dying ? Math.sin(this.step) * 0.075 : 0, tremble = (stun || dying ? Math.sin(t * 47) * 0.018 : 0) + (dying ? Math.sin(t * 2.6) * 0.09 * this.calm : 0); let x = 0, y = ROOT_H + Math.abs(walk) * 1.6, z = 0, rx = 0, rz = 0; this.roots.rotation.z = walk * 0.8; this.roots.position.y = Math.abs(walk) * 1.6;
     for (let i = 0; i < n; i++) {

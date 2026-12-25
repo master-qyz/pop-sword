@@ -15,6 +15,8 @@ export default {
   table: [{ id: 'bat', w: 4, from: 0, n: [3, 5] }, { id: 'sprout', w: 3.4, from: 0, n: [2, 4], form: 'arc', max: 6 }, { id: 'boar', w: 2.4, from: 0, n: [2, 3], form: 'arc', max: 4 }, { id: 'sporeling', w: 3, from: 0.3, n: [3, 5] }],
   boss: 'treant',
   build(w) {
+    // 后几站蘑菇跟着剑长个儿，大家伙一律退到二十几米开外，别挡着看怪
+    const late = (w.def.depth ?? 0) > 1, ok = (x, z) => !late || Math.hypot(x, z) > 26, near = late ? 26 : 9;
     const g = w.rng, warm = () => ({ tint: g.pick([0xffffff, 0xffffff, 0xffe0c8, 0xe0e4ff]) });
     // 荧光湖居中偏北，溪水从湖里流向东南；林间小径绕湖一圈，三岔通往三座树屋
     w.pool(4, -17, 6.5); w.pool(-3, -21, 5); w.pool(10, -14, 3.6); w.stream([[9, -13], [18, -6], [25, 6], [36, 12], [54, 16]], 2.6); w.pool(26, 7, 3.4);
@@ -23,12 +25,12 @@ export default {
     // 巨菇王庭：西侧一圈大伞盖
     w.ring('cap3', -33, 12, 7.5, 5, { a0: 2.2, arc: 4.4, pad: 0.1 }); w.put('horn2', -33, 12, { scale: 1.1 }); w.grove('mini', -32, 12, 5.5, 9);
     for (const [x, z] of [[14, -37], [-20, -36], [41, -8], [-9, 31], [40, 18], [-24, 32]]) w.put('cap3', x, z);
-    for (const [x, z] of [[-24, -14], [10, 12.5], [19, 14], [-13, 22], [28, -20], [-3, -41], [-44, 0], [14, 42], [36, 4]]) w.put('root', x, z);
-    for (const [x, z, r, n] of [[-24, -31, 7, 4], [22, 38, 6, 3], [36, -20, 6, 4], [-16, 38, 7, 4], [8, 27, 4, 2], [20, -9, 4, 2], [-20, 0, 4, 2]]) w.grove('cap2', x, z, r, n);
+    for (const [x, z] of [[-24, -14], [10, 12.5], [19, 14], [-13, 22], [28, -20], [-3, -41], [-44, 0], [14, 42], [36, 4]]) if (ok(x, z)) w.put('root', x, z);
+    for (const [x, z, r, n] of [[-24, -31, 7, 4], [22, 38, 6, 3], [36, -20, 6, 4], [-16, 38, 7, 4], [8, 27, 4, 2], [20, -9, 4, 2], [-20, 0, 4, 2]]) if (ok(x, z - r)) w.grove('cap2', x, z, r, n);
     for (const [x, z, r, n] of [[13, -22, 4, 3], [-11, -27, 4, 3], [30, 13, 5, 4], [-40, 22, 6, 4], [2, 40, 5, 3]]) w.grove('horn2', x, z, r, n);
     // 暮色树林围住外圈，靠近中央只剩零星
-    for (const [x, z, r, n] of [[-31, -36, 8, 10], [18, -44, 7, 8], [44, -18, 6, 7], [40, 30, 7, 9], [-32, 34, 8, 11], [-46, 8, 5, 6], [12, 34, 6, 7], [-16, -8, 4, 4], [22, 19, 4, 4]]) w.grove('dusk', x, z, r, n, warm());
-    w.scatter('cap1', 15, { r0: 9, clump: 2, spread: 3 }); w.scatter('horn1', 11, { r0: 9, clump: 2, spread: 2.4 }); w.scatter('moss', 12, { r0: 11, clump: 1 });
+    for (const [x, z, r, n] of [[-31, -36, 8, 10], [18, -44, 7, 8], [44, -18, 6, 7], [40, 30, 7, 9], [-32, 34, 8, 11], [-46, 8, 5, 6], [12, 34, 6, 7], [-16, -8, 4, 4], [22, 19, 4, 4]]) if (ok(x, z)) w.grove('dusk', x, z, r, n, warm());
+    w.scatter('cap1', 15, { r0: near, clump: 2, spread: 3 }); w.scatter('horn1', 11, { r0: near, clump: 2, spread: 2.4 }); w.scatter('moss', 12, { r0: 11, clump: 1 });
     w.scatter('mini', 12, { r0: 6, clump: 3, spread: 2 }); w.scatter('fern', 24, { r0: 6, clump: 3, spread: 2.2 });
     w.addFlora({ n: 230, shape: 'flower', c0: 0x2f8f88, c2: 0xbfeee8, colors: [0x5cc4cc, 0x8f86dc, 0xa892e0], h: 0.8, patch: [[4, -9, 5], [-7, -14, 4], [28, 12, 5], [-22, 9, 5], [5, 24, 5]] });
   },

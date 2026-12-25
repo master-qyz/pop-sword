@@ -65,8 +65,9 @@ export class Crew {
   update(dt) {
     this.sync(); const G = this.G, sw = G.sword, on = sw.swing?.i ?? -1;
     for (let i = 0; i < 3; i++) this.fire[i] = damp(this.fire[i], i === on ? 1 : 0, i === on ? 30 : 7, dt);
+    const P = G.pick, tuck = P.on && P.phase !== 'stab'; // 划线时剑上的怪缩进颜色套里：它们和盘上的长得一样，还盖着剑尖。点了"穿"再冒出来
     for (const b of this.list) {
-      b.z = damp(b.z, b.tz, 12, dt); b.size = damp(b.size, b.ts, 11, dt); b.pop = damp(b.pop, 0, 6, dt); if (b.from) b.ft += dt * 3.4; if (b.ft >= 1) { b.from = null; b.ft = 0; b.pop = 1; }
+      b.z = damp(b.z, b.tz, 12, dt); b.size = damp(b.size, tuck ? 0 : b.ts, tuck ? 16 : 11, dt); b.pop = damp(b.pop, 0, 6, dt); if (b.from) b.ft += dt * 3.4; if (b.ft >= 1) { b.from = null; b.ft = 0; b.pop = 1; }
       const e = b.e; e.t += dt; e.sqV += ((1 - e.squash) * 320 - e.sqV * 14) * Math.min(dt, 0.03); e.squash += e.sqV * Math.min(dt, 0.03);
     }
   }
@@ -97,7 +98,7 @@ export class Crew {
       const slope = Math.atan2(2 * sw.bend * b.z / Math.max(1, sw.shown), sw.shown); Q2.setFromAxisAngle(W.set(0, 1, 0), slope).premultiply(g.quaternion);
       sl.push(M.compose(P.copy(p), Q2, S.set(hw * 1.2, Math.max(0.12, hw * 0.7), Math.max(0.25, b.w * 0.7))), null, on * 0.5, KC[b.k]);
       let x = p.x, y = p.y, z = p.z; if (b.from) { const u = b.ft, v = 1 - u; x = b.from.x * v + x * u; z = b.from.z * v + z * u; y = b.from.y * v + y * u + Math.sin(u * Math.PI) * 2.2 * (this.K ?? 1); }
-      this.puppet(b, x, y, z, b.size * (1 + on * 0.22), st === 'finisher' ? 0.5 : 0, Math.min(0.6, b.pop * 0.5 + on * 0.18));
+      if (b.size > 0.06) this.puppet(b, x, y, z, b.size * (1 + on * 0.22), st === 'finisher' ? 0.5 : 0, Math.min(0.6, b.pop * 0.5 + on * 0.18));
     }
   }
 }

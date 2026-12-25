@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { toonMat } from './toon.js';
 import { ease } from '../core/util.js';
 
+/** 被啃过的部件有自己那份几何体，用完要还 */
+export const freeOwn = (g) => g.traverse((o) => { if (o.userData.own) o.geometry.dispose(); });
+
 export class Splits {
   constructor(G) {
     this.G = G; this.list = []; this.warmN = 0;
@@ -52,9 +55,10 @@ export class Splits {
       s.wrap.matrix.copy(T).multiply(R).multiply(K.makeScale(sc, sc, sc)).multiply(B);
       s.wrap.matrixWorldNeedsUpdate = true;
       s.plane.copy(s.base).applyMatrix4(s.wrap.matrix);
-      if (left <= 0) { this.G.view.scene.remove(s.wrap); this.list.splice(i, 1); }
+      if (left <= 0) { this.drop(s); this.list.splice(i, 1); }
     }
   }
-  clear() { for (const s of this.list) this.G.view.scene.remove(s.wrap); this.list.length = 0; }
+  drop(s) { this.G.view.scene.remove(s.wrap); freeOwn(s.wrap); }
+  clear() { for (const s of this.list) this.drop(s); this.list.length = 0; }
 }
 const T = new THREE.Matrix4(), R = new THREE.Matrix4(), B = new THREE.Matrix4(), K = new THREE.Matrix4();
