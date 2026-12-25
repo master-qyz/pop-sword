@@ -40,20 +40,20 @@ export function rate(list, L, r, seats, rule = RULE) {
 }
 
 /**
- * 摆一盘。o: { rnd, n 几只, w, d 半宽半深, r 圆盘半径, L 剑长, seats, rule, bag: [[种, 权重]...], hues 最多几种颜色, rr 线认多宽（鲨齿比圆盘宽）, fixed 已经占了位子的 [{x,z,r}], shape 摆死的 }
+ * 摆一盘。o: { rnd, n 几只, w, d 半宽半深, r 圆盘半径, L 剑长, seats, rule, bag: [[种, 权重]...], hues 最多几种颜色, rr 线认多宽（鲨齿比圆盘宽）, want 最好的线该穿几只（越往后越多：剑越长串得越长）, fixed 已经占了位子的 [{x,z,r}], shape 摆死的 }
  * 返回 { list: [{ x, z, k }], best, long 压得最多的那条, def 默认线, easy 最长的线是不是就是最好的 }
  */
 export function deal(o) {
   const { rnd, n, w, d, r, L, seats, rule = RULE, bag, fixed = [], tries = 12, rr = r, hues = 4 } = o; let top = null;
-  const feast = rnd() < 0.2, want = 3 + (rnd() < 0.5) + (rnd() < 0.2) - (rnd() < 0.12); // 两成的盘是大餐：最长的就是最好的，闭眼穿也爽。最好的线穿几只也盘盘不同，免得背答案
+  const feast = rnd() < 0.2, aim = o.want ?? 3, want = Math.floor(aim + rnd()) + (rnd() < 0.2) - (rnd() < 0.12); // 两成的盘是大餐：最长的就是最好的，闭眼穿也爽。最好的线穿几只也盘盘不同，免得背答案
   for (let t = 0, t0 = performance.now(); t < (o.shape ? 1 : tries); t++) {
     if (t > 3 && performance.now() - t0 > 24) break; // 慢机器上少挑几盘，别卡住
-    const list = o.shape ? o.shape.map((q) => ({ ...q })) : scatter(rnd, n, w, d, r, fixed); if (!o.shape) paint(rnd, list, bag, hues);
+    const list = o.shape ? o.shape.map((q) => ({ ...q })) : scatter(rnd, n, w, d, r, fixed, L, want); if (!o.shape) paint(rnd, list, bag, hues);
     const all = rate(list, L, rr, seats, rule), best = all[0], most = Math.max(...all.map((q) => q.n)), longs = all.filter((q) => q.n === most), long = longs[0];
     // 好盘：最长的线明显不如最好的线；好线不止一条，走的路子还不一样；剑再长一点点就能多拿
     let s = feast ? (best.n >= most ? 2 : 0) + Math.min(2, best.v * 0.1) : Math.min(1.5, (best.v - longs.reduce((m, q) => m + q.v, 0) / longs.length) * 0.5) + (most > best.n ? 1.8 : 0);
     const ways = new Set(); for (const q of all) if (q.v >= best.v * 0.72) ways.add(q.res.diff.map((e) => e.k).sort().join()); s += Math.min(3, ways.size - 1) * 0.6;
-    s -= Math.abs(best.n - want) + Math.max(0, most - 6) + (n - list.length) * 2; if (rate(list, L * 1.12, rr, seats, rule)[0].v > best.v + 0.4) s += 0.7;
+    s -= Math.abs(best.n - want) + Math.max(0, most - want - 2) + (n - list.length) * 2; if (rate(list, L * 1.12, rr, seats, rule)[0].v > best.v + 0.4) s += 0.7;
     s += rnd() * 0.6; if (!top || s > top.s) top = { s, list, all, best, long };
   }
   const { list, all, best, long } = top; return { list, best, long, all, def: easyLine(all, best, w, d, r, L), easy: best.n >= long.n };
@@ -63,14 +63,27 @@ function easyLine(all, best, w, d, r, L) {
   const back = (q) => ({ ...q, x: q.x + Math.sin(q.a) * L, z: q.z + Math.cos(q.a) * L, a: q.a + Math.PI }), out = (q) => Math.max(0, Math.abs(q.x) - w - r * 0.3) + Math.max(0, Math.abs(q.z) - d - r * 0.3);
   const mid = all.filter((q) => q.n >= 2 && q.v < best.v - 0.1 && q.v > 0).flatMap((q) => [q, back(q)]).map((q, i) => ({ q, s: out(q) * 3 + out({ x: q.x + Math.sin(q.a) * L, z: q.z + Math.cos(q.a) * L }) + i * 0.02 * r })).sort((a, b) => a.s - b.s); return mid[0]?.q ?? best;
 }
-/** 撒点：互相隔开，圆盘不叠，前后还要多让一点（怪有个头，后面的会被前面的挡住）。实在挤就一点点放宽 */
-function scatter(rnd, n, w, d, r, fixed) {
-  let L = []; for (let near = 2.75; near > 1.9 && L.length < n; near -= 0.12) { L = []; for (let t = 0; t < 160 && L.length < n; t++) { const x = (rnd() * 2 - 1) * w, z = (rnd() * 2 - 1) * d; if (L.some((o) => Math.hypot(o.x - x, (o.z - z) * 0.88) < r * near) || fixed.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r * 1.3)) continue; L.push({ x, z, k: null }); } }
-  return L;
+/**
+ * 撒点：互相隔开，圆盘不叠，前后还要多让一点（怪有个头，后面的会被前面的挡住）。实在挤就一点点放宽。
+ * 先埋两三串"糖葫芦"（大致排成一条直线、剑够得着的几只），剩下的随便撒：光靠随便撒，一条线上难得凑齐三只
+ */
+function scatter(rnd, n, w, d, r, fixed, L, want) {
+  let out = []; const ok = (x, z, near) => Math.abs(x) <= w && Math.abs(z) <= d && !out.some((o) => Math.hypot(o.x - x, (o.z - z) * 0.88) < r * near) && !fixed.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r * 1.3);
+  for (let near = 2.75; near > 1.9 && out.length < n; near -= 0.12) {
+    out = [];
+    for (let g = 0, size = want; g < 3 && out.length + 2 <= n; g++, size = Math.max(2, want + 1 - g)) for (let t = 0; t < 14; t++) {
+      const a = rnd() * Math.PI, m = Math.min(size, n - out.length), sp = r * near * (1.02 + rnd() * 0.25), len = (m - 1) * sp; if (len - r * 1.7 > L) { size--; continue; }
+      const s = Math.sin(a), c = Math.cos(a), cx = (rnd() * 2 - 1) * Math.max(0, w - Math.abs(s) * len / 2), cz = (rnd() * 2 - 1) * Math.max(0, d - Math.abs(c) * len / 2), P = [];
+      for (let i = 0; i < m; i++) { const f = i * sp - len / 2, q = (rnd() - 0.5) * r * 0.8; P.push({ x: cx + s * f + c * q, z: cz + c * f - s * q, k: null, g }); }
+      if (P.every((q) => ok(q.x, q.z, near))) { out.push(...P); break; }
+    }
+    for (let t = 0; t < 160 && out.length < n; t++) { const x = (rnd() * 2 - 1) * w, z = (rnd() * 2 - 1) * d; if (ok(x, z, near)) out.push({ x, z, k: null, g: -1 }); }
+  }
+  return out;
 }
-/** 上色：手里有的那几种里挑一两种来几只，再混进当地的和外来的。最多 hues 种 */
+/** 上色：手里有的那几种里挑一两种来几只，再混进当地的和外来的。最多 hues 种。埋好的头一串多半同色，第二串是另一种，别的随便 */
 function paint(rnd, list, bag, hues) {
   const ks = []; const pull = (B) => { let s = 0; for (const q of B) s += q[1]; let v = rnd() * s; for (const q of B) if ((v -= q[1]) <= 0) return q[0]; return B.at(-1)?.[0]; };
   let B = bag.slice(); const want = hues - (rnd() < 0.45 ? 1 : 0); while (ks.length < want && B.length) { const k = pull(B); ks.push(k); B = B.filter((q) => q[0] !== k); }
-  const w = ks.map((_, i) => 1 / (1 + i * 0.28)); for (const o of list) o.k = pull(ks.map((k, i) => [k, w[i]]));
+  const w = ks.map((_, i) => 1 / (1 + i * 0.28)), lead = [ks[0], ks[1 % ks.length]]; for (const o of list) o.k = lead[o.g] && rnd() < 0.55 ? lead[o.g] : pull(ks.map((k, i) => [k, w[i]]));
 }

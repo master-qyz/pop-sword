@@ -52,13 +52,6 @@ export const installBot = (page, skill = 0.6, o = {}) => page.evaluate(async ([s
   const dist = (e) => Math.hypot(e.x - G.hero.x, e.z - G.hero.z);
   /** (x,z) 在不在预警里，pad 往外放宽几米 */
   const inside = (w, x, z, pad) => { const m = w.mesh, ox = x - m.position.x, oz = z - m.position.z, s = Math.sin(m.rotation.y), c = Math.cos(m.rotation.y), lz = ox * s + oz * c, lx = ox * c - oz * s, r = Math.hypot(ox, oz); return w.kind === 'line' ? Math.abs(lx) < m.scale.x + pad && Math.abs(lz) < m.scale.z + pad : r < m.scale.x + pad && (w.kind === 'circle' || Math.abs(Math.atan2(lx, lz)) < w.u.uP.value.x + pad / Math.max(1, r)); };
-  /** 魔王的冲击环和扫射光束没有地面预警：留着闪避，快碰到时迎着穿过去 */
-  const pierce = (b, h, E) => {
-    const know = (o, k) => ((o._saw ??= {})[k] ??= R() < 0.5 + 0.48 * skill), go = (x, z) => { dx = x; dz = z; dodgeT = 2; E.add('dash'); };
-    for (const s of b.shocks) { if (!s.on || s.hit) { s._n = null; continue; } s._n ??= R(); const ox = s.x - h.x, oz = s.z - h.z, r = Math.hypot(ox, oz), t = (r - s.R) / (s.v + 6); if (t > -0.05 && t < 0.9) E.delete('dash'); if (t > 0 && t < 0.07 && know(s, s._n)) go(ox / r, oz / r); }
-    if (b.state !== 'beam' || b.beamOn <= 0.3) return; const ox = h.x - b.x, oz = h.z - b.z, r = Math.hypot(ox, oz), a = Math.atan2(ox, oz);
-    for (let i = 0; i < b.bn; i++) { const q = ((a - b.ba - i * TAU / b.bn) * b.bdir % TAU + TAU) % TAU, t = (q - 1.6 / r) / 1.05; if (t < 0.9) E.delete('dash'); if (t < 0.12 && know(b, 'b' + b.b0 + i)) go(-Math.cos(a) * b.bdir, Math.sin(a) * b.bdir); }
-  };
   /** 停住：试若干条线，挑一条 */
   const choose = () => {
     const P = G.pick, how = o.line ?? 'best', D = { ...P.q }, tries = how === 'def' ? 0 : Math.round(8 + 260 * skill * skill), rate = () => { P.aim(); const n = P.hot.length; return (how === 'long' ? n : value(P.res) - value({ seats: G.crew.seats, spare: 0 })) + (P.big?.hot && P.big.ok ? 14 : 0) + (P.bossHit ? 4 + n * 2 : 0) + (n || P.bossHit ? 0 : -99); };
@@ -82,7 +75,6 @@ export const installBot = (page, skill = 0.6, o = {}) => page.evaluate(async ([s
       [dx, dz] = best; dodgeT = 2; if (best[2] / (7 * h.girth) > w.life - w.t - 0.05 && R() < 0.3 + 0.6 * skill) this.edges.add('dash'); break;
     }
     for (const s of G.shots.list) if (!s.friendly && !seen.has(s) && Math.hypot(s.x - h.x, s.z - h.z) < 3) { seen.set(s, true); if (R() < skill * 0.6) { dx = Math.cos(s.ang); dz = -Math.sin(s.ang); dodgeT = 10; } }
-    const boss = G.director.boss?.alive ? G.director.boss : null; if (boss?.shocks) pierce(boss, h, this.edges);
     if (dodgeT-- > 0) { mx = dx; mz = dz; } const l = Math.hypot(mx, mz); this.move.x = l > 1 ? mx / l : mx; this.move.z = l > 1 ? mz / l : mz;
   };
 }, [skill, o]);

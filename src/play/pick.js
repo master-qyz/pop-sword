@@ -2,7 +2,7 @@
 // in 怪从天上砸下来 → aim 划线（不限时）→ stab 穿 → 回到打。全程用真实时间；坐标以盘心 (cx, cz) 为原点。
 import * as THREE from 'three';
 import { KINDS, KIND_OF, KIND_IDS, FOOD } from '../content/kinds.js';
-import { BOARD_N, boardSize, kindsOf } from '../content/islands.js';
+import { boardSize, kindsOf } from '../content/islands.js';
 import { bigsOf } from '../content/bigs.js';
 import { deal, crossed, gap } from './board.js';
 import { shape, skewer } from './stack.js';
@@ -42,7 +42,7 @@ export class Pick {
     // 盘上来谁：剑上有的常来，好接着养；当地的也常来；再混一两种外地的
     const mine = G.crew.kinds, own = kindsOf(def), bag = KIND_IDS.map((k) => [k, (mine.includes(k) ? 2.4 : 0) + (own.includes(k) ? 1.5 : 0)]).filter((q) => q[1]); for (let i = 0; i < 2; i++) { const k = pick(KIND_IDS); if (!bag.some((q) => q[0] === k)) bag.push([k, 0.9]); }
     const fix = (q) => { const p = { ...q, x: q.x * this.r, z: q.z * this.r }; return tall ? quarter(p, 1) : p; }; if (first) this.demo = fix(FIRST.line);
-    const D = deal({ rnd: Math.random, n: o.n ?? BOARD_N - ([2, 1][def.depth] ?? 0), w, d, r: this.r, rr: this.rr, hues: def.hues ?? (def.depth ? 4 : 3), L: this.L, seats: G.crew.seats, rule: st.rule, bag, fixed, shape: first ? FIRST.list.map(([x, z, k]) => fix({ x, z, k })) : null });
+    const D = deal({ rnd: Math.random, n: b ? def.adds : def.board, want: def.want, w, d, r: this.r, rr: this.rr, hues: def.hues ?? (def.depth ? 4 : 3), L: this.L, seats: G.crew.seats, rule: st.rule, bag, fixed, shape: first ? FIRST.list.map(([x, z, k]) => fix({ x, z, k })) : null });
     this.list = D.list.map((q, i) => { const local = def.table.find((e) => KIND_OF[e.id] === q.k), id = local?.id ?? FOOD[q.k], e = G.crew.dummy(id); e.scale = this.r * 0.64 / Math.max(0.4, e.def.r); e.x = this.cx + q.x; e.z = this.cz + q.z; e.ang = rand(-0.5, 0.5); return { x: q.x, z: q.z, k: q.k, id, e, r: this.rr, wait: 0.05 + i * 0.045 + rand(0.05), hot: false, pop: 0, gone: false }; });
     const L = b ? this.toward() : D.def; this.q = this.settle({ x: L.x, z: L.z, a: L.a }); this.see = { ...this.q };
     sw.swing = null; sw.queue = 0; h.dash = null; h.vx = h.vz = 0; h.frozen = true; this.from = { x: h.x, z: h.z };

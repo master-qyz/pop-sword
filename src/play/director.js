@@ -68,7 +68,7 @@ export class Director {
     // 血掉到线上就打趴，停一次
     const N = this.def.picks, line = 1 - (this.stops + 1) / (N + 1);
     if (this.stops < N && b.frac <= line && !b.downed) { this.stops++; b.down(1.05); this.downT = 1.05; G.enemies.popAll(true); G.shots.clear(); }
-    if (b.downed && (this.downT -= dt) <= 0 && this.phase === 'boss') { this.phase = 'pick'; G.pick.start({ boss: b, n: 6 }); return; }
+    if (b.downed && (this.downT -= dt) <= 0 && this.phase === 'boss') { this.phase = 'pick'; G.pick.start({ boss: b }); return; }
     if (!b.downed && (this.addT -= dt) <= 0) { this.addT = ADDS; if (G.enemies.count < 4) this.pack(this.choose(), 3, rand(TAU)); }
   }
 
