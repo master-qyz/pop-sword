@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>越斩越长</title>
+<meta name="claude:search" content="俯视角 3D 动作游戏：砍怪，剑变长；一段打完世界停住，拿剑当尺子划一条线，一剑穿过去，线上的怪全串上剑，剑上蹲着几个，那一刀就来几下。一局五座浮岛，路自己挑，有老大、终结斩、剑谱和八把改规矩的名剑。支持键鼠、手柄与触屏。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d1238">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="越斩越长">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" href="assets/pophei.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/journey.css">
+<link rel="stylesheet" href="css/play.css">
+<style>
+/* 载入画面：样式内联，保证最先出现 */
+#boot{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:26px;overflow:hidden;background:#ffd21f;color:#1d1238;font:26px PopHei,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center}
+#boot::before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(-58deg,#ffd21f 0 70px,#ffc400 70px 140px);z-index:-1}
+#boot .bs{position:relative;width:min(74vw,560px);height:64px;transform:rotate(-4deg)}
+#boot .bs i{position:absolute;box-sizing:border-box;border:6px solid #1d1238}
+#boot .bs .g{left:0;top:21px;width:62px;height:22px;background:#a8562e}
+#boot .bs .h{left:56px;top:0;width:20px;height:64px;background:#ff3b4e;z-index:2}
+#boot .bs .cut{position:absolute;left:66px;right:0;top:0;bottom:0;overflow:hidden}
+#boot .bs svg{position:absolute;left:0;top:10px;width:100%;height:44px;animation:bgrow 1.5s cubic-bezier(.3,1.3,.5,1) infinite}
+@keyframes bgrow{0%{transform:translateX(-88%)}25%{transform:translateX(-66%)}50%{transform:translateX(-40%)}75%,100%{transform:translateX(0)}}
+#boot-msg{max-width:min(84vw,560px);line-height:1.5}
+#boot button{display:none;padding:12px 34px;border:5px solid #1d1238;background:#fff;color:#1d1238;font:inherit;transform:skewX(-10deg);box-shadow:0 6px 0 #1d1238;cursor:pointer}
+#boot.bad .bs svg{animation:none;transform:translateX(-70%)}
+#boot.bad{background:#ff8a5e}#boot.bad::before{background:repeating-linear-gradient(-58deg,#ff8a5e 0 70px,#ff7a4e 70px 140px)}
+#boot.retry button{display:block}
+@media (prefers-reduced-motion:reduce){#boot .bs svg{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="overlay"></canvas>
+<div id="ui"></div>
+<div id="boot" role="status">
+  <div class="bs"><i class="g"></i><i class="h"></i><div class="cut"><svg viewBox="0 0 500 44" preserveAspectRatio="none"><path d="M-10 4H440L494 22L440 40H-10Z" fill="#fff" stroke="#1d1238" stroke-width="7" stroke-linejoin="round"/><path d="M0 22H474L438 35H0Z" fill="#9dbce4"/></svg></div></div>
+  <div id="boot-msg">磨剑中……</div>
+  <button id="boot-re" type="button">刷新一下</button>
+</div>
+<script>
+// 启动守卫：没有 WebGL2、脚本出错或 45 秒还没起来时给出说明；8 秒时先安抚一句，网慢不算失败。启动成功后 main.js 会移除 #boot
+(function () {
+  var boot = document.getElementById('boot'), msg = document.getElementById('boot-msg');
+  function fail(text, retry) { if (!boot.isConnected) return; boot.className = 'bad' + (retry ? ' retry' : ''); msg.textContent = text; }
+  document.getElementById('boot-re').onclick = function () { location.reload(); };
+  var gl = null;
+  try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* 视为不支持 */ }
+  if (!gl) { fail('这台设备画不出 3D：没有 WebGL2。换个新点的浏览器，或打开硬件加速再来。'); return; }
+  var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
+  addEventListener('error', function () { fail('载入失败，请刷新再试', true); }, true);
+  addEventListener('unhandledrejection', function () { fail('载入失败，请刷新再试', true); });
+  setTimeout(function () { if (boot.isConnected && !boot.className) msg.textContent = '网有点慢，剑还在磨……'; }, 8000);
+  setTimeout(function () { fail('载入失败，请刷新再试', true); }, 45000);
+})();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

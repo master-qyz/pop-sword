@@ -1,0 +1,179 @@
+// 霜月剑冢的怪：雪人、剑灵、冰法师。
+import * as THREE from 'three';
+import { merge, sph, cone, rbox, cyl, ico, tor, lathe, ext } from '../../render/geo.js';
+import { ai } from '../../play/enemies.js';
+import { TAU, angOf, clamp, damp, ease, rand, randSign } from '../../core/util.js';
+import { ahead, at, bite, every, first, inAim, inside, lob, lurk, pace, rig, telegraph } from './kit.js';
+
+const EYE = 0x24123f, W = 0xffffff, PI = Math.PI;
+const HOT = 0xff2f5f; // 飞过来会打着人的东西都镶这道红边，和自己人的白青、青绿分开
+
+// ———————————— 模型 ————————————
+const snowman = () => [
+  { g: sph(0.54, 14, 10), c: 0x9cc0ff, ct: W, p: [0, 0.48, 0], s: [1.1, 0.94, 1.06] },
+  { g: tor(0.32, 0.12, 6, 14), c: 0xff8a1f, p: [0, 0.92, 0.01], r: [PI / 2, 0, 0], s: [1, 1, 1.05] },
+  { g: rbox(0.2, 0.46, 0.1, 0.04, 2), c: 0xff8a1f, ct: 0xffc04a, p: [0.26, 0.7, 0.4], r: [-0.35, 0.3, 0.2] },
+  { g: rbox(0.21, 0.09, 0.11, 0.03, 2), c: 0xffe14a, p: [0.3, 0.54, 0.47], r: [-0.35, 0.3, 0.2] },
+  { g: sph(0.06, 6, 5), c: EYE, p: [-0.04, 0.62, 0.53] }, { g: sph(0.06, 6, 5), c: EYE, p: [-0.04, 0.42, 0.56] },
+  { g: cyl(0.04, 0.06, 0.5, 5), c: 0x8a5230, p: [-0.64, 0.9, 0.02], r: [0, 0, 0.75] }, { g: cyl(0.04, 0.06, 0.5, 5), c: 0x8a5230, p: [0.64, 0.9, 0.02], r: [0, 0, -0.75] },
+  { g: sph(0.17, 8, 6), c: 0xffa31a, ct: 0xffd23d, p: [-0.84, 1.13, 0.02] }, { g: sph(0.17, 8, 6), c: 0xffa31a, ct: 0xffd23d, p: [0.84, 1.13, 0.02] },
+  { g: sph(0.43, 14, 10), c: 0xb8d2ff, ct: W, p: [0, 1.24, 0] },
+  { g: cone(0.12, 0.52, 7), c: 0xff7a1f, ct: 0xffb347, p: [0, 1.22, 0.62], r: [PI / 2, 0, 0] },
+  ...[-1, 1].flatMap((s) => [{ g: sph(0.075, 7, 6), c: EYE, p: [s * 0.17, 1.35, 0.36], s: [0.9, 1.4, 0.6] }, { g: sph(0.065, 6, 5), c: 0xff9ab0, p: [s * 0.29, 1.2, 0.31], s: [1.2, 0.7, 0.5] }]),
+  { g: cyl(0.46, 0.5, 0.08, 16), c: 0x43279a, p: [0.03, 1.53, -0.06], r: [-0.22, 0, -0.1] }, { g: cyl(0.33, 0.29, 0.36, 12), c: 0x43279a, ct: 0x7f5be0, p: [0.05, 1.74, -0.1], r: [-0.22, 0, -0.1] }, { g: cyl(0.315, 0.305, 0.11, 12), c: 0xffd23d, p: [0.035, 1.62, -0.075], r: [-0.22, 0, -0.1] },
+];
+
+const flatten = [PI / 2, 0, 0]; // 把 XY 轮廓放平：+y → +z
+// 通身青绿、黑翅膀、一只大眼睛：雪地上插着的剑都是灰蓝的，活的和死的一眼分开
+const TEAL = 0x12c4b6, WING = 0x15305e;
+const swordSpirit = () => [
+  { g: ext([[-0.33, 0], [-0.37, 1], [0, 1.62], [0.37, 1], [0.33, 0]], 0.12), c: TEAL, ct: 0x3ce8d6, p: [0, 0, 0], r: flatten },
+  { g: ext([[-0.1, 0.3], [-0.1, 0.92], [0, 1.22], [0.1, 0.92], [0.1, 0.3]], 0.2), c: 0xf2fffd, p: [0, 0, 0], r: flatten },
+  // 护手做成一对小翅膀，中间一只大眼睛
+  { g: ext([[0, -0.2], [0.42, -0.16], [0.86, 0.3], [0.5, 0.2], [0, 0.2]], 0.2), c: WING, ct: 0x2a55a0, r: flatten }, { g: ext([[0, -0.2], [0, 0.2], [-0.5, 0.2], [-0.86, 0.3], [-0.42, -0.16]], 0.2), c: WING, ct: 0x2a55a0, r: flatten },
+  { g: sph(0.34, 14, 10), c: W, p: [0, 0.1, 0.04], s: [1.1, 0.85, 1] },
+  { g: sph(0.19, 11, 8), c: 0xffb21f, p: [0, 0.29, 0.14], s: [1, 0.6, 1] }, { g: sph(0.12, 9, 7), c: EYE, p: [0, 0.36, 0.17], s: [1, 0.6, 1.2] }, { g: sph(0.045, 5, 4), c: W, p: [0.08, 0.42, 0.11] },
+  { g: rbox(0.66, 0.12, 0.18, 0.05, 2), c: WING, p: [0, 0.3, -0.17], r: [0.5, 0, 0] },
+  { g: cyl(0.1, 0.12, 0.46, 8), c: WING, p: [0, 0, -0.42], r: flatten },
+  { g: sph(0.17, 8, 6), c: TEAL, ct: 0x8ffbec, p: [0, 0, -0.72] },
+];
+
+/** 蹲在剑上、站在盘子里的样子：剑短眼大，往后仰着，剑面和眼睛正好冲着镜头 */
+const swordBead = () => [
+  { g: ext([[-0.31, 0], [-0.33, -0.5], [0, -0.97], [0.33, -0.5], [0.31, 0]].reverse(), 0.14), c: TEAL, ct: 0x3ce8d6, p: [0, 0.95, 0] }, { g: ext([[-0.09, 0], [-0.09, -0.45], [0, -0.66], [0.09, -0.45], [0.09, 0]].reverse(), 0.22), c: 0xf2fffd, p: [0, 0.95, 0] },
+  ...[1, -1].map((k) => ({ g: ext([[0, -0.2], [0.42, -0.16], [0.95, 0.34], [0.55, 0.26], [0, 0.24]], 0.26), c: WING, ct: 0x2a55a0, p: [0, 1.05, 0], r: [0, k > 0 ? 0 : PI, 0] })),
+  { g: sph(0.46, 14, 10), c: W, p: [0, 1.12, 0.2], s: [1.1, 1, 0.9] }, { g: sph(0.25, 11, 8), c: 0xffb21f, p: [0, 1.14, 0.5], s: [1, 1.05, 0.6] }, { g: sph(0.15, 8, 6), c: EYE, p: [0, 1.15, 0.62], s: [1, 1.2, 0.5] }, { g: sph(0.055, 6, 5), c: W, p: [0.09, 1.26, 0.67] },
+  { g: rbox(0.84, 0.15, 0.22, 0.05, 2), c: WING, p: [0, 1.52, 0.42], r: [0.4, 0, 0] },
+  { g: cyl(0.13, 0.14, 0.4, 8), c: WING, p: [0, 1.72, 0] }, { g: sph(0.19, 8, 6), c: TEAL, ct: 0x8ffbec, p: [0, 1.98, 0] },
+];
+
+// 冰法师和雪人同一种招，身上都是白的；一个矮胖圆戴礼帽，一个瘦高尖飘着走。帽子袍边用深蓝，白的才从雪地里跳得出来
+const ROYAL = 0x1c2f9a, ROYAL2 = 0x3f63e6;
+const mageBody = () => [
+  { g: lathe([[0, 0.02], [0.54, 0.02], [0.58, 0.14], [0.42, 0.52], [0.27, 0.98], [0.2, 1.05]], 12), c: 0x9fd8f6, ct: W },
+  { g: tor(0.52, 0.13, 6, 14), c: ROYAL, p: [0, 0.1, 0], r: flatten }, { g: tor(0.28, 0.13, 6, 12), c: W, p: [0, 0.98, 0], r: flatten },
+  { g: sph(0.33, 10, 7), c: 0x2a1c66, p: [0, 1.17, 0.1] },
+  ...[-1, 1].map((s) => ({ g: sph(0.1, 7, 5), c: 0xffe95a, p: [s * 0.15, 1.27, 0.38], r: [-0.4, 0, 0], s: [1, 1.3, 0.5] })),
+  { g: cone(0.25, 0.62, 7), c: 0xcfe6ff, ct: W, p: [0, 0.83, 0.36], r: [PI - 0.35, 0, 0], s: [1, 1, 0.6] },
+  // 大檐尖帽往后仰，俯视也看得到眼睛
+  { g: cyl(0.58, 0.64, 0.1, 16), c: ROYAL, ct: ROYAL2, p: [0, 1.46, -0.1], r: [-0.3, 0, 0] },
+  { g: cyl(0.2, 0.38, 0.42, 10), c: ROYAL, ct: ROYAL2, p: [0, 1.68, -0.18], r: [-0.35, 0, 0] }, { g: cyl(0.39, 0.405, 0.14, 10), c: W, p: [0, 1.55, -0.13], r: [-0.3, 0, 0] },
+  { g: cone(0.2, 0.6, 8), c: ROYAL2, p: [0, 2.03, -0.42], r: [-0.95, 0, 0] }, { g: sph(0.17, 8, 6), c: W, p: [0, 2.18, -0.68] },
+  { g: sph(0.14, 7, 5), c: ROYAL, p: [-0.48, 0.82, 0.2] }, { g: sph(0.14, 7, 5), c: ROYAL, p: [0.5, 0.84, 0.26] },
+];
+const mageStaff = () => [
+  { g: cyl(0.05, 0.055, 1.5, 6), c: 0x6b4a9e, p: [0, 0.1, 0] }, { g: tor(0.19, 0.055, 5, 10, PI * 1.4), c: 0xffd23d, p: [0, 1, 0], r: [0, 0, -0.63] }, { g: ico(0.22, 0), c: 0x25b8ff, ct: 0xc4f6ff, p: [0, 1.06, 0], s: [0.8, 1.5, 0.8], flat: true },
+];
+/** 六角冰花，平着转：红底托着白花，半径 1 */
+const flake = () => [
+  { g: cyl(0.98, 0.98, 0.12, 6), c: HOT }, { g: cyl(0.8, 0.8, 0.2, 6), c: 0x2f7dff },
+  ...[0, 1, 2].map((i) => ({ g: rbox(0.2, 0.3, 1.74, 0.05, 1), c: W, r: [0, i / 3 * PI + PI / 6, 0] })),
+  ...Array.from({ length: 6 }, (_, i) => { const a = i / 6 * TAU + PI / 6; return { g: rbox(0.5, 0.28, 0.15, 0.04, 1), c: W, p: [Math.sin(a) * 0.56, 0, Math.cos(a) * 0.56], r: [0, a, 0] }; }),
+];
+/** 剑灵劈出来的月牙，朝 +Z，半宽 1 */
+const moon = () => [
+  { g: ext([[-1, -0.72], [-0.68, 0], [0, 0.36], [0.68, 0], [1, -0.72], [0.52, -0.3], [0, -0.12], [-0.52, -0.3]], 0.16, 0.03), c: HOT, r: flatten },
+  { g: ext([[-0.72, -0.3], [-0.5, 0], [0, 0.22], [0.5, 0], [0.72, -0.3], [0.42, -0.1], [0, 0.04], [-0.42, -0.1]], 0.26), c: 0xfff0f4, r: flatten },
+];
+
+export function register(arch) {
+  arch.define('snowman', () => merge(snowman()), { max: 90, cut: W });
+  arch.define('snowball', () => merge([{ g: sph(1, 14, 9), c: 0x6fa4ff, ct: W }, { g: sph(0.3, 6, 5), c: W, p: [0.55, 0.62, 0.3] }, { g: sph(0.22, 6, 5), c: W, p: [-0.6, 0.55, 0.35] }, { g: sph(0.24, 6, 5), c: 0xa8c8ff, p: [0.1, -0.1, 0.92] }, { g: tor(0.96, 0.13, 5, 16), c: HOT, r: [PI / 2, 0, 0] }]), { max: 40, cut: W });
+  arch.define('swordling', () => merge(swordSpirit()).scale(1.3, 1.3, 1.3), { max: 120, cut: 0xb8fff4 });
+  arch.define('swordbead', () => { const g = merge(swordBead()), R = new THREE.Matrix4().makeRotationX(-0.85); g.applyMatrix4(R); g.attributes.aSmooth.applyMatrix4(R); g.computeBoundingBox(); const b = g.boundingBox; g.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2); g.computeBoundingBox(); return g; }, { max: 40, cut: 0xb8fff4 });
+  arch.define('moonshot', () => merge(moon()), { max: 30, cut: W, shadow: false });
+  arch.define('icemage', () => merge([...mageBody(), ...mageStaff().map((q) => ({ ...q, p: [q.p[0] + 0.62, q.p[1] + 0.8, q.p[2] + 0.3] }))]), { max: 60, cut: 0x9ff4ff });
+  arch.define('magebody', () => merge(mageBody()), { max: 60 });
+  arch.define('magestaff', () => merge(mageStaff()), { max: 60, shadow: false });
+  arch.define('iceflake', () => merge(flake()), { max: 60, cut: W });
+}
+
+// ———————————— 雪人 ————————————
+const BALL = 0.62; // 雪球的半径（按个头算）
+const SNOWMAN = [['snowman'], ['snowball', (e) => (e.ball > 0.05 ? at(0, 1.98 + e.ball * BALL * 0.8, -0.05, e.t, 0, 0, e.ball * BALL) : false)]];
+function splash(x, z, r, G) {
+  G.fx.ring(x, z, r * 1.2, { color: W, life: 0.3 }); G.fx.spot(x, z, r, { color: W, life: 0.6, alpha: 1.3 });
+  G.fx.burst(x, 0.3, z, { n: 12, colors: [W, 0xbfe0ff], speed: [2, 7], up: [3, 8], size: [0.14, 0.34], g: 18 }); G.audio.play('thud', { x, vol: 0.5 });
+  if (inside(G, x, z, r)) bite(G, 'snowman', x, z);
+}
+
+// ———————————— 剑灵 ————————————
+/** 月牙顺着红条一路切过去，切到哪儿算到哪儿 */
+function slash(e, G, len, half, V) {
+  const s = Math.sin(e.ang), c = Math.cos(e.ang), x = e.x, z = e.z, h = G.hero, q = G.shots.fire({ arch: 'moonshot', x, z, y: 0.7 * e.scale, ang: e.ang, speed: V, scale: half * 1.35, air: true, solid: true, life: len / V, color: HOT, r: half }); let was = 0;
+  every(G, () => {
+    const f = q.t * V, dx = h.x - x, dz = h.z - z, u = dx * s + dz * c; if (u > was - half && u < f + half * 0.5 && Math.abs(dx * c - dz * s) < half + h.r * h.scale * 0.4 && bite(G, 'swordling', h.x - s, h.z - c)) return true;
+    was = f; return q.t >= q.life || !G.shots.list.includes(q);
+  });
+}
+
+// ———————————— 冰法师 ————————————
+const MAGE = [
+  ['magebody'],
+  ['magestaff', (e) => at(0.55 - e.cast * 0.5, 0.78 + e.cast * 0.62, 0.32 + e.cast * 0.3, e.cast * 0.35, 0, -0.1 + e.cast * 0.1)],
+  ['iceflake', (e) => (e.cast > 0.08 && e.state === 'wind' ? at(0, 1.05, 1.15, 0, e.t * 6, 0, 0.72 * ease.outBack(Math.min(1, e.st / 0.5))) : false)],
+];
+
+export const defs = {
+  // 左摇右晃地凑过来，走几步就举起一颗大雪球高高抛过来。两个一组：头一个砸脚下，搭档过半秒砸你要跑去的地方，别闷头往一边跑
+  snowman: {
+    id: 'snowman', name: '雪人', hp: 18, speed: 2.8, r: 0.62, h: 1.8, coin: 1, color: 0xdff1ff, juice: W, weight: 1.1,
+    init(e, G) { e.cd = first(G, 0.5, 1.8); e.ball = 0; rig(e, 'snowman', SNOWMAN); },
+    ai(e, dt, G) {
+      e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), a = ai.toHero(e, G); ai.turn(e, a, 6, dt);
+      if (e.state === 'wind') {
+        const p = Math.min(1, e.st / 0.5); e.ball = ease.outBack(p); e.yOff = 0; e.tiltZ = Math.sin(e.st * 24) * 0.05 * p; e.tiltX = -0.3 * p; e.squash = 1 - 0.2 * p; e.sqV = 0;
+        if (e.st > 0.65) {
+          const k = e.scale, h = G.hero, still = Math.hypot(h.vx, h.vz) < 2, o = ahead(G, e.late ? clamp(0.7 + d * 0.035, 0.8, 1.35) * (G.stage.def.wind ?? 1) : 0); // 搭档那颗算好落地时你跑到哪
+          if (e.late && still) { o.x += Math.sin(a) * 2.6 * k; o.z += Math.cos(a) * 2.6 * k; } ai.set(e, 'idle'); e.late = false; e.ball = 0; e.squash = 1.4; e.tiltX = 0.5; e.cd = rand(3.8, 5.4); G.audio.play('spit', { x: e.x });
+          lob(G.shots.fire({ x: e.x, z: e.z, y: 2.5 * k, arch: 'snowball', scale: BALL * k, spin: 5, color: 0xdff1ff }), o.x, o.z, 1.5 * k, G, (x, z, r) => splash(x, z, r, G));
+        }
+        return;
+      }
+      e.tiltX = damp(e.tiltX, 0, 7, dt);
+      if (d > G.sword.reach * 0.55 + e.r) { ai.walk(e, e.def.speed * (d > 14 ? 1.7 : 1), dt); ai.hop(e, 2.8, 0.2, dt); e.tiltZ *= 1.7; } else { e.yOff = damp(e.yOff, 0, 12, dt); e.tiltZ = Math.sin(e.t * 2.4) * 0.09; }
+      if (e.cd <= 0) { if (inAim(G, d, 9)) { ai.set(e, 'wind'); if (!e.late) { const q = G.enemies.list.find((u) => u !== e && u.id === 'snowman' && u.state === 'idle' && inAim(G, ai.distHero(u, G), 9)); if (q) { q.late = true; q.cd = 0.5; } } } else e.cd = rand(0.15, 0.4); }
+    },
+  },
+
+  // 一柄会飞的剑，绕着人兜圈；停下来仰起剑尖，顺着红条劈出一道月牙
+  swordling: {
+    id: 'swordling', name: '剑灵', hp: 10, speed: 6.2, r: 0.7, h: 1.6, coin: 1, color: 0x19d3c5, juice: 0xb8fff4, weight: 0.9,
+    init(e, G) { if (e.bead) e.arch = G.arch.get('swordbead'); e.cd = first(G, 0.6, 2); e.side = randSign(); e.orb = rand(TAU); e.yOff = 0.9; },
+    ai(e, dt, G) {
+      e.st += dt; e.cd -= dt; const h = G.hero, k = e.scale, d = ai.distHero(e, G), T = 0.8;
+      if (e.state === 'wind') {
+        const p = Math.min(1, e.st / 0.4); e.tiltX = -1.15 * ease.outCubic(p); e.tiltZ = Math.sin(e.st * 60) * 0.08 * p; e.yOff = damp(e.yOff, 1.1 * k, 8, dt);
+        if (e.st >= T) { e.warn = null; ai.set(e, 'chop'); e.tiltX = 0.75; e.yOff = 0.6 * k; e.squash = 0.7; G.audio.play('wave', { x: e.x, vol: 0.6 }); slash(e, G, e.len, e.half, e.v); } // 红条等月牙飞完才灭
+      } else if (e.state === 'chop') { e.tiltX = damp(e.tiltX, 0, 6, dt); e.tiltZ = 0; if (e.st > 0.5) { ai.set(e, 'idle'); e.orb = angOf(e.x - h.x, e.z - h.z); e.side = randSign(); } }
+      else {
+        const R = Math.min(G.view.edge(e.orb) - 1.5, Math.max(4.2, G.sword.reach * 0.8) + Math.sin(e.t * 1.3) * 0.9 * k); e.orb += e.side * dt * 5 * k ** 0.6 / Math.max(5, d); const dx = h.x + Math.sin(e.orb) * R - e.x, dz = h.z + Math.cos(e.orb) * R - e.z, l = Math.hypot(dx, dz), v = Math.min(l * 3.5, e.def.speed * k ** 0.5 * (d > R + 5 ? 1.5 : 1));
+        if (l > 0.05) { e.x += dx / l * v * dt; e.z += dz / l * v * dt; ai.turn(e, l > 0.8 ? angOf(dx, dz) : e.orb + e.side * PI / 2, 6, dt); }
+        e.tiltZ = damp(e.tiltZ, -e.side * 0.5, 5, dt); e.tiltX = damp(e.tiltX, Math.sin(e.t * 2.6) * 0.12, 9, dt); e.yOff = damp(e.yOff, (0.9 + Math.sin(e.t * 3.1) * 0.18) * k, 8, dt);
+        if (e.cd <= 0) {
+          if (!inAim(G, d, 9)) { e.cd = rand(0.15, 0.4); return; }
+          const o = ahead(G, 0.3), W0 = G.stage.def.wind ?? 1; e.cd = rand(2.4, 3.8); ai.set(e, 'wind'); e.ang = angOf(o.x - e.x, o.z - e.z); e.half = 0.62 * k; e.len = Math.max(9 * k ** 0.5, d + 4 * k); e.v = 26 * k ** 0.5;
+          telegraph(e, G, 'line', { len: e.len, ang: e.ang, half: e.half, life: T + e.len / e.v / W0 }); G.audio.play('charge', { x: e.x, vol: 0.6 });
+        }
+      }
+    },
+    pose: (e) => pace(e),
+  },
+
+  // 离地三寸飘着，躲在剑外头；举杖凝一朵冰花，直直地推过来，正面来的一剑就劈碎
+  icemage: {
+    id: 'icemage', name: '冰法师', hp: 12, speed: 3.1, r: 0.55, h: 1.95, coin: 2, coinP: 0.4, color: 0x9fe8ff, juice: 0x9ff4ff,
+    init(e, G) { e.cd = first(G, 0.6, 2); e.cast = 0; e.side = randSign(); rig(e, 'icemage', MAGE); },
+    ai(e, dt, G) {
+      e.st += dt; e.cd -= dt; const d = ai.distHero(e, G), a = ai.toHero(e, G), k = e.scale, far = lurk(G, 7.5); e.cast = damp(e.cast, e.state === 'wind' ? 1 : 0, 9, dt); ai.turn(e, a, e.state === 'wind' && e.st > 0.6 ? 0 : 7, dt);
+      if (e.state === 'wind') {
+        e.yOff = damp(e.yOff, 0.45 * k, 6, dt); e.tiltX = damp(e.tiltX, -0.22, 8, dt); e.tiltZ = 0;
+        if (e.st > 0.8) { ai.set(e, 'idle'); e.cd = rand(2.6, 3.8); e.tiltX = 0.45; e.squash = 0.8; G.audio.play('magic', { x: e.x }); G.shots.fire({ arch: 'iceflake', x: e.x + Math.sin(e.ang) * 1.15 * k, z: e.z + Math.cos(e.ang) * 1.15 * k, y: 0.9 * k, ang: e.ang, speed: 9.5 * k ** 0.7, r: 0.62 * k, scale: 0.78 * k, spin: 6, color: 0x9ff4ff, life: 4 }); }
+        return;
+      }
+      e.yOff = damp(e.yOff, (0.22 + Math.sin(e.t * 2.6) * 0.1) * k, 8, dt); e.tiltX = damp(e.tiltX, 0, 6, dt); e.tiltZ = damp(e.tiltZ, -e.side * 0.14, 5, dt); if (Math.random() < dt * 0.25) e.side = -e.side;
+      const v = d > far + 0.5 ? (d > far + 5 ? 1.7 : 1) : d < far * 0.5 ? -0.6 : 0; if (v) ai.walk(e, e.def.speed * v, dt, a); ai.walk(e, 1.2, dt, a + e.side * PI / 2);
+      if (e.cd <= 0) { if (inAim(G, d, far)) ai.set(e, 'wind'); else e.cd = rand(0.15, 0.4); }
+    },
+  },
+};
