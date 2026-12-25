@@ -11,7 +11,7 @@ export default {
   ground: { style: 'moss', top: 0x2f9a90, top2: 0x26807e, top3: 0x4cb898, edge: 0x5a4ab8, rim: 0x7ff0c0, side: 0x6a4a9a, side2: 0x44307a, deep: 0x4a3c9c, path: 0x5aa89a, path2: 0x2c6a70, water: 0x3fb4c4, water2: 0x2a86b4, foam: 0x8fdce4 },
   grass: { n: 5200, c0: 0x1f6f78, c1: 0x63dcb4, c2: 0xff9ae0, h: 1.05 },
   finisher: { pitch: 0.24 },
-  music: 'forest', home: 1, coinK: 0.55,
+  music: 'forest', home: 1,
   table: [{ id: 'bat', w: 4, from: 0, n: [3, 5] }, { id: 'sprout', w: 3.4, from: 0, n: [2, 4], form: 'arc', max: 6 }, { id: 'boar', w: 2.4, from: 0, n: [2, 3], form: 'arc', max: 4 }, { id: 'sporeling', w: 3, from: 0.3, n: [3, 5] }],
   boss: 'treant',
   build(w) {

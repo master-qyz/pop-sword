@@ -2,7 +2,6 @@
 // trait 好处、cost 代价、rule 牵动的是哪条规则；goal { text, need, have(save) } 解锁条件，没有就只要金币。
 // 扁刃：沿用 SwordMesh 的菱形截面，用 profile(z, len) 返回宽度倍率或 { w, x }（x 为中线偏移，单位半宽）。
 // 特殊剑身（竹、面包、鲨齿、棍、光刃）：提供 round:{ kind, plan }，由 dressSword() 换上自定截面的剑身，颜色 / 脉冲 / 受击仍共用原剑身的 uniform。
-// 可选字段：spray 命中时溅出的小碎屑（moves.js 播放）。
 import * as THREE from 'three';
 import { merge, box, cyl, sph, rbox, cone, tor, ext, ico } from '../render/geo.js';
 import { outlineMat } from '../render/toon.js';
@@ -245,7 +244,7 @@ class RoundBlade {
 
 /**
  * 给 SwordMesh 换上名剑的特殊剑身。在 mesh.shape(len, widthK, bend) 之后用同样的参数调用即可，可重复调用；
- * 普通扁刃剑调用无副作用。局内由 moves.js 每帧驱动，UI 里预览名剑时也请调用它。
+ * 普通扁刃剑调用无副作用。play/swordmesh.js 每次定形时都会调。
  */
 export function dressSword(mesh, len, widthK = 1, bend = 0) {
   let d = mesh.dress;
@@ -322,7 +321,6 @@ export const SWORDS = {
     id: 'bamboo', name: '节节高', price: 180, desc: '一米一个节，比尺子还准。下雨天尤其精神。', rule: '停住', trait: '每停一次，自己往上窜一节', cost: '竹子脆，挨打断得多一倍',
     hilt: bambooHilt, width: 0.86, ticks: false, round: { kind: 0, plan: bambooPlan },
     colors: byTier((t, i) => ({ face: i ? t.face : 0x8edb48, dark: i ? t.dark : 0x3d9634, edge: 0xf4ffc4, trail: 0xf4ffc0, trail2: mix(0x6fe04a, t.trail2, i ? 0.55 : 0) })),
-    spray: { colors: [0x9bec5a, 0x3fae3a, 0xeaffb0], shape: 5 },
     apply(s) { s.perPick = 0.4; s.chipFrac *= 2; },
   },
   baguette: {
@@ -330,7 +328,6 @@ export const SWORDS = {
     goal: { text: '出发三次', need: 3, have: (d) => d.totals.runs },
     hilt: baguetteHilt, width: 1.5, ticks: false, round: { kind: 1, plan: baguettePlan },
     colors: byTier((t, i) => ({ face: ROAST[i][0], dark: ROAST[i][1], edge: 0xfff4d2, glow: mix(t.glow, 0xffe9b0, 0.5), trail: 0xfff3d0, trail2: mix(0xffb84a, t.trail2, i ? 0.5 : 0) })),
-    spray: { colors: [0xffe2a0, 0xe89a3c, 0xfff4d2], shape: 2 },
     apply(s) { s.rule.eat = 1; },
   },
   shark: {
@@ -338,7 +335,6 @@ export const SWORDS = {
     goal: { text: '打过两座岛', need: 2, have: (d) => d.best.depth },
     hilt: sharkHilt, width: 1.14, ticks: false, round: { kind: 4, plan: sharkPlan, flat: 0.26 },
     colors: byTier((t, i) => ({ face: i ? t.face : 0x86c4ea, dark: i ? t.dark : 0x3f74ac, edge: 0xffffff, trail2: mix(0x3fb4ff, t.trail2, i ? 0.6 : 0) })),
-    spray: { colors: [0xffffff, 0x7fd8ff], shape: 0 },
     apply(s) { s.lineWide = 0.7; s.lineLen *= 0.8; },
   },
   ruyi: {
@@ -346,7 +342,6 @@ export const SWORDS = {
     goal: { text: '抱成过一只巨的', need: 3, have: (d) => Math.max(0, ...Object.values(d.dex)) },
     hilt: ruyiHilt, width: 0.84, ticks: false, round: { kind: 2, plan: ruyiPlan },
     colors: byTier((t) => ({ face: 0xe8323e, dark: 0x94122e, edge: mix(t.trail2, 0xffffff, 0.35), glow: 0xffe27a, trail: 0xfff0b0, trail2: t.trail2 })),
-    spray: { colors: [0xffd23f, 0xfff3b0], shape: 1 },
     apply(s) { s.lineLen *= 1.3; s.rule.seats = 2; },
   },
   saber: {
@@ -354,7 +349,6 @@ export const SWORDS = {
     goal: { text: '拔起过三件大家伙', need: 3, have: (d) => Object.keys(d.bigs).length },
     hilt: saberHilt, width: 0.95, ticks: false, round: { kind: 3, plan: saberPlan, halo: true },
     colors: byTier((t, i) => ({ face: BEAM[i][0], dark: BEAM[i][1], edge: 0xffffff, glow: 0xffffff, trail: 0xffffff, trail2: BEAM[i][0] })),
-    spray: { colors: [0xffffff], shape: 6 },
     apply(s) { s.fork = 0.62; s.lineLen *= 0.7; },
   },
   zanma: {
@@ -364,16 +358,14 @@ export const SWORDS = {
     profile: indexed((q, i) => { const k = max(0, i - BODY) / 8; q.w = i <= 1 ? 0.62 : 0.86 + 0.34 * min(1, i / BODY); q.x = i > BODY ? 1.2 * k : 0; }),
     tipShape: (k) => max(0.01, 1 - k),
     colors: byTier((t, i) => ({ face: mix(0xc6cede, t.face, i ? 0.88 : 0), dark: mix(0x6a7290, t.dark, i ? 0.88 : 0) })),
-    spray: { colors: [0xffffff, 0xffd86a], shape: 6 },
     apply(s) { s.bigK = 0.5; s.swingSpd *= 0.8; },
   },
   demon: {
-    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空位', trait: '剑上每空一个位子，每一刀多来两下', cost: '清一色不再白送',
+    id: 'demon', name: '噬月', price: 1200, desc: '剑柄上那只眼一直在看你。它饿的时候，最好离远点。', rule: '空位', trait: '剑上每空一个位子，别的刀都多来两下', cost: '清一色不再白送',
     goal: { text: '砍倒魔王', need: 1, have: (d) => Math.max(d.totals.wins, +!!d.stages.s5?.cleared) },
     hilt: demonHilt, width: 1.12, tip: 5, thick: 0.3,
     profile: indexed((q, i) => { const k = min(1, i / 5) * (i > BODY ? 1 - (i - BODY) / 8 : 1), a = i * 0.62; q.x = sin(a) * 0.42 * k; q.w = 1 + 0.16 * cos(a * 2) * k; }),
     colors: byTier((t, i) => ({ face: mix(0x4a2080, t.dark, i ? 0.3 : 0), dark: 0x1f0d3a, edge: i ? mix(t.trail2, 0xffffff, 0.12) : 0xc86bff, glow: i ? t.glow : 0xff8af0, trail: mix(t.trail, 0xf0d0ff, 0.5), trail2: mix(0xa03fff, t.trail2, i ? 0.55 : 0) })),
-    spray: { colors: [0xc86bff, 0x6a2ad0, 0xff8af0], shape: 7 },
     apply(s) { s.rule.hungry = 2; s.rule.pure = 0; },
   },
 };

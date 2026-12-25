@@ -20,7 +20,7 @@ export default {
   grass: { n: 1500, shape: 'shard', c0: 0x3a2060, c1: 0xc858b0, c2: 0xff8a5a, h: 0.9 },
   // 蓄力更久、封顶更高：这一剑要够得着月亮
   finisher: { time: 6, auto: 0.5, tap: 0.1, cap: 99999, after: 6.2, pitch: 0.24 },
-  music: 'castle', home: 4, coinK: 0.55,
+  music: 'castle', home: 4,
   table: [{ id: 'imp', w: 4, from: 0, n: [4, 5] }, { id: 'knight', w: 2.4, from: 0, n: [2, 3], form: 'line', max: 7 }, { id: 'gargoyle', w: 1.8, from: 0, n: [2, 2], max: 6 }, { id: 'warlock', w: 1.6, from: 0.3, n: [2, 2], max: 5 }, { id: 'mummy', w: 1.8, from: 0.3, n: [3, 4], form: 'arc' }],
   boss: 'demonking',
   build(w) {

@@ -59,7 +59,7 @@ export class Pick {
   /** 老大趴着时的默认线：从下往上捅进它，路上顺手带的少（最好的留给玩家自己找） */
   toward() {
     const B = this.body, low = this.d + this.r * 0.4, out = []; for (let i = -4; i <= 4; i++) { const x0 = i / 4 * this.w * 0.7, g = Math.hypot(x0 - B.x, low - B.z), e = { x: B.x + (x0 - B.x) / g * B.r * 0.7, z: B.z + (low - B.z) / g * B.r * 0.7 }, a = angOf(e.x - x0, e.z - low), q = { x: e.x - Math.sin(a) * this.L, z: e.z - Math.cos(a) * this.L, a }, up = Math.max(0, (q.z - low) / Math.max(0.2, -Math.cos(a))); q.x += Math.sin(a) * up; q.z += Math.cos(a) * up; out.push({ ...q, n: crossed(this.list, q.x, q.z, a, this.L, this.rr).length }); }
-    out.sort((p, q) => p.n - q.n); return out.find((q) => q.n > 0) ?? out[0];
+    out.sort((p, q) => p.n - q.n); const q = out.find((p) => p.n > 0) ?? out[0]; q.a -= this.forks.at(-1); return q; // 光剑两条线分在两边，让其中一条捅得到
   }
   /** 剑有富余就把剑柄往后挪一点，别让勇者踩在头一只身上 */
   settle(q) { const want = this.ids(q); for (let b = this.r * 1.3; b > 0; b -= 0.15) { const o = { a: q.a, x: q.x - Math.sin(q.a) * b, z: q.z - Math.cos(q.a) * b }; if (this.ids(o) === want && Math.abs(o.x) < this.w + this.r * 0.5 && o.z < this.d + this.r * 0.5 && o.z - Math.cos(q.a) * this.G.sword.hand > -this.d - this.r * 0.3) return o; } return q; }
@@ -121,6 +121,7 @@ export class Pick {
     const was = o && this.pin !== o ? this.pin : null; this.pin = o; const w = this.raw = { ...q }, s = was ? Math.hypot(o.x - was.x, o.z - was.z) : 1e9, r = (u) => Math.min(u.r ?? this.r, this.r * 2);
     if (was && s < L + (r(was) + r(o)) * 0.8) { w.a = angOf(o.x - was.x, o.z - was.z); const b = Math.min(this.r * 1.2, Math.max((L - s) / 2, L - s - r(o) * 0.6, -r(was) * 0.8)); w.x = was.x - Math.sin(w.a) * b; w.z = was.z - Math.cos(w.a) * b; }
     else { const dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz); if (d > this.r * 0.5) w.a = angOf(dx, dz); if (o && d > L + r(o) * 0.5) { w.x = o.x - Math.sin(w.a) * L; w.z = o.z - Math.cos(w.a) * L; } }
+    if (o) w.a -= this.forks.at(-1); // 光剑两条线，拿其中一条去穿，别让它从正中间漏过去
     this.keep(w); this.snap(); this.aim();
   }
   /** 剑柄别拖到画面外头去 */

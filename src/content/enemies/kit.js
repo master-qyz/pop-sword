@@ -21,7 +21,7 @@ export const unwarn = (o) => { if (o.warn) { o.warn.cancelled = true; o.warn = n
 export const inside = (G, x, z, r) => dist2(x, z, G.hero.x, G.hero.z) < (r + G.hero.r * G.hero.scale * 0.4) ** 2;
 /** 主角是否在 e 前方的扇形内（贴脸时按体型放宽） */
 export const inSector = (e, G, r, half) => { const d = ai.distHero(e, G); return d < r + G.hero.r * G.hero.scale * 0.4 && Math.abs(angDiff(e.ang, ai.toHero(e, G))) < half + Math.asin(Math.min(1, 0.3 / Math.max(d, 0.3))); };
-/** 以 id 这种怪的名义伤到主角：弹丸、残留物结算时出手的那只多半已经不在了，仇人名单得记对 */
+/** 以 id 这种怪的名义伤到主角：弹丸、残留物结算时出手的那只多半已经不在了，记账得记对 */
 export function bite(G, id, x, z) { const E = G.enemies, a = E.acting; E.acting = { id }; const ok = G.hero.hurt(1, x, z); E.acting = a; return ok; }
 /** 预判主角 t 秒后的位置（闪避时的高速不算数），保证落在岛上 */
 export function ahead(G, t) {
@@ -45,9 +45,9 @@ export const might = (G, k) => Math.max(10 * (G.stage?.def.hpMul ?? 1), G.stats.
 /** 匀速转身（指数趋近的 ai.turn 起手太快，绕背没意义）。返回还差多少弧度 */
 export const turnBy = (e, a, rate, dt) => { const d = angDiff(e.ang, a); e.ang += clamp(d, -rate * dt, rate * dt); return Math.abs(d); };
 
-/** 出手范围：m 为正常个头的米数，跟着体型一起变（天象会把怪放大到 1.5 倍、缩到 0.74 倍），预警圈与判定都用它 */
+/** 出手范围：m 为正常个头的米数，跟着体型一起变（越往后的岛怪越大），预警圈与判定都用它 */
 export const span = (e, m) => m * (0.3 + 0.7 * e.scale) + e.r;
-/** 临时鼓起来 / 缩下去。只乘除自己那一份，当了贼、赶上天象时体型不会被改回去 */
+/** 临时鼓起来 / 缩下去。只乘除自己那一份，按站放大的那一份不会被改回去 */
 export function puff(e, k) { e.scale *= k / (e.puffK ?? 1); e.puffK = k; }
 
 // ———————————— 抛投 ————————————

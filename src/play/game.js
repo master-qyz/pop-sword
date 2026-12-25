@@ -43,7 +43,7 @@ export class Game {
   /** 过场时把本关会用到的模型与着色器备好，免得第一波怪、第一刀时卡一下 */
   prewarm(def) {
     const G = this.G; for (const e of def.table ?? []) G.arch.get(ENEMIES[e.id].arch ?? e.id);
-    for (const k of ['coin', 'shot', 'p_bit', 'sleeve', 'kring', 'disc', 'bar', 'kingcrown', 'ghostblade', 'qspike', 'flame', 'icecage']) if (G.arch.has(k)) G.arch.get(k);
+    for (const k of ['coin', 'shot', 'p_bit', 'sleeve', 'kring', 'disc', 'bar', 'kingcrown', 'qspike', 'flame', 'icecage', 'slime', 'sporeling', 'bat', 'batdown', 'orbblade', 'orbhilt', 'feather', 'sprite']) if (G.arch.has(k)) G.arch.get(k);
     G.fx.decals.get(); G.view.renderer.compile(G.view.scene, G.view.camera); G.fx.decals.clear();
   }
   /** 回标题。没打完的这局留着，标题上能接着打 */

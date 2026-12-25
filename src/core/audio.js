@@ -1,7 +1,7 @@
 // 音频总管：WebAudio 上下文、混音总线、音效调度（限流 / 排队 / 复音 / 声像 / 波形缓存）、音乐切换与压低。
 // 声音本身见 sfx.js（音效合成）与 music.js（乐器与曲谱）。没有 WebAudio 或被浏览器拦下时全部静默降级，绝不抛错。
 import { RNG, clamp, clamp01 } from './util.js';
-import { SFX, lengthOf, prime, resolve, synth } from './sfx.js';
+import { SFX, lengthOf, prime, synth } from './sfx.js';
 import { Bank, Player, SONGS } from './music.js';
 
 const MAX = 40;              // 同时发声上限
@@ -95,9 +95,9 @@ export class AudioSys {
   // ———————————— 音效 ————————————
   play(name, o) {
     const c = this.ctx; if (!c || c.state !== 'running' || !(this.sv > 0)) return;
-    try { const id = resolve(String(name)); if (SFX[id].room) this.held.push([id, o ?? {}]); else this.fire(id, o ?? {}, o?.at); } catch (e) { if (!this.warned) { this.warned = true; console.debug('音效异常', name, e); } }
+    try { const id = Object.hasOwn(SFX, name) ? name : 'blip'; if (SFX[id].room) this.held.push([id, o ?? {}]); else this.fire(id, o ?? {}, o?.at); } catch (e) { if (!this.warned) { this.warned = true; console.debug('音效异常', name, e); } }
   }
-  /** 礼花类（奇招、升阶、进图鉴……）攒到帧末再放：让合体先响，彼此错开，都踩着曲子的十六分格子。要紧的先放，等太久就对不上画面了，不放 */
+  /** 礼花类（升阶、砍倒地标……）攒到帧末再放：让抱团那声先响，彼此错开，都踩着曲子的十六分格子。要紧的先放，等太久就对不上画面了，不放 */
   flush(now) {
     for (const [name, o] of this.held.splice(0).sort((a, b) => SFX[b[0]].pr - SFX[a[0]].pr)) { let t = Math.max(now, this.clearT); if (t > now + 2.2) continue; if (this.cur) t = Math.min(this.cur.grid(t), t + 0.2); this.clearT = t + SFX[name].room; this.fire(name, o, t); }
   }
@@ -106,7 +106,7 @@ export class AudioSys {
     const S = SONGS[this.cur?.name ?? this.want] ?? SONGS.title, q = { ...o, pitch: 1, root: (this.cur?.key ?? S.key) % 12, scale: S.scale }, pitch = clamp(o.pitch ?? 1, 0.4, 2.5);
     // —— 音阶位置：斩击按同一招递增；拾取类在短时间内连续触发就往上爬 ——
     if (name === 'slice' || name === 'hit') { this.chain = Math.max(this.chain + 1, o.n ?? 0); q.n = this.chain; if (q.n > 22) q.n = 18 - [0, 7, 6, 7][q.n % 4]; }
-    else if (name === 'parry' || name === 'xp' || name === 'coin' || name === 'shard') { const r = (this.runs[name] ??= { t: -9, n: 0 }); r.n = now - r.t < 0.5 ? r.n + 1 : 0; r.t = now; q.n = name === 'xp' && r.n > 14 ? 14 - (r.n % 5) : r.n; }
+    else if (name === 'parry' || name === 'coin') { const r = (this.runs[name] ??= { t: -9, n: 0 }); r.n = now - r.t < 0.5 ? r.n + 1 : 0; r.t = now; q.n = r.n; }
     // —— 限流：同名太密就往后错开排队，错不开就丢 ——
     const t = Math.max(now, L.next); if (t - now > (d.lag ?? 0)) return; L.next = t + d.gap;
     // —— 复音：同名超限、总数超限时让位给更重要/更新的 ——
@@ -119,7 +119,6 @@ export class AudioSys {
     // —— 相对主角的声像与距离 ——
     let pan = 0, amp = d.v * (o.vol !== undefined && name !== 'thud' ? o.vol : 1) / Math.sqrt(1 + 0.25 * same); // 叠得越多每个越轻，连斩不炸耳
     if (o.x !== undefined && this.G.hero) { const w = Math.max(16, (this.G.sword?.shown ?? 0) * 1.1), dx = o.x - this.G.hero.x; pan = clamp(dx / w, -1, 1) * 0.6; amp *= 1 / (1 + (dx / (w * 1.7)) ** 2); }
-    if (d.choke) for (const v of V) if (v.name === d.choke) this.release(v, t);
     if (name === 'merge') this.clearT = Math.max(this.clearT, t + [0.24, 0.44, 1.15][clamp(o.lv ?? 2, 2, 4) - 2]);
     const out = c.createGain(), v = { name, pr: d.pr, out, nodes: [out], srcs: null, end: 0 }; out.gain.value = amp;
     let tail = out; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; out.connect(p); v.nodes.push(tail = p); }
@@ -150,8 +149,7 @@ export class AudioSys {
   }
   /** 换曲后按新调预热最常用的音效 */
   warm() {
-    for (let i = 0; i < 4; i++) for (let n = 1; n < 4; n++) this.put('skewer', { lv: 1, n });
-    this.put('squeeze', { lv: 1 }); for (let c = 1; c < 3; c++) this.put('merge', { lv: 2, chain: c });
+    for (let i = 0; i < 4; i++) this.put('skewer'); for (let n = 1; n <= 8; n++) this.put('tally', { n }); this.put('merge', { lv: 2 });
     for (let n = 0; n <= 14; n++) { this.put('slice', { n }); if (n < 11) this.put('hit', { n }); this.put('slice', { n, tip: true }); }
     for (let i = 0; i <= 5; i++) this.put('swing', { len: 2 * 2 ** (i * 4.4 / 9) });
   }
@@ -167,7 +165,7 @@ export class AudioSys {
     if (this.cur) { this.cur.stop(t, name ? 0.5 : gap < 0.1 ? 0.12 : 1.4); this.cur = null; }
     this.pending = null; if (name) { this.pending = { name, at }; this.bank.prepare(name); if (name !== 'title' && name !== 'ferry') this.warm(); }
   }
-  /** 倒下：曲子先泄了气往下塌，再闷闷地哼起下一局的第一首，只剩旋律和心跳，等你选完那颗 */
+  /** 倒下：曲子先泄了气往下塌，再闷闷地哼起下一局的第一首，只剩旋律和心跳，等你点完带谁走 */
   fall() {
     this.want = HOME; this.low = true; this.rush = false; if (!this.ctx) return; const t = this.ctx.currentTime;
     this.cur?.wilt(t); this.cur = null; this.pending = { name: HOME, at: t + 1.3, calm: true, k: 0.84 }; this.bank.prepare(HOME); this.warm();
@@ -176,16 +174,16 @@ export class AudioSys {
   setIntensity(v) { this.x = clamp01(v || 0); }
   /**
    * 局势 → 音乐，每 25 毫秒看一眼。
-   * 猎：讨伐分、凶度、剑长一起往上加层，凶一档就快一点；刚合出大的，热闹一阵再落回来。
-   * Boss：打掉的血越多层越满；剩三分之一时在下一小节升一个全音、砸一记镲、提速。
+   * 砍：第几座岛、第几段、剑多长一起往上加层，每过一段快一点；停住时收着，刚穿完一串热闹一阵再落回来。
+   * 老大：打掉的血越多层越满；剩三分之一时在下一小节升一个全音、砸一记镲、提速。
    */
   read(now, p) {
-    const G = this.G, D = G.director, st = G.game?.state, hunting = (st === 'play' || st === 'pause' || st === 'pick') && D?.def && !p.calm; this.hype = Math.max(0, this.hype - 0.0018);
-    if (!hunting) return p.level(p.calm ? 0 : this.x, now, false, { beat: p.calm ? 0.6 : 0 });
+    const G = this.G, D = G.director, st = G.game?.state, fighting = (st === 'play' || st === 'pause' || st === 'pick') && D?.def && !p.calm; this.hype = Math.max(0, this.hype - 0.0018);
+    if (!fighting) return p.level(p.calm ? 0 : this.x, now, false, { beat: p.calm ? 0.6 : 0 });
     let x; const boss = D.phase === 'boss' && D.boss;
     if (boss) { const f = D.boss.frac ?? 1; x = 0.34 + 0.6 * (1 - f); if (!this.rush && f < 0.34 && this.cur.name === this.bossSong()) { this.rush = true; p.stab = true; p.upTo = 2; p.kTo = 1.07; this.warm(); } else if (this.rush && f > 0.5) { this.rush = false; p.upTo = 0; p.kTo = 1; } }
     else { x = 0.03 + 0.05 * D.def.depth + 0.42 * D.done + 0.15 * this.x; p.kTo = 1 + 0.012 * D.seg; if (st === 'pick') x *= 0.3; }
-    p.level(x + this.hype, now, false, { sus: this.brink(now), beat: G.hero.hp === 1 ? 0.9 : 0 }); // 只剩一颗心，听得见心跳
+    p.level(x + this.hype, now, false, { sus: this.brink(), beat: G.hero.hp === 1 ? 0.9 : 0 }); // 只剩一颗心，听得见心跳
   }
   /** 悬念 0..1：停住划线时一直吊着，直到那一剑穿出去 */
   brink() { const G = this.G; return G.game.state === 'pick' && G.pick.phase === 'aim' ? 0.55 : 0; }

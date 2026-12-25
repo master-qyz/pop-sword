@@ -42,8 +42,11 @@ function clearYaw(G, prefer, dist) {
   }
   return best;
 }
-/** 以主角为主体的镜头；sx / sy 把主角推向屏幕右侧 / 下方（米） */
-function heroShot(G, yaw, { dist, pitch, sx = 0, sy = 0, k = 3 }) { const o = G.hero; G.view.override = { x: o.x - Math.cos(yaw) * sx, y: 1.3 + sy, z: o.z + Math.sin(yaw) * sx, dist, pitch, yaw, k }; }
+/** 以主角为主体的镜头；sx / sy 把主角推向屏幕右侧 / 下方（米）。绕不开的高东西先收起来，免得半透明的残影罩在人身上 */
+function heroShot(G, yaw, { dist, pitch, sx = 0, sy = 0, k = 3 }) {
+  const o = G.hero, s = Math.sin(yaw), c = Math.cos(yaw); for (const p of G.world.props) { const f = (p.x - o.x) * s + (p.z - o.z) * c; if (p.alive && p.batch && p.def.tier > 0 && f > 1.5 && f < dist + 2 && Math.abs((p.x - o.x) * c - (p.z - o.z) * s) < p.r + 1.4 + f * 0.12) p.batch.hide(p.i); }
+  G.view.override = { x: o.x - Math.cos(yaw) * sx, y: 1.3 + sy, z: o.z + Math.sin(yaw) * sx, dist, pitch, yaw, k };
+}
 
 // ———————————— 标题 ————————————
 /** 兵器架按钮上的小字：能买了就喊一声，差一点就报差多少 */
@@ -70,7 +73,7 @@ export function title(ui, el, data) {
   if (!fresh) g.append(ui.btn('兵器架', () => ui.go('swords'), { icon: 'double', cls: 'pnk' + (hint === '有新货' ? ' dot' : ''), sub: hint }), ui.btn('剑谱', () => ui.go('dex'), { icon: 'map', cls: 'grn' + (dexNew(d) ? ' dot' : ''), sub: `${x.n}/${x.max}` }));
   g.append(ui.btn('怎么玩', () => ui.go('help'), { icon: 'help', cls: 'blu' }), ui.btn('设置', () => ui.go('settings'), { icon: 'gear', cls: 'gry' }));
   const fs = ui.fullBtn(); if (fs) el.append(fs);
-  const svg = el.querySelector('.logo'), yaw = clearYaw(G, 0.5, 13), H = G.hero;
+  const svg = el.querySelector('.logo'), yaw = clearYaw(G, 0.5, ui.portrait ? 20 : 14), H = G.hero;
   // 主角横剑亮相：剑伸向画面右侧，长得画面装不下（开局时 sword.reset 会清掉这些演出姿态）
   H.aimAng = yaw + 0.3; G.sword.forced = { ang: yaw + 1.42, pitch: -0.3 }; G.sword.overrideLen = 11;
   const view = { layout: () => heroShot(G, yaw, ui.portrait ? { dist: 20, pitch: 0.4, sx: 0.6, sy: fresh ? -0.6 : -1.2 } : innerHeight < 480 ? { dist: 14, pitch: 0.36, sx: fresh ? -1.6 : -4.4, sy: 1.7 } : { dist: 13.5, pitch: 0.36, sx: 3.2, sy: 1.1 }) };

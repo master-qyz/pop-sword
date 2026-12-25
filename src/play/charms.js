@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { K, bubbleMesh } from '../render/glyphs.js';
 import { merge, box, cone, cyl, ext, ico, sph } from '../render/geo.js';
 import { BIGS } from '../content/bigs.js';
-import { TAU, angOf, clamp, clamp01, damp, dampAng, dist2, ease, lerp } from '../core/util.js';
+import { TAU, angOf, clamp, clamp01, damp, dampAng, ease, lerp } from '../core/util.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3();
 const col = (h) => new THREE.Color(h), WHITE = col(0xffffff), CYAN = col(0x6fe9ff), CREAM = col(0xfff3b8), GOLD = col(0xffc93a), EARTH = col(0xe8c08a), MUD = col(0x6b3f16), DULL = col(0x8a8fa8);
@@ -105,7 +105,7 @@ export class Charms {
     if (t < PULL.rip) { const k = t / PULL.rip; g.add(K.furrow, F.x, 0.08, F.z, 0.5, R * 0.35, R * 1.5 * k, 0.3, EARTH, MUD, 1, 2); g.add(K.furrow, F.x, 0.08, F.z, 2.1, R * 0.35, R * 1.5 * k, 0.3, EARTH, MUD, 1, 4); this.model(F.def, F.x + Math.sin(now * 90) * R * 0.05, 0, F.z, R * 3, -0.4 + Math.sin(now * 70) * 0.05, 0, 1 + 0.28 * k, 0.1); return; }
     if (!F.ripped) { F.ripped = true; G.view.shake(1); G.view.zoomPunch(0.08); G.audio.play('landmark'); G.audio.play('slam', { x: F.x }); G.fx.burst(F.x, 0.4, F.z, { n: 16, colors: [0x6b3f16, 0xa87848, 0xe8c08a], speed: [R * 2, R * 6], up: [R * 3, R * 8], size: [0.14 * R, 0.3 * R], shape: 2, g: 24, life: [0.4, 0.8] }); G.fx.dust(F.x, 0.2, F.z, 8, R); }
     if (t < PULL.rip + 0.45) { const q = (t - PULL.rip) / 0.45; g.add(K.ring, F.x, 0.08, F.z, 0, R * (1 + q * 1.4), R * (1 + q * 1.4), q, EARTH, MUD, 1, 0.68); g.add(K.furrow, F.x, 0.08, F.z, 0.5, R * 0.35, R * 1.5, 0.6 + q * 0.4, EARTH, MUD, 1, 2); g.add(K.furrow, F.x, 0.08, F.z, 2.1, R * 0.35, R * 1.5, 0.6 + q * 0.4, EARTH, MUD, 1, 4); }
-    const e = ease.inOutCubic(u), D = Math.hypot(x - F.x, z - F.z), top = Math.max(R * 3, D * 0.45); this.model(F.def, lerp(F.x, x, e), lerp(0, y, e) + Math.sin(Math.min(1, u * 1.05) * Math.PI) * top, lerp(F.z, z, e), lerp(R * 3, d, ease.inQuad(u)), -0.4 + ease.outQuad(u) * TAU, -Math.sin(u * Math.PI) * 0.5, 1 + 0.3 * (1 - u) * Math.cos(u * 14), 0.1 * (1 - u));
+    const e = ease.inOutCubic(u), D = Math.hypot(x - F.x, z - F.z), top = Math.max(R * 1.5, D * 0.16); this.model(F.def, lerp(F.x, x, e), lerp(0, y, e) + Math.sin(Math.min(1, u * 1.05) * Math.PI) * top, lerp(F.z, z, e), lerp(R * 3, d, ease.inQuad(u)), -0.4 + ease.outQuad(u) * TAU, -Math.sin(u * Math.PI) * 0.5, 1 + 0.3 * (1 - u) * Math.cos(u * 14), 0.1 * (1 - u));
     if (u >= 1) { this.fly = null; const i = G.run.bigs.indexOf(F.def.id); if (this.tail[i]) this.tail[i].pop = 1; G.audio.play('forge'); G.view.shake(0.3); G.sword.pulse = 0; G.fx.stars(x, y + d, z, 8); }
   }
   wings(b) { const h = this.G.hero, t = this.wingT, open = ease.outBack(clamp(t / 0.3, 0, 1)) * (t > 1.35 ? 1 - (t - 1.35) / 0.35 : 1), flap = Math.sin(t * 9) * 0.22 * clamp(1.4 - t, 0, 1), k = h.scale * 2.1; for (let side = -1; side <= 1; side += 2) for (let i = 0; i < 8; i++) { const u = i / 7, a = h.face + Math.PI + side * (0.5 + u * 1.1 * open + flap); Q.setFromEuler(E.set(-0.5 - u * 0.35, a, 0)); b.push(M.compose(P.set(h.x, 1.3 * h.scale, h.z), Q, S.setScalar(k * (0.6 + 0.6 * (1 - u)) * open)), null, 0.3); } }

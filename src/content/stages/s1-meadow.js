@@ -15,9 +15,9 @@ export default {
   ground: { top: 0x7ed957, top2: 0x68c94c, top3: 0xa4e86a, edge: 0x4fae3e, rim: 0xb8f07a, side: 0xc08050, side2: 0x8a5540, deep: 0x8fd0ee, path: 0xf0d49a, path2: 0xc89a58, water: 0x5fd4fa, water2: 0x3aa8f0 },
   grass: { n: 6200, c0: 0x3d9e3f, c1: 0x9bec5a, c2: 0xffe45c, h: 1 },
   finisher: { pitch: 0.25 },
-  music: 'meadow', home: 0, coinK: 0.55,
+  music: 'meadow', home: 0,
   // 强度（血量、同屏数、刷怪速率……）由 content/islands.js 按第几站定，这里只写这座岛自己的脾气。
-  // home 布景是照第几站的剑长搭的；coinK 小怪掉钱的概率倍率；table 怪物表，按本站进度 0～1 解锁：{ id, w 权重, from, to, n:[最少,最多] 一群几只, form 队形, max 同屏上限 }
+  // home 布景是照第几站的剑长搭的；table 怪物表，按本站进度 0～1 解锁：{ id, w 权重, from, to, n:[最少,最多] 一群几只, form 队形, max 同屏上限 }
   table: [{ id: 'slime', w: 5, from: 0, n: [5, 9] }, { id: 'goblin', w: 4, from: 0.1, n: [4, 7], form: 'arc' }, { id: 'shroom', w: 1.8, from: 0.26, n: [2, 4], max: 7 }],
   boss: 'kingslime',
   build(w) {

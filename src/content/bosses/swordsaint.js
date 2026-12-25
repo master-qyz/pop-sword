@@ -13,7 +13,7 @@ const INDIGO = 0x2b2566, INDIGO2 = 0x5550c4, SASH = 0x12b5a6, RED = 0xff3355, GO
 const S = 1.45;                       // 模型整体放大
 const HAND = 1.1;                     // 剑身起点离身体中心
 const TOP = 2.72 * S;                 // 入场时站在剑柄上的高度
-const IAI = 1.35, CROSS = 1.1;        // 居合、十字的半宽
+const IAI = 1.2, CROSS = 1;           // 居合、十字的半宽
 const SPAN = 8.5;                     // 十字每条从中心往外多远
 const LEN = [4.2, 6.2];               // 趴下之前、之后的剑长
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -172,12 +172,14 @@ export class SwordSaint extends Boss {
   }
   /** 回旋够得着多远（米） */
   get reach() { return (HAND + this.len) * this.gk; }
+  /** 招招都得靠脚躲，前摇压到八成就不能再短：最后两站的红条又长又宽，再快就来不及走出来了 */
+  W(t) { return t * Math.max(this.windK, 0.8); }
   get lying() { return 3.6 * this.gk; }
   topAt(v) { return this.head.localToWorld(v.set(0, this.lie > 0.5 ? 0.9 : 1.5, 0)); }
 
   // ———————————— 出招 ————————————
   think(dt) {
-    const G = this.G, h = G.hero, K = this.gk, fast = this.hasteK ** 0.45 * (1 + this.woke * 0.15), x0 = this.x, z0 = this.z;
+    const G = this.G, h = G.hero, K = this.gk, fast = this.hasteK ** 0.25 * (1 + this.woke * 0.12), x0 = this.x, z0 = this.z;
     switch (this.state) {
       case 'intro': this.intro(); break;
       case 'rest': { // 横着踱步，留在主角的剑够得着的地方
@@ -200,7 +202,7 @@ export class SwordSaint extends Boss {
         if (up > 0) { this.x = this.from.x + (this.to.x - this.from.x) * up; this.z = this.from.z + (this.to.z - this.from.z) * up; this.y = Math.sin(up * Math.PI) * 4.2 * K; }
         if (this.st >= T) this.crossed(); break;
       }
-      case 'stuck': if (this.more > 0 ? this.st > 0.4 : this.st > 1.3 / fast) { if (this.more-- > 0) this.cross(Math.PI / 4, 1); else this.rest(0.4); } break;
+      case 'stuck': if (this.more > 0 ? this.st > 0.4 : this.st > 1.3 / fast) { if (this.more-- > 0) this.cross(Math.PI / 4, 1.15); else this.rest(0.4); } break;
       // 回旋：剑横出去攒劲，圆有多大剑就有多长
       case 'spinWind': this.ang += dt * -1.2; if (this.st >= this.wt) { this.set('spin'); this.sa0 = this.ang; this.trail.clear(); G.audio.play('swing', { len: 8, pitch: 0.7, x: this.x }); G.audio.play('slam', { vol: 0.6 }); G.view.shake(0.4); this.strikeHero(this.x, this.z, this.spinR); this.mow(() => true, this.spinR, this.ang); G.fx.ring(this.x, this.z, this.spinR, { color: 0xffffff, life: 0.35 }); } break;
       case 'spin': { const p = clamp(this.st / 0.34, 0, 1), was = this.ang; this.ang = this.sa0 + TAU * 1.5 * (1 - (1 - p) ** 2); this.arc(was, this.ang); if (p >= 1) this.set('dizzy'); break; }
@@ -210,7 +212,7 @@ export class SwordSaint extends Boss {
         const t0 = this.W(0.75), gap = 0.45 / fast, n = 6 + this.hard + this.woke; if (this.st < t0) this.turn(this.toHero(), 8, dt);
         if (this.st >= t0 && !this.planted) { this.planted = true; G.audio.play('slam'); G.audio.play('summon', { x: this.x }); G.view.shake(0.4); G.fx.ring(this.x, this.z, 5 * K, { color: 0xffffff, life: 0.4 }); G.fx.dust(this.x, 0.2, this.z, 12, 1.2 * K); }
         while (this.planted && this.drops < n && this.st > t0 + this.drops * gap) { this.drops++; this.drop(); }
-        if (this.drops >= n && this.st > t0 + n * gap + this.W(0.95)) { if (this.missed && this.expose(1.8)) this.set('pant'); else this.rest(0.8); }
+        if (this.drops >= n && this.st > t0 + n * gap + this.W(1.1)) { if (this.missed && this.expose(1.8)) this.set('pant'); else this.rest(0.8); }
         break;
       }
       case 'pant': if (this.openT <= 0 && this.st > 0.4) this.rest(0.4); break; // 一剑没扎着，拄着剑喘
@@ -228,7 +230,7 @@ export class SwordSaint extends Boss {
   push(a, v, dt) { this.vx = damp(this.vx, Math.sin(a) * v, 14, dt); this.vz = damp(this.vz, Math.cos(a) * v, 14, dt); }
   start(m) {
     const G = this.G, two = m.endsWith('2'); this.stake(); this.more = two ? 1 : 0; if (two) m = m.slice(0, -1); if (m === 'spin' && this.distHero() > this.reach + 3 * this.gk) m = 'iai'; // 站那么远转圈给谁看
-    if (m === 'iai') this.iai(0.95); else if (m === 'cross') this.cross(0, 1.25);
+    if (m === 'iai') this.iai(0.95); else if (m === 'cross') this.cross(0, 1.4);
     else if (m === 'spin') { this.spinR = this.reach; this.wt = this.W(1.05); this.warn('circle', this.x, this.z, { r: this.spinR, life: this.wt }); this.set('spinWind'); G.audio.play('charge', { x: this.x }); }
     else { this.drops = 0; this.planted = false; this.set('plant'); G.audio.play('charge', { x: this.x }); }
   }
@@ -247,7 +249,7 @@ export class SwordSaint extends Boss {
     if (hit) this.bite(x, z);
   }
   drop() {
-    const G = this.G, h = G.hero, K = this.gk, o = { x: h.x + h.vx * 0.12, z: h.z + h.vz * 0.12 }, T = this.W(0.95), r = 1.75 * K; G.world.clampIn(o, 1); this.warn('circle', o.x, o.z, { r, life: T });
+    const G = this.G, h = G.hero, K = this.gk, o = { x: h.x + h.vx * 0.12, z: h.z + h.vz * 0.12 }, T = this.W(1.1), r = 1.75 * K; G.world.clampIn(o, 1); this.warn('circle', o.x, o.z, { r, life: T });
     const s = prop(G, 'saintsword', o.x, o.z, { ang: rand(TAU), scale: 1.25 * K, life: T + 1.1, y: 40 }); let down = false;
     every(G, () => {
       if (!G.shots.list.includes(s)) return true; s.y = s.t < T ? 24 * K * (1 - clamp((s.t - T + 0.24) / 0.24, 0, 1)) - 0.2 * K : -0.2 * K - Math.max(0, s.t - T - 0.8) * 14 * K; s.hidden = s.t < T - 0.24; if (s.t < T || down) return false;

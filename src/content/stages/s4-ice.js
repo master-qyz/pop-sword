@@ -1,4 +1,5 @@
 // 第四关：霜月剑冢。雪原上插满历代剑客的巨剑，粉色极光压在冰蓝天幕上；三座剑冢碑守着三条剑道。
+const DIM = 0x9fb4e8; // 剑冢的旧剑一律压成灰蓝，和雪地贴着
 export default {
   id: 's4', name: '霜月剑冢', sub: '每把大剑，都曾嫌自己太短', seed: 53, radius: 61, shape: [[2, 0.05, 2.6], [3, 0.055, 0.8], [6, 0.03, 1.1]],
   look: { sky: 0xffd0e4, sun: 0xffe4ee, sunI: 2.0, hemiSky: 0xe4ecff, hemiGround: 0x8aa8f0, hemiI: 1.5, fog: [1.6, 4.4], sunDir: [0.6, 1, 0.45] },
@@ -8,10 +9,11 @@ export default {
     sea: { base: 0x8fb0f0, shade: 0xb0c4f8, puff: 0xd8def8, light: 0xffeef6 }, clouds: { n: 22, c: 0xb4c4f4, c2: 0xfff2fa, emissive: 0x282848 }, islet: 'ice', islets: 12,
     motes: { kind: 'snow', n: 320, c: [0xffffff, 0xe4f0ff, 0xffe4f2], vel: [1.6, -2.1, 0.7], size: 0.13, h: 18, sway: 1.2 }, glowA: 0.85,
   },
-  ground: { style: 'snow', top: 0xb2c8f6, top2: 0x9db6ef, top3: 0xd2e1fe, edge: 0x92b2f0, rim: 0xffffff, side: 0x86a4ec, side2: 0x5c70c8, deep: 0x9cb6f2, path: 0x97b0ea, path2: 0x7894de, ice: true, water: 0x7fd0f8, water2: 0x5ab4f0, foam: 0xf4ffff },
-  grass: { n: 1700, shape: 'shard', c0: 0x7fb4f0, c1: 0xf4fcff, c2: 0xffb0dc, h: 0.9 },
+  // 雪地压到中间调、花纹收淡：雪人冰法师是白的，得靠地比它们暗
+  ground: { style: 'snow', top: 0x98b3ef, top2: 0x8ca8ea, top3: 0xacc4f7, edge: 0x7f9ee6, rim: 0xffffff, side: 0x86a4ec, side2: 0x5c70c8, deep: 0x9cb6f2, path: 0x839ee4, path2: 0x6f8ad8, ice: true, water: 0x7fd0f8, water2: 0x5ab4f0, foam: 0xf4ffff },
+  grass: { n: 1100, shape: 'shard', c0: 0x7096e0, c1: 0xb4ccf8, c2: 0xb0a8f0, h: 0.8 },
   finisher: { pitch: 0.23 },
-  music: 'ice', home: 3, coinK: 0.55,
+  music: 'ice', home: 3,
   table: [{ id: 'snowman', w: 3.2, from: 0, n: [2, 4], form: 'arc' }, { id: 'swordling', w: 3.2, from: 0, n: [2, 4] }, { id: 'goblin', w: 2.2, from: 0.1, n: [3, 5], form: 'line' }, { id: 'icemage', w: 2, from: 0.3, n: [2, 3], max: 5 }],
   boss: 'swordsaint',
   build(w) {
@@ -20,18 +22,17 @@ export default {
     w.pool(27, 18, 8.5); w.pool(34, 11, 6); w.pool(21, 25, 5); w.pool(36, 20, 5);
     w.path([[-2, 64], [2, 46], [-2, 26], [0, 0], [1, -18], [0, -38]], 4.4); w.path([[0, -8], [-16, -12], [-32, -8], [-41, -4]], 3.2); w.path([[1, -18], [16, -24], [31, -27]], 3.2);
     w.addProp('tomb', 0, -46, { rot: 0, scale: 1.2, grade: 1 }); w.addProp('tomb', -46, -3, { rot: 1.4, scale: 1 }); w.addProp('tomb', 37, -31, { rot: -0.85, scale: 1 });
-    // 七把擎天巨剑：远远就能看见的主角
-    for (const [x, z, r, s] of [[-17, -31, 0.3, 1], [19, -39, -0.35, 1.08], [-33, 19, 0.8, 1.05], [45, -8, -0.9, 0.95], [28, 40, 2.6, 1], [-20, 45, 3.5, 0.92], [21, 2, 0.5, 0.9]]) w.addProp('sword5', x, z, { rot: r, scale: s, ...stick(0.13), grade: x === 21 ? 0 : 1 });
-    // 剑道两侧列剑：离道远一点，不然人总站在剑后头打
-    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) w.put(i % 2 ? 'sword3b' : 'sword3', s * 9.5, 38 - i * 14.5 - (s > 0 ? 3 : 0), { rot: s * 0.3, scale: 0.95, grade: 0, ...stick(0.12) });
-    w.ring('sword3', 0, -46, 9.5, 6, { a0: 1.9, arc: 2.5, scale: 1, ...stick(0.14) }); w.ring('sword1', -46, -3, 6, 7, { a0: 0.2, arc: 3 }); w.ring('sword1', 37, -31, 6, 7, { a0: 3.6, arc: 3 });
-    // 乱剑坡：一片插得横七竖八
-    for (const [x, z, r, n] of [[-22, 4, 7, 8], [12, -12, 5, 5], [-30, -30, 8, 9], [40, 34, 6, 6], [-10, 16, 5, 5], [30, -14, 6, 6], [-42, 28, 7, 7], [12, 34, 6, 6], [-26, 36, 6, 6]]) for (let i = 0; i < n; i++) w.grove('sword1', x, z, r, 1, stick(0.42));
-    for (const [x, z, r, n] of [[-26, -21, 6, 3], [43, 8, 6, 2], [-40, 14, 5, 2], [8, 46, 6, 2], [27, -45, 6, 2]]) for (let i = 0; i < n; i++) w.grove('sword3', x, z, r, 1, stick(0.24));
+    // 插着的剑全退到半径 30 米开外，围成一圈看台：中间是打架的地方，会飞的剑才是怪
+    for (const [x, z, r, s] of [[-17, -33, 0.3, 1], [21, -40, -0.35, 1.08], [-34, 17, 0.8, 1.05], [45, -8, -0.9, 0.95], [28, 40, 2.6, 1], [-20, 45, 3.5, 0.92], [-40, -22, 0.5, 0.9]]) w.addProp('sword5', x, z, { rot: r, scale: s, ...stick(0.13), grade: 1 });
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) w.put(i % 2 ? 'sword3b' : 'sword3', s * (8.5 + i), 34 + i * 8, { rot: s * 0.3, scale: 0.95, grade: 0, tint: DIM, ...stick(0.12) });
+    w.ring('sword3', 0, -46, 9.5, 6, { a0: 1.9, arc: 2.5, scale: 1, tint: DIM, ...stick(0.14) }); w.ring('sword1', -46, -3, 6, 7, { a0: 0.2, arc: 3, tint: DIM }); w.ring('sword1', 37, -31, 6, 7, { a0: 3.6, arc: 3, tint: DIM });
+    // 乱剑坡：贴着岛边，一片插得横七竖八
+    for (const [x, z, r, n] of [[-32, -36, 7, 8], [42, 34, 6, 6], [-44, 28, 7, 7], [14, 48, 6, 6], [-30, 42, 6, 6], [51, -20, 5, 5]]) for (let i = 0; i < n; i++) w.grove('sword1', x, z, r, 1, { tint: DIM, ...stick(0.42) });
+    for (const [x, z, r, n] of [[-46, 14, 5, 2], [47, 12, 5, 2], [6, 50, 5, 2], [27, -46, 6, 2]]) for (let i = 0; i < n; i++) w.grove('sword3', x, z, r, 1, { tint: DIM, ...stick(0.24) });
     // 小墓碑方阵
-    for (const [cx, cz, a] of [[-14, 28, 0.2], [-34, -17, 0.5], [18, -30, -0.4], [15, 20, 0.1]]) for (let i = 0; i < 9; i++) { const u = (i % 3 - 1) * 2.7, v = (Math.floor(i / 3) - 1) * 2.7; w.put('grave', cx + u * Math.cos(a) + v * Math.sin(a), cz - u * Math.sin(a) + v * Math.cos(a), { rot: a, scale: g.range(0.95, 1.2), ...stick(0.14) }); }
-    for (const [x, z, r] of [[-9, -24, 0.4], [22, -2, 1.2], [-22, -40, 0.9], [44, 22, 1.8], [-38, 38, 0.2], [9, 26, -0.4], [-50, -20, 1.2], [48, -22, 0.4]]) w.put('icewall', x, z, { rot: r });
+    for (const [cx, cz, a] of [[-19, 31, 0.2], [-34, -13, 0.5], [22, -28, -0.4]]) for (let i = 0; i < 9; i++) { const u = (i % 3 - 1) * 2.7, v = (Math.floor(i / 3) - 1) * 2.7; w.put('grave', cx + u * Math.cos(a) + v * Math.sin(a), cz - u * Math.sin(a) + v * Math.cos(a), { rot: a, scale: g.range(0.95, 1.2), ...stick(0.14) }); }
+    for (const [x, z, r] of [[-24, -8, 0.4], [30, -6, 1.2], [-22, -42, 0.9], [44, 22, 1.8], [-38, 38, 0.2], [-50, -20, 1.2]]) w.put('icewall', x, z, { rot: r });
     for (const [x, z, r, n] of [[-44, -30, 8, 9], [14, -52, 6, 6], [52, 0, 5, 6], [38, 44, 7, 8], [-10, 53, 6, 6], [-50, 16, 5, 6], [-30, -46, 6, 7]]) w.grove('pine', x, z, r, n);
-    w.scatter('pine', 9, { r0: 15 }); w.scatter('ice2', 12, { r0: 12, tint: 0xffffff }); w.grove('ice2', 27, 18, 9, 4, { force: true }); w.scatter('ice', 24, { r0: 7, clump: 3, spread: 2 });
+    w.scatter('pine', 7, { r0: 30 }); w.scatter('ice2', 9, { r0: 24 }); w.grove('ice2', 27, 18, 9, 3, { force: true }); w.scatter('ice', 12, { r0: 16, clump: 3, spread: 2 });
   },
 };

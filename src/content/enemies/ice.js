@@ -24,42 +24,42 @@ const snowman = () => [
 ];
 
 const flatten = [PI / 2, 0, 0]; // 把 XY 轮廓放平：+y → +z
+// 通身青绿、黑翅膀、一只大眼睛：雪地上插着的剑都是灰蓝的，活的和死的一眼分开
+const TEAL = 0x12c4b6, WING = 0x15305e;
 const swordSpirit = () => [
-  { g: ext([[-0.25, 0], [-0.27, 0.95], [0, 1.52], [0.27, 0.95], [0.25, 0]], 0.09), c: 0xd8fbff, p: [0, 0, 0], r: flatten },
-  { g: ext([[-0.14, 0], [-0.15, 0.9], [0, 1.24], [0.15, 0.9], [0.14, 0]], 0.16), c: 0x35c4f5, p: [0, 0, 0], r: flatten },
-  { g: rbox(0.055, 0.2, 0.7, 0.02, 1), c: W, p: [0, 0, 0.55] },
+  { g: ext([[-0.33, 0], [-0.37, 1], [0, 1.62], [0.37, 1], [0.33, 0]], 0.12), c: TEAL, ct: 0x3ce8d6, p: [0, 0, 0], r: flatten },
+  { g: ext([[-0.1, 0.3], [-0.1, 0.92], [0, 1.22], [0.1, 0.92], [0.1, 0.3]], 0.2), c: 0xf2fffd, p: [0, 0, 0], r: flatten },
   // 护手做成一对小翅膀，中间一只大眼睛
-  { g: ext([[0, -0.14], [0.36, -0.12], [0.7, 0.2], [0.44, 0.16], [0, 0.16]], 0.18), c: 0xffb21f, r: flatten }, { g: ext([[0, -0.14], [0, 0.16], [-0.44, 0.16], [-0.7, 0.2], [-0.36, -0.12]], 0.18), c: 0xffb21f, r: flatten },
-  { g: sph(0.24, 14, 9), c: W, p: [0, 0.1, 0.02], s: [1.1, 0.85, 1] },
-  { g: sph(0.13, 10, 7), c: 0xff3f7a, p: [0, 0.23, 0.1], s: [1, 0.7, 1] }, { g: sph(0.07, 8, 6), c: EYE, p: [0, 0.29, 0.13], s: [1, 0.7, 1.2] }, { g: sph(0.03, 5, 4), c: W, p: [0.05, 0.33, 0.1] },
-  { g: rbox(0.46, 0.1, 0.14, 0.04, 2), c: 0xe88a10, p: [0, 0.24, -0.14], r: [0.5, 0, 0] },
-  { g: cyl(0.085, 0.1, 0.46, 8), c: 0x6a35d9, ct: 0x9a6aff, p: [0, 0, -0.38], r: flatten },
-  { g: sph(0.13, 8, 6), c: 0xffd23d, p: [0, 0, -0.66] },
-  // 剑穗
-  { g: rbox(0.1, 0.05, 0.42, 0.02, 1), c: 0x6a45d8, p: [-0.1, 0, -0.92], r: [0, 0.3, 0] }, { g: rbox(0.1, 0.05, 0.5, 0.02, 1), c: 0x8f6cf0, p: [0.08, 0.02, -0.96], r: [0, -0.2, 0] },
+  { g: ext([[0, -0.2], [0.42, -0.16], [0.86, 0.3], [0.5, 0.2], [0, 0.2]], 0.2), c: WING, ct: 0x2a55a0, r: flatten }, { g: ext([[0, -0.2], [0, 0.2], [-0.5, 0.2], [-0.86, 0.3], [-0.42, -0.16]], 0.2), c: WING, ct: 0x2a55a0, r: flatten },
+  { g: sph(0.34, 14, 10), c: W, p: [0, 0.1, 0.04], s: [1.1, 0.85, 1] },
+  { g: sph(0.19, 11, 8), c: 0xffb21f, p: [0, 0.29, 0.14], s: [1, 0.6, 1] }, { g: sph(0.12, 9, 7), c: EYE, p: [0, 0.36, 0.17], s: [1, 0.6, 1.2] }, { g: sph(0.045, 5, 4), c: W, p: [0.08, 0.42, 0.11] },
+  { g: rbox(0.66, 0.12, 0.18, 0.05, 2), c: WING, p: [0, 0.3, -0.17], r: [0.5, 0, 0] },
+  { g: cyl(0.1, 0.12, 0.46, 8), c: WING, p: [0, 0, -0.42], r: flatten },
+  { g: sph(0.17, 8, 6), c: TEAL, ct: 0x8ffbec, p: [0, 0, -0.72] },
 ];
 
 /** 蹲在剑上、站在盘子里的样子：剑短眼大，往后仰着，剑面和眼睛正好冲着镜头 */
 const swordBead = () => [
-  { g: ext([[-0.27, 0], [-0.29, -0.5], [0, -0.95], [0.29, -0.5], [0.27, 0]].reverse(), 0.12), c: 0xd8fbff, p: [0, 0.95, 0] }, { g: ext([[-0.13, 0], [-0.13, -0.45], [0, -0.7], [0.13, -0.45], [0.13, 0]].reverse(), 0.2), c: 0x35c4f5, p: [0, 0.95, 0] },
-  ...[1, -1].map((k) => ({ g: ext([[0, -0.2], [0.42, -0.16], [0.95, 0.34], [0.55, 0.26], [0, 0.24]], 0.26), c: 0xffb21f, p: [0, 1.05, 0], r: [0, k > 0 ? 0 : PI, 0] })),
-  { g: sph(0.44, 14, 10), c: W, p: [0, 1.12, 0.2], s: [1.1, 1, 0.9] }, { g: sph(0.24, 11, 8), c: 0xff3f7a, p: [0, 1.14, 0.48], s: [1, 1.05, 0.6] }, { g: sph(0.13, 8, 6), c: EYE, p: [0, 1.15, 0.6], s: [1, 1.2, 0.5] }, { g: sph(0.055, 6, 5), c: W, p: [0.08, 1.24, 0.64] },
-  { g: rbox(0.82, 0.15, 0.22, 0.05, 2), c: 0xe88a10, p: [0, 1.5, 0.42], r: [0.4, 0, 0] },
-  { g: cyl(0.12, 0.13, 0.4, 8), c: 0x6a35d9, ct: 0x9a6aff, p: [0, 1.72, 0] }, { g: sph(0.17, 8, 6), c: 0xffd23d, p: [0, 1.98, 0] },
+  { g: ext([[-0.31, 0], [-0.33, -0.5], [0, -0.97], [0.33, -0.5], [0.31, 0]].reverse(), 0.14), c: TEAL, ct: 0x3ce8d6, p: [0, 0.95, 0] }, { g: ext([[-0.09, 0], [-0.09, -0.45], [0, -0.66], [0.09, -0.45], [0.09, 0]].reverse(), 0.22), c: 0xf2fffd, p: [0, 0.95, 0] },
+  ...[1, -1].map((k) => ({ g: ext([[0, -0.2], [0.42, -0.16], [0.95, 0.34], [0.55, 0.26], [0, 0.24]], 0.26), c: WING, ct: 0x2a55a0, p: [0, 1.05, 0], r: [0, k > 0 ? 0 : PI, 0] })),
+  { g: sph(0.46, 14, 10), c: W, p: [0, 1.12, 0.2], s: [1.1, 1, 0.9] }, { g: sph(0.25, 11, 8), c: 0xffb21f, p: [0, 1.14, 0.5], s: [1, 1.05, 0.6] }, { g: sph(0.15, 8, 6), c: EYE, p: [0, 1.15, 0.62], s: [1, 1.2, 0.5] }, { g: sph(0.055, 6, 5), c: W, p: [0.09, 1.26, 0.67] },
+  { g: rbox(0.84, 0.15, 0.22, 0.05, 2), c: WING, p: [0, 1.52, 0.42], r: [0.4, 0, 0] },
+  { g: cyl(0.13, 0.14, 0.4, 8), c: WING, p: [0, 1.72, 0] }, { g: sph(0.19, 8, 6), c: TEAL, ct: 0x8ffbec, p: [0, 1.98, 0] },
 ];
 
-// 冰法师和雪人同一种招，衣裳就都是白青的；一个矮胖圆，一个瘦高尖
+// 冰法师和雪人同一种招，身上都是白的；一个矮胖圆戴礼帽，一个瘦高尖飘着走。帽子袍边用深蓝，白的才从雪地里跳得出来
+const ROYAL = 0x1c2f9a, ROYAL2 = 0x3f63e6;
 const mageBody = () => [
-  { g: lathe([[0, 0.02], [0.54, 0.02], [0.58, 0.14], [0.42, 0.52], [0.27, 0.98], [0.2, 1.05]], 12), c: 0x5fc4f0, ct: 0xf4fdff },
-  { g: tor(0.52, 0.1, 5, 12), c: 0x0b6a78, p: [0, 0.1, 0], r: flatten }, { g: tor(0.26, 0.11, 5, 10), c: 0x0b6a78, p: [0, 0.98, 0], r: flatten },
+  { g: lathe([[0, 0.02], [0.54, 0.02], [0.58, 0.14], [0.42, 0.52], [0.27, 0.98], [0.2, 1.05]], 12), c: 0x9fd8f6, ct: W },
+  { g: tor(0.52, 0.13, 6, 14), c: ROYAL, p: [0, 0.1, 0], r: flatten }, { g: tor(0.28, 0.13, 6, 12), c: W, p: [0, 0.98, 0], r: flatten },
   { g: sph(0.33, 10, 7), c: 0x2a1c66, p: [0, 1.17, 0.1] },
   ...[-1, 1].map((s) => ({ g: sph(0.1, 7, 5), c: 0xffe95a, p: [s * 0.15, 1.27, 0.38], r: [-0.4, 0, 0], s: [1, 1.3, 0.5] })),
   { g: cone(0.25, 0.62, 7), c: 0xcfe6ff, ct: W, p: [0, 0.83, 0.36], r: [PI - 0.35, 0, 0], s: [1, 1, 0.6] },
   // 大檐尖帽往后仰，俯视也看得到眼睛
-  { g: cyl(0.56, 0.62, 0.1, 16), c: 0x0b6a78, ct: 0x1cc9b6, p: [0, 1.46, -0.1], r: [-0.3, 0, 0] },
-  { g: cyl(0.2, 0.38, 0.42, 10), c: 0x8fe4ff, ct: 0xe8fbff, p: [0, 1.68, -0.18], r: [-0.35, 0, 0] }, { g: cyl(0.39, 0.405, 0.12, 10), c: 0xffd23d, p: [0, 1.55, -0.13], r: [-0.3, 0, 0] },
-  { g: cone(0.2, 0.6, 8), c: 0xbdf0ff, ct: W, p: [0, 2.03, -0.42], r: [-0.95, 0, 0] }, { g: ico(0.14, 0), c: 0x2f7dff, ct: 0x9fe0ff, p: [0, 2.18, -0.68], flat: true },
-  { g: sph(0.14, 7, 5), c: W, p: [-0.48, 0.82, 0.2] }, { g: sph(0.14, 7, 5), c: W, p: [0.5, 0.84, 0.26] },
+  { g: cyl(0.58, 0.64, 0.1, 16), c: ROYAL, ct: ROYAL2, p: [0, 1.46, -0.1], r: [-0.3, 0, 0] },
+  { g: cyl(0.2, 0.38, 0.42, 10), c: ROYAL, ct: ROYAL2, p: [0, 1.68, -0.18], r: [-0.35, 0, 0] }, { g: cyl(0.39, 0.405, 0.14, 10), c: W, p: [0, 1.55, -0.13], r: [-0.3, 0, 0] },
+  { g: cone(0.2, 0.6, 8), c: ROYAL2, p: [0, 2.03, -0.42], r: [-0.95, 0, 0] }, { g: sph(0.17, 8, 6), c: W, p: [0, 2.18, -0.68] },
+  { g: sph(0.14, 7, 5), c: ROYAL, p: [-0.48, 0.82, 0.2] }, { g: sph(0.14, 7, 5), c: ROYAL, p: [0.5, 0.84, 0.26] },
 ];
 const mageStaff = () => [
   { g: cyl(0.05, 0.055, 1.5, 6), c: 0x6b4a9e, p: [0, 0.1, 0] }, { g: tor(0.19, 0.055, 5, 10, PI * 1.4), c: 0xffd23d, p: [0, 1, 0], r: [0, 0, -0.63] }, { g: ico(0.22, 0), c: 0x25b8ff, ct: 0xc4f6ff, p: [0, 1.06, 0], s: [0.8, 1.5, 0.8], flat: true },
@@ -79,8 +79,8 @@ const moon = () => [
 export function register(arch) {
   arch.define('snowman', () => merge(snowman()), { max: 90, cut: W });
   arch.define('snowball', () => merge([{ g: sph(1, 14, 9), c: 0x6fa4ff, ct: W }, { g: sph(0.3, 6, 5), c: W, p: [0.55, 0.62, 0.3] }, { g: sph(0.22, 6, 5), c: W, p: [-0.6, 0.55, 0.35] }, { g: sph(0.24, 6, 5), c: 0xa8c8ff, p: [0.1, -0.1, 0.92] }]), { max: 40, cut: W });
-  arch.define('swordling', () => merge(swordSpirit()), { max: 120, cut: 0xffd23d });
-  arch.define('swordbead', () => { const g = merge(swordBead()), R = new THREE.Matrix4().makeRotationX(-0.85); g.applyMatrix4(R); g.attributes.aSmooth.applyMatrix4(R); g.computeBoundingBox(); const b = g.boundingBox; g.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2); g.computeBoundingBox(); return g; }, { max: 40, cut: 0xffd23d });
+  arch.define('swordling', () => merge(swordSpirit()).scale(1.3, 1.3, 1.3), { max: 120, cut: 0xb8fff4 });
+  arch.define('swordbead', () => { const g = merge(swordBead()), R = new THREE.Matrix4().makeRotationX(-0.85); g.applyMatrix4(R); g.attributes.aSmooth.applyMatrix4(R); g.computeBoundingBox(); const b = g.boundingBox; g.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2); g.computeBoundingBox(); return g; }, { max: 40, cut: 0xb8fff4 });
   arch.define('moonshot', () => merge(moon()), { max: 30, cut: W, shadow: false });
   arch.define('icemage', () => merge([...mageBody(), ...mageStaff().map((q) => ({ ...q, p: [q.p[0] + 0.62, q.p[1] + 0.8, q.p[2] + 0.3] }))]), { max: 60, cut: 0x9ff4ff });
   arch.define('magebody', () => merge(mageBody()), { max: 60 });
@@ -146,7 +146,7 @@ export const defs = {
 
   // 一柄会飞的剑，绕着人兜圈；停下来仰起剑尖，顺着红条劈出一道月牙
   swordling: {
-    id: 'swordling', name: '剑灵', hp: 10, speed: 6.2, r: 0.58, h: 1.5, coin: 1, color: 0x5ff0dc, juice: 0xfff0a0, weight: 0.9,
+    id: 'swordling', name: '剑灵', hp: 10, speed: 6.2, r: 0.7, h: 1.6, coin: 1, color: 0x19d3c5, juice: 0xb8fff4, weight: 0.9,
     init(e, G) { if (e.bead) e.arch = G.arch.get('swordbead'); e.cd = first(G, 0.6, 2); e.side = randSign(); e.orb = rand(TAU); e.yOff = 0.9; },
     ai(e, dt, G) {
       e.st += dt; e.cd -= dt; const h = G.hero, k = e.scale, d = ai.distHero(e, G), T = 0.8;

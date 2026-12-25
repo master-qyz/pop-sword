@@ -277,9 +277,8 @@ export class World {
     G.run.cuts++;
     if (def.landmark) {
       G.run.landmarks++;
-      if (!p.again && G.game.state === 'play') { // 拆掉一座大目标，剑明显长一截。除掉名剑与连击倍率，保证飘字就是实际数值
-        const s = G.sword, g = s.gain(0.4 + 0.12 * def.tier);
-        G.fx.text(p.x, 3.5, p.z, `剑长 +${g.toFixed(1)} 米`, { size: 32, color: '#ffe14a', life: 1.4 });
+      if (!p.again && G.game.state === 'play') { // 拆掉一座大目标，剑明显长一截
+        G.sword.gain(0.4 + 0.12 * def.tier);
       }
       if (!o.quiet) { G.time.slow(0.3, 0.35); G.view.zoomPunch(0.12); }
       G.fx.ring(p.x, p.z, p.r * 4, { color: 0xffe14a, life: 0.6, width: 0.3 }); G.fx.stars(p.x, H, p.z, 18); G.bus.emit('landmark', p);

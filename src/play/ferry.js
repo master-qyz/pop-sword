@@ -153,7 +153,7 @@ export class Ferry {
   /** 选定：踩着剑跑过去，将近落地时叫 fn 转场 */
   go(i, fn) {
     const o = this.isles[i], G = this.G; if (this.run || !o?.q.ok) return; this.run = { o, t: 0, T: 0.3 + o.s * 0.011, fn }; o.bump = 1;
-    G.audio.play('thrust', { len: 16 }); G.view.override = { ...this.cam, x: this.cam.x + this.ax * (o.s * 0.3 - 3), z: this.cam.z + this.az * o.s * 0.25, dist: this.cam.dist * 0.82, k: 4 };
+    G.audio.play('thrust', { len: 16 }); G.view.override = { ...this.cam, x: this.port ? this.px + 5 : this.cam.x + o.s * 0.3 - 3, z: this.cam.z + this.az * o.s * 0.25, dist: this.cam.dist * 0.82, k: 4 };
   }
   /** 等不及的再点一下：直接落地 */
   hurry() { if (this.run) this.run.t = Math.max(this.run.t, this.run.T - 0.04); }

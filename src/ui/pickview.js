@@ -44,7 +44,7 @@ export class PickView {
   aim() {
     const P = this.G.pick, box = this.r.tags; box.textContent = ''; this.items = P.list.map((o) => { const el = h(`<div class="ptag" style="${kc(o.k)}"><b class="k"></b></div>`); box.append(el); return { o, el, y: 1.7 * P.r }; });
     if (P.big) { const b = P.big, d = b.def, lack = b.need - this.G.sword.len, el = h(`<div class="ptag big ${b.ok ? 'ok' : ''}"><b class="k">${b.ok ? `${icon(d.icon)}${d.power}` : `差 ${Math.max(0.1, lack).toFixed(1)} 米`}</b><span class="k">${d.name}</span></div>`); box.append(el); this.items.push({ o: b, el, y: 0, dz: b.r * 1.15, big: true }); }
-    if (P.body) { const el = h('<div class="ptag foe"><div class="fbar"><i></i><u></u></div><b class="k"></b></div>'); box.append(el); this.boss = { el, bar: el.querySelector('i'), cut: el.querySelector('u'), text: el.lastChild }; this.items.push({ o: { x: P.body.x, z: P.body.z - P.body.r * 0.75 }, el, y: P.body.r * 0.5, boss: true }); } else this.boss = null;
+    if (P.body) { const el = h('<div class="ptag foe"><div class="fbar"><i></i><u></u></div><b class="k"></b></div>'); box.append(el); this.boss = { el, bar: el.querySelector('i'), cut: el.querySelector('u'), text: el.lastChild }; this.items.push({ o: { x: P.body.x, z: P.body.z - P.body.r * 1.2 }, el, y: P.body.r * 0.5, boss: true }); } else this.boss = null;
     setCls(this.el, 'aim', true); this.draw(true); this.place(); this.cards.forEach((c, i) => anim(c.el, [{ transform: 'translateY(14rem)' }, { transform: 'none' }], 260, { delay: i * 45, fill: 'backwards', easing: 'cubic-bezier(.2,1.3,.5,1)' }));
   }
   stab() { setCls(this.el, 'aim', false); setCls(this.el, 'stab', true); this.r.tags.textContent = ''; this.items.length = 0; }
@@ -62,7 +62,7 @@ export class PickView {
   place() {
     const P = this.G.pick, u = this.ui.u, R = this.room(), disc = P.r * innerHeight / (P.D * Math.tan(this.G.view.camera.fov * Math.PI / 360)); setVar(this.r.tags, '--fs', `${clamp(disc * 0.32, u * 0.95, u * 1.5).toFixed(1)}px`); // 盘子小，字也小，免得一个压着一个
     for (const q of this.items) {
-      const s = P.scr(q.o.x, q.o.z + (q.dz ?? 0), q.y), half = q.big ? 5.5 * u : q.boss ? 7 * u : 0; if (half) { s.x = clamp(s.x, R.x0 + half, R.x1 - half); s.y = clamp(s.y, R.y0 + 1.8 * u, R.y1 - u); } const t = `translate(${Math.round(s.x)}px,${Math.round(s.y)}px)`; if (t !== q.t) { q.t = t; q.el.style.transform = t; }
+      const s = P.scr(q.o.x, q.o.z + (q.dz ?? 0), q.y), half = q.big ? 5.5 * u : q.boss ? 7 * u : 0; if (half) { s.x = clamp(s.x, R.x0 + half, R.x1 - half); s.y = clamp(s.y, R.y0 + (q.boss ? 3.2 : 1.8) * u, R.y1 - u); } const t = `translate(${Math.round(s.x)}px,${Math.round(s.y)}px)`; if (t !== q.t) { q.t = t; q.el.style.transform = t; }
     }
   }
   /** 线变了：重写变了的那几张牌、那几个标签 */

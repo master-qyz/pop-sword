@@ -66,7 +66,7 @@ export class Enemies {
     // 网格分离
     const grid = this.grid; grid.clear();
     for (const e of L) { const k = ((Math.floor(e.x / CELL) + 512) << 10) | (Math.floor(e.z / CELL) + 512); let b = grid.get(k); if (!b) grid.set(k, (b = [])); b.push(e); }
-    this.winding = 0; for (const e of L) if (e.warn) this.winding++;
+    this.winding = 0; for (const e of L) if (e.warn || e.leap?.phase === 'crouch') this.winding++;
     for (let i = L.length - 1; i >= 0; i--) {
       const e = L[i];
       if (!e) continue;
@@ -77,7 +77,7 @@ export class Enemies {
       if (this.frozen) continue;
       if (e.burnT > 0) {
         e.burnT -= dt; e.burnTick -= dt;
-        if (e.burnTick <= 0) { e.burnTick = 0.4; G.fx.burst(e.x, e.h * 0.7, e.z, { n: 2, color: 0xff8a2b, speed: [0, 1], up: [2, 4], size: [0.12, 0.24], shape: 4, g: -3, life: [0.3, 0.5] }); G.combat.strike(e, { kind: 'dot', raw: e.burn * 0.4, ang: 0, dir: 0, knock: 0 }); if (!e.alive) continue; }
+        if (e.burnTick <= 0) { e.burnTick = 0.4; G.combat.strike(e, { kind: 'dot', raw: e.burn * 0.4, ang: 0, dir: 0, knock: 0 }); if (!e.alive) continue; }
       }
       if (e.slowT > 0) e.slowT -= dt; else e.slow = 0;
       if (e.frozenT > 0) { e.frozenT -= dt; }
@@ -110,7 +110,7 @@ export class Enemies {
     this.acting = null;
   }
   /** 前摇（挂着预警时）按这一站的 wind 加快；同时亮着的红圈不超过 reds 个。rush：就剩这几只了，快点过来 */
-  think(e, dt) { const d = this.G.stage.def; if (e.warn) dt /= d.wind ?? 1; else dt *= (d.haste ?? 1) * (this.rush ? 1.7 : 1); if (!e.warn && e.cd < 0.12 && this.winding >= (d.reds ?? 99)) e.cd = 0.12 + rand(0.35); e.def.ai(e, dt, this.G); }
+  think(e, dt) { const d = this.G.stage.def; if (e.warn) dt /= d.wind ?? 1; else dt *= (d.haste ?? 1) * (this.rush ? 1.7 : 1); if (!e.warn && e.cd < 0.12 && this.winding >= (d.reds ?? 99)) e.cd = 0.12 + rand(0.35); const was = e.warn || e.leap; e.def.ai(e, dt, this.G); if (!was && (e.warn || e.leap)) this.winding++; /* 当场记上，同一帧里才不会一拥而上 */ }
   // ———————————— 飞扑 ————————————
   /** 现在能不能扑：地上走的小怪，手头没在忙 */
   canLeap(e) { return e.alive && !e.leap && !e.warn && !e.act && e.spawnT <= 0 && e.frozenT <= 0 && e.stun <= 0 && !e.def.armor && !e.def.ghost && !e.def.noLeap && e.def.speed > 0 && e.state !== 'wind'; }

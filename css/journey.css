@@ -1,6 +1,8 @@
 /* 两局之间：渡口、断剑、通关、剑谱。与 style.css 同一套规矩（rem、粗描边、斜切块面、实心投影），
    3D 台面由 src/play/ferry.js 搭，这里只管贴在上面的字和牌子。 */
 .panel.p-ferry,.panel.p-dead,.panel.p-result{padding:0;background:none}
+/* 牌子由脚本摆，刘海和横杠占多少从这层内边距读 */
+.panel.p-ferry{padding:var(--st) var(--sr) var(--sb) var(--sl)}
 
 /* ———————————— 渡口 ———————————— */
 .fh{position:absolute;left:calc(2rem + var(--sl));top:calc(1.1rem + var(--st));display:flex;align-items:baseline;gap:1.2rem;transform:rotate(-2deg);transform-origin:left;animation:jin .28s var(--back) both;pointer-events:none}
@@ -9,6 +11,8 @@
 .isg{position:absolute;left:0;top:0;width:19rem;text-align:left}
 .isb{position:relative;display:block;background:var(--paper);border:.28rem solid var(--ink);box-shadow:0 .5rem 0 var(--ink);opacity:0;transform:translateY(1.6rem) scale(.7);transform-origin:var(--tx,50%) 100%;transition:transform .24s var(--back),opacity .1s}
 .in .isb{opacity:1;transform:rotate(-.6deg)}.isg:nth-child(2).in .isb{transform:rotate(.5deg)}.in:active .isb{transform:translateY(.3rem) scale(.98)}
+/* 够得着的轮流往上蹦一下：头一回来，眼睛先落在能去的那几座上 */
+.isg.in:not(.nay,.sel) .isb{animation:isb 2.7s 1s infinite}.isg:nth-child(2) .isb{animation-delay:1.22s!important}.isg:nth-child(3) .isb{animation-delay:1.44s!important}@keyframes isb{0%,18%,100%{translate:0 0}7%{translate:0 -.75rem}13%{translate:0 .12rem}}
 /* 牌子的尖角指着自己那座岛 */
 .isb::before,.isb::after{content:"";position:absolute;left:calc(var(--tx,50%) - 1.1rem);top:100%;width:2.2rem;height:1.5rem;background:var(--ink);clip-path:polygon(0 0,100% 0,46% 100%)}
 .isb::before{margin-top:.2rem;width:2.8rem;height:2.1rem;margin-left:-.3rem}.isb::after{background:var(--paper);height:1.2rem;margin-top:-.04rem;width:1.8rem;margin-left:.2rem}
@@ -16,13 +20,13 @@
 .s1{gap:.6rem;justify-content:space-between;min-height:3.1rem;padding:.35rem .7rem .3rem .8rem;background:var(--ac,var(--yel));border-bottom:.22rem solid var(--ink);white-space:nowrap}
 .s1 b{font-size:2rem}.s1 em{font-size:1.45rem;padding:.12em .5em .16em;background:var(--red);color:#fff;border:.18rem solid var(--ink);transform:skewX(-10deg)}
 .s2{gap:.35rem;padding:.7rem .8rem .2rem;font-size:1.6rem}.s2 .mine{box-shadow:0 0 0 .22rem var(--yel),0 0 0 .4rem var(--ink)}.s2 .mine+.kd,.s2 .kd+.mine{margin-left:.25rem}
-.s3{gap:.5rem;padding:.35rem .8rem .7rem;font-size:1.6rem;white-space:nowrap}.s3 .ic{font-size:1.9rem}.s3 .kd .ic{font-size:1em}.s3 b+.ic,.s3 b+.kd{margin-left:.8rem}
+.s3{gap:.5rem;padding:.35rem .8rem .7rem;font-size:1.6rem;white-space:nowrap}.s3 .ic{font-size:1.9rem}.s3 .kd .ic{font-size:1em}.s3 b+.ic{margin-left:.8rem}
 .isg.sel{z-index:4}.isg.sel .isb{outline:.3rem solid var(--yel);outline-offset:.28rem;transform:translateY(-.35rem) scale(1.05)}
 .isg.nay .s1{background:#a79cc6}.isg.nay .s2,.isg.nay .s3{opacity:.55}.isg.nay .isb,.isg.nay .isb::after{background:#ded7ea}
 .isg.fin{width:26rem}.fin .s1 b{font-size:3rem}.fin .s2{padding-top:1rem;font-size:1.9rem}.fin .s3{font-size:1.8rem;padding-bottom:1rem}.fin .isb::before,.fin .isb::after{display:none}
 .dtip{position:absolute;left:0;top:0;opacity:0;transition:opacity .15s;pointer-events:none}.dtip.in{opacity:1}.dtip b{font-size:1.9rem;white-space:nowrap;color:var(--yel)}
 .bye .isg,.bye .dtip,.bye .fh,.bye .dh,.bye .dlow,.bye .nm{opacity:0;transition:opacity .12s}
-.short .isg:not(.fin){width:17rem}.short .fh{top:calc(.3rem + var(--st))}.short .fh h1{font-size:1.9rem}.short .fh p{font-size:1.2rem}.short .s2{padding-top:.45rem}.short .s3{padding-bottom:.45rem}
+.short .isg:not(.fin){width:17rem}.short .fh{left:calc(1.2rem + var(--sl));top:calc(.3rem + var(--st))}.short .fh h1{font-size:1.9rem}.short .fh p{font-size:1.2rem}.short .s2{padding-top:.45rem}.short .s3{padding-bottom:.45rem}
 .port .fh{left:1rem;top:calc(.7rem + var(--st));gap:.8rem}.port .fh h1{font-size:2.3rem}.port .fh p{font-size:1.25rem}
 .port .isg{width:14.8rem}.port .isg.fin{width:22rem}.port .isb::before,.port .isb::after{left:auto;right:100%;top:calc(50% - .9rem);width:1.3rem;height:1.8rem;margin:0;clip-path:polygon(100% 0,100% 100%,0 60%)}.port .isb::before{width:1.6rem;height:2.2rem;top:calc(50% - 1.1rem)}
 .port .s1{min-height:2.6rem;padding:.3rem .5rem .25rem .6rem;gap:.3rem}.port .s1 b{font-size:1.6rem}.port .s1 em{font-size:1.15rem;padding:.1em .35em .14em}.port .s2{font-size:1.25rem;padding:.5rem .6rem .1rem;gap:.25rem}.port .s3{font-size:1.35rem;padding:.25rem .6rem .5rem}.port .s3 .ic{font-size:1.6rem}.port .fin .s1 b{font-size:2.3rem}.port .fin .s2{font-size:1.6rem}
@@ -36,7 +40,7 @@
 .dlow{position:absolute;left:0;right:0;bottom:calc(1.8rem + var(--sb));display:flex;flex-direction:column;align-items:center;gap:.8rem;animation:jup .28s .1s var(--back) both}@keyframes jup{0%{opacity:0;transform:translateY(3rem)}}
 .dal{font-size:1.9rem;color:#fff;-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill;text-align:center}
 .dmenu{display:flex;align-items:center;justify-content:center;gap:1.1rem}.dal+.dmenu{margin-top:.8rem}
-.short .dh{top:.7rem}.short .dh h1{font-size:2.4rem}.short .dh p{font-size:1.3rem;margin-top:.2rem}.short .nm b{font-size:1.6rem}.short .dlow{bottom:.9rem;gap:.35rem}.short .dal{font-size:1.4rem}.short .dal+.dmenu{margin-top:.35rem}
+.short .dh{top:.7rem}.short .dh h1{font-size:2.4rem}.short .dh p{font-size:1.3rem;margin-top:.2rem}.short .nm b{font-size:1.6rem}.short .dlow{bottom:max(.9rem,var(--sb));gap:.35rem}.short .dal{font-size:1.4rem}.short .dal+.dmenu{margin-top:.35rem}
 .port .dh{top:calc(1.6rem + var(--st))}.port .dh h1{font-size:2.5rem}.port .dh p{font-size:1.35rem;margin-top:.4rem}.port .nm{left:100%;top:50%;translate:-20% -50%}.port .nm b{font-size:1.8rem}
 .port .dlow{left:.9rem;right:.9rem;bottom:calc(1.6rem + var(--sb));gap:.6rem}.port .dal{font-size:1.4rem}
 
@@ -49,7 +53,7 @@
 .law>b{display:grid;place-items:center;min-width:7rem;padding:.4rem 1rem .7rem;font-size:4.4rem;line-height:1.05;white-space:nowrap;background:var(--pur);border-right:.3rem solid var(--ink)}
 .law p{display:flex;flex-direction:column;justify-content:center;gap:.4rem;padding:.9rem 2rem 1.1rem 1.6rem;font-size:1.8rem;white-space:nowrap}.law strong{font-weight:400;font-size:2.5rem}
 .law.fresh::after{content:"新开的";position:absolute;right:-1.4rem;top:-1.5rem;font-size:1.5rem;color:#fff;background:var(--red);border:.24rem solid var(--ink);padding:.1em .7em .2em;transform:rotate(7deg);animation:stampin .3s .7s var(--back) both}@keyframes stampin{0%{opacity:0;transform:rotate(8deg) scale(2.2)}}
-.short .rh{left:2rem;top:1.4rem}.short .rh h1{font-size:4.4rem}.short .rs{margin-top:.8rem;gap:1.6rem}.short .rs b{font-size:2.5rem}.short .rs span{font-size:1.3rem}.short .rlow{left:2rem;bottom:1.2rem;gap:1rem}.short .law>b{font-size:2.8rem;min-width:5rem}.short .law p{font-size:1.35rem;padding:.4rem 1.2rem .55rem 1rem;gap:.1rem}.short .law strong{font-size:1.8rem}
+.short .rh{left:calc(2rem + var(--sl));top:1.4rem}.short .rh h1{font-size:4.4rem}.short .rs{margin-top:.8rem;gap:1.6rem}.short .rs b{font-size:2.5rem}.short .rs span{font-size:1.3rem}.short .rlow{left:calc(2rem + var(--sl));bottom:max(1.2rem,var(--sb));gap:1rem}.short .law>b{font-size:2.8rem;min-width:5rem}.short .law p{font-size:1.35rem;padding:.4rem 1.2rem .55rem 1rem;gap:.1rem}.short .law strong{font-size:1.8rem}.short .law.fresh::after{right:-3.2rem;top:-1.9rem;font-size:1.3rem}
 .port .rh{left:1.4rem;top:calc(2.4rem + var(--st))}.port .rh h1{font-size:5rem}.port .rs{gap:.2rem;margin-top:1rem;flex-direction:column}.port .rs b{font-size:2.7rem}.port .rs span{font-size:1.4rem}
 .port .rlow{left:1.1rem;right:1.1rem;bottom:calc(1.6rem + var(--sb));align-items:stretch;gap:1.2rem}.port .law>b{min-width:5rem;font-size:3.2rem;padding:.3rem .5rem .5rem}.port .law p{font-size:1.4rem;padding:.6rem .9rem .75rem;gap:.2rem}.port .law strong{font-size:1.75rem}.port .law.fresh::after{right:-.4rem;font-size:1.2rem}.port .dmenu{flex-wrap:wrap}.port .dmenu .big{width:100%}
 
@@ -71,7 +75,7 @@
 .dxi h2{font-size:2.7rem;margin-top:.5rem}.dxi p{font-size:1.65rem;line-height:1.35;text-wrap:balance}
 .dw b{display:inline-flex;align-items:center;gap:.4rem;font-size:1.8rem;padding:.1em .7em .18em;background:var(--kc,var(--yel));border:.22rem solid var(--ink);transform:skewX(-8deg)}
 .dxi .pips{gap:.6rem;height:auto;margin-top:.4rem}.dxi .pips i{display:grid;place-items:center;width:2.7rem;height:2.7rem;font-size:1.6rem;border-width:.2rem;transform:none;opacity:.55}.dxi .pips .got{opacity:1}
-.short .dx{margin-top:.3rem;gap:1.2rem;height:calc(100% - 46px - .5rem)}.short .dxg{grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr);gap:.4rem .45rem}.short .dxg h2{font-size:1.4rem}.short .dt{min-width:0}.short .dt>b{font-size:1.1rem}.short .dt .pips{gap:.2rem;height:.75rem}.short .dt .pips i{width:.65rem;height:.65rem}
+.short .dx{margin-top:.3rem;gap:1.2rem;height:calc(100% - 46px - .5rem)}.short .dxg{grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr);gap:.4rem .3rem}.short .dxg h2{font-size:1.4rem}.short .dt{min-width:0}.short .dt>b{font-size:1.1rem}.short .dt .pips{gap:.2rem;height:.75rem}.short .dt .pips i{width:.65rem;height:.65rem}
 .short .dxi{width:16.5rem;padding:.7rem .9rem;gap:.4rem}.short .dxi .dp{width:9.6rem;height:9.6rem}.short .dxi h2{font-size:1.8rem;margin-top:.1rem}.short .dxi p{font-size:1.3rem}.short .dw b{font-size:1.35rem}.short .dxi .pips i{width:2rem;height:2rem;font-size:1.25rem}
 .port .dx{flex-direction:column-reverse;gap:1rem;height:calc(100% - max(4.4rem,50px) - .8rem)}.port .dxg{gap:.55rem}.port .dxg h2{font-size:1.5rem}.port .dt>b{font-size:1.2rem}
 .port .dxi{width:100%;display:grid;grid-template-columns:9.6rem 1fr;grid-template-rows:auto auto auto 1fr;column-gap:1.2rem;row-gap:.35rem;text-align:left;justify-items:start;align-items:start;padding:.8rem .9rem;height:11.4rem}.port .dxi .dp{grid-row:1/5;width:9.6rem;height:9.2rem}.port .dxi h2{font-size:1.9rem;margin:0}.port .dxi p{font-size:1.3rem}.port .dw b{font-size:1.25rem}.port .dxi .pips{margin:0}.port .dxi .pips i{width:1.9rem;height:1.9rem;font-size:1.15rem}

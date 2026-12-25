@@ -35,7 +35,7 @@ const pointing = (ui) => ui.G.input.mode !== 'touch' || ui.root.classList.contai
 export function ferryPanel(ui, el, { isles }) {
   const G = ui.G, F = G.ferry, len = G.sword.len, final = isles[0].final, lock = guard(0.35), mine = G.crew.kinds; let done = false, last = -1;
   el.innerHTML = `<header class="fh"><h1 class="k">${final ? '最后一座' : '剑当桥，走'}</h1><p class="k">第 ${G.run.depth + 1} 座，一共 ${DEPTH.length} 座</p></header><div class="signs"></div><div class="dtip"><b class="k">${fmtLen(len)} 米</b></div>`;
-  const box = el.querySelector('.signs'), tip = el.querySelector('.dtip'), size = [], far = isles.reduce((m, q, i) => (q.ok ? i : m), 0);
+  const box = el.querySelector('.signs'), tip = el.querySelector('.dtip'), hd = el.querySelector('.fh'), size = [], far = isles.reduce((m, q, i) => (q.ok ? i : m), 0);
   const go = (i) => {
     if (done) return F.hurry(); if (!lock.ok || i < 0) return;
     if (!isles[i].ok) { G.audio.play('deny'); anim(nodes[i].firstElementChild, SHAKE, 300, { easing: 'linear' }); return; }
@@ -46,28 +46,28 @@ export function ferryPanel(ui, el, { isles }) {
     const n = h(`<button class="isg ${q.ok ? '' : 'nay'} ${final ? 'fin' : ''}" data-n tabindex="-1" ${i === far ? 'data-first' : ''} style="--ac:${css(q.def.ground?.rim)}"><span class="isb">
       <span class="s1"><b class="k">${esc(q.def.name)}</b>${q.ok ? '' : `<em>差 ${fmtLen(Math.max(0.1, q.need - len))} 米</em>`}</span>
       <span class="s2">${all.map((k) => chip(k, mine.includes(k) ? 'mine' : '')).join('')}</span>
-      <span class="s3">${final ? `${icon('crown')}<b>${esc(BOSSES[q.def.boss].name)}</b>` : ''}${g.id === 'trio' ? chip(g.kind) : icon(g.icon)}<b>${esc(g.name)}</b></span></span></button>`);
+      <span class="s3">${final ? `${icon('crown')}<b>${esc(BOSSES[q.def.boss].name)}</b>` : ''}${g.id === 'trio' ? chip(g.kind) : icon(g.icon)}<b>${g.grow ? `剑长 ${fmtLen(g.grow(G.run.depth))} 米` : esc(g.name)}</b></span></span></button>`);
     ui.tap(n, () => go(i), null); hover(ui, n); box.append(n); return n;
   });
-  // 岛本身也能点；人已经跑起来了，再点哪儿都算"快点"
-  el.addEventListener('click', (e) => { if (done) F.hurry(); else if (!e.target.closest('button')) go(F.isleAt(e.clientX, e.clientY)); });
-  const layout = () => { F.relayout(); nodes.forEach((n, i) => { size[i] = [n.offsetWidth, n.offsetHeight]; }); size.tip = [tip.offsetWidth, tip.offsetHeight]; };
+  // 岛本身也能点；人已经跑起来了，再点哪儿都算"快点"。点牌子的那一下自己会冒泡上来，不能算第二下
+  el.addEventListener('click', (e) => { if (!e.target.closest('button')) go(F.isleAt(e.clientX, e.clientY)); });
+  const layout = () => { F.relayout(); nodes.forEach((n, i) => { size[i] = [n.offsetWidth, n.offsetHeight]; }); size.tip = [tip.offsetWidth, tip.offsetHeight]; size.top = hd.offsetTop + hd.offsetHeight; const c = getComputedStyle(el); size.in = [c.paddingLeft, c.paddingRight, c.paddingBottom].map(parseFloat); };
   /** 牌子跟着岛走：横屏挂在岛头顶，竖屏排在岛右边；挤在一起时互相让开 */
   const place = () => {
-    const W = innerWidth, H = innerHeight, u = ui.u, port = ui.portrait, m = u * 0.9, at = F.isles.map((o) => F.signAt(o));
+    const W = innerWidth, H = innerHeight, u = ui.u, port = ui.portrait, m = u * 0.9, [ml, mr, mb] = size.in.map((v) => v + m), at = F.isles.map((o) => F.signAt(o));
     if (port) {
-      const y = at.map((a, i) => a.y - size[i][1] * 0.5); if (final) y[0] = u * 5.4;
-      for (let i = 0, lim = H - m * 1.2; i < y.length; i++) { y[i] = Math.min(y[i], lim - size[i][1]); lim = y[i] - u * 0.7; } // 近的在下
-      for (let i = y.length - 1, lim = u * 4.6; i >= 0; i--) { y[i] = Math.max(y[i], lim); lim = y[i] + size[i][1] + u * 0.7; }
-      nodes.forEach((n, i) => put(n, W - size[i][0] - m, y[i]));
+      const y = at.map((a, i) => a.y - size[i][1] * 0.5); if (final) y[0] = size.top + u * 1.6;
+      for (let i = 0, lim = H - mb - u * 0.2; i < y.length; i++) { y[i] = Math.min(y[i], lim - size[i][1]); lim = y[i] - u * 0.7; } // 近的在下
+      for (let i = y.length - 1, lim = size.top + u * 0.8; i >= 0; i--) { y[i] = Math.max(y[i], lim); lim = y[i] + size[i][1] + u * 0.7; }
+      nodes.forEach((n, i) => put(n, W - size[i][0] - mr, y[i]));
     } else {
-      const x = at.map((a, i) => a.x - size[i][0] / 2), top = u * (final ? 6 : ui.root.classList.contains('short') ? 3.6 : 5.4);
-      for (let i = x.length - 1, lim = W - m; i >= 0; i--) { x[i] = Math.min(x[i], lim - size[i][0]); lim = x[i] - u * 0.8; }
-      for (let i = 0, lim = m; i < x.length; i++) { x[i] = Math.max(x[i], lim); lim = x[i] + size[i][0] + u * 0.8; }
-      if (final) { x[0] = Math.max(m, at[0].x - size[0][0] - u * 9); at[0].y += u * 7; } // 天城只有一座，牌子让到旁边，别挡着城和月亮
+      const x = at.map((a, i) => a.x - size[i][0] / 2), top = size.top + u * (final ? 1.2 : 0.7);
+      for (let i = x.length - 1, lim = W - mr; i >= 0; i--) { x[i] = Math.min(x[i], lim - size[i][0]); lim = x[i] - u * 0.8; }
+      for (let i = 0, lim = ml; i < x.length; i++) { x[i] = Math.max(x[i], lim); lim = x[i] + size[i][0] + u * 0.8; }
+      if (final) { x[0] = Math.max(ml, at[0].x - size[0][0] - u * 9); at[0].y += u * 7; } // 天城只有一座，牌子让到旁边，别挡着城和月亮
       nodes.forEach((n, i) => { put(n, x[i], Math.max(top, at[i].y - size[i][1] - u * 1.1)); n.style.setProperty('--tx', `${Math.round(clamp(at[i].x - x[i], u * 1.6, size[i][0] - u * 1.6))}px`); });
     }
-    const e = F.tipAt(); put(tip, clamp(e.x - size.tip[0] * (port ? 0.5 : 0.62), m, W - size.tip[0] - m), clamp(port ? e.y - size.tip[1] - u * 0.8 : e.y + u * 1.2, m, H - size.tip[1] - m));
+    const e = F.tipAt(); put(tip, clamp(e.x - size.tip[0] * (port ? 0.5 : 0.62), ml, W - size.tip[0] - mr), clamp(port ? e.y - size.tip[1] - u * 0.8 : e.y + u * 1.2, m, H - size.tip[1] - mb));
   };
   return {
     noSpace: true, layout, poke: lock.poke, nav: (d) => { if (done) { F.hurry(); return true; } return lock.nav(d) || d === 'back'; },

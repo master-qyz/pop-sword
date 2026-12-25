@@ -17,13 +17,14 @@ import { TAU, angDiff, angOf, clamp, dist2, ease, rand } from '../core/util.js';
 const POW = [1.1, 4.2, 15, 60];      // 小、大、巨、王各打多疼（乘一刀的面板伤害）
 const WIDE = [1, 1.55, 2.3, 3.8];    // 各铺多大
 // 九种打法差得远：有的一下扫一片，有的只咬一口。MUL 配平清场，BOSS 再配平打老大（只有一个靶子，扫一片的吃亏）。都是拿机器人量出来的
-const MUL = { slime: 1.05, edge: 0.14, boom: 1.05, blood: 1.4, rock: 1.05, bolt: 0.9, frost: 0.95, fire: 1.1, wave: 0.4 };
-const BOSS = { slime: 1.2, edge: 5.4, boom: 1.05, blood: 0.85, rock: 1, bolt: 1.4, frost: 0.95, fire: 0.36, wave: 2.4 };
+const MUL = { slime: 1.05, edge: 0.14, boom: 1.05, blood: 1.4, rock: 1.05, bolt: 0.9, frost: 0.95, fire: 1.2, wave: 0.42 };
+const BOSS = { slime: 1.2, edge: 6.2, boom: 1.05, blood: 0.87, rock: 1.1, bolt: 1.5, frost: 0.92, fire: 1.1, wave: 2.5 };
+const SEAR = 0.15;                  // 火在老大身上每秒烧多疼（小怪是 1）。同时只烧最旺的那一把，所以老大主要吃火苗扑上去那一下
 const STAY = 0.27;                   // 一下特效留多久。一刀 0.45 秒，这样最后一下也赶得上散干净
 const col = (h) => new THREE.Color(h);
 const LT = {}, MD = {}, DK = {}; for (const k in KINDS) { LT[k] = col(KINDS[k].light); MD[k] = col(KINDS[k].color); DK[k] = col(KINDS[k].dark); }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3();
-const PINK = new THREE.Color(1.5, 0.85, 1.2), AMBER = col(0xffa01a), SOIL = col(0x9a6230);
+const PINK = new THREE.Color(1.5, 0.85, 1.2), HOT = new THREE.Color(1.3, 1.3, 0.9), AMBER = col(0xffa01a), SOIL = col(0x9a6230);
 const KINGS = { slime: 'slimeKing', edge: 'edgeKing', boom: 'boomKing', blood: 'bloodKing', rock: 'rockKing', bolt: 'boltKing', frost: 'frostKing', fire: 'fireKing', wave: 'waveKing' };
 
 function defineArch(arch) {
@@ -99,7 +100,7 @@ export class Moves {
     const G = this.G, s = w.seat; if (!s || G.game.state !== 'play') return;
     // 噬月：空着的座位也各来几下，比蹲着的最大那只小一号
     const R = shape(s.n); if (G.stats.rule.hungry) { const more = G.stats.rule.hungry * G.crew.seats.filter((q) => !q).length; for (let i = 0; i < more; i++) R.push(Math.max(0, R[0] - 1)); R.sort((a, b) => b - a); R.length = Math.min(R.length, 7); }
-    const n = R.length, far = s.k === 'bolt', reach = G.sword.reach + (far ? 16 : 7) * G.stage.def.size, T = this.prey(n, reach, far, w), gap = Math.min(0.07, w.dur * 0.6 / n); G.crew.cheer(w.i);
+    const n = R.length, far = s.k === 'bolt', reach = G.sword.reach + (far ? 16 : 7) * G.stage.def.size, T = this.prey(n, reach, far, w), gap = Math.min(0.07, w.dur * 0.5 / n); G.crew.cheer(w.i);
     this.later(w.wind, () => this.tidy(s.k)); this.cur = s.k;
     R.forEach((r, i) => this.later(w.wind + (s.k === 'edge' ? 0.07 : 0.03) + i * gap, () => { if (!G.hero.alive) return; let t = T[i]; if (!t.none && !t.alive) t = this.prey(1, reach, far, w)[0]; this[r === 3 ? 'king' : s.k](r, t, i, n, w); }));
     if (s.k === 'frost') this.later(w.wind + w.dur + w.cool - 0.08, () => this.crack());
@@ -136,15 +137,15 @@ export class Moves {
   slimeKing(t) {
     const G = this.G, o = this.from(), { x, z } = this.mid(t), R = 2.6 * this.U, dmg = this.hurt('slime', 3) * 1.25, F = this.field * 1.25, a = angOf(x - o.x, z - o.z), slime = (px, py, pz, k, sq) => { k *= this.hush(px, pz, k); const y = py; G.arch.get('slime').dyn.push(M.compose(P.set(px, y, pz), Q.setFromEuler(E.set(0, a, 0)), S.set(k / Math.sqrt(sq), k * sq, k / Math.sqrt(sq))), null, 0.05, MD.slime); G.arch.get('kingcrown').dyn.push(M.compose(P.set(px, y + 0.82 * k * sq, pz), Q, S.setScalar(k * 0.62)), null, 0); };
     this.act({ life: 0.1, draw: (q) => { const u = q.t / 0.1; slime(o.x + (x - o.x) * u, (1 - u) * 1.5 + Math.sin(u * Math.PI) * 3 * this.U, o.z + (z - o.z) * u, R * (0.6 + 0.4 * u), 1.2); }, end: () => {
-      this.act({ life: 0.32, draw: (q) => { const u = q.t / 0.32; slime(x, 0, z, R * (u > 0.7 ? Math.max(0.05, (1 - u) / 0.3) : 1), 1 - 0.45 * Math.cos(Math.min(1, u * 1.6) * Math.PI * 1.5) * (1 - u)); } });
-      this.mark(K.ring, x, z, 0, F * 0.8, F * 0.8, 0.34, LT.slime, MD.slime, { q: 0.8, grow: true }); G.audio.play('slam', { x });
-      let n = 0; this.ripple(x, z, 0.13, { kind: 'slime', dmg: 0, each: (e, b) => { if (e.boss || e.def?.armor || n++ > 13) G.combat.strike(e, { kind: 'slime', raw: dmg, ang: b, dir: b, sign: 1, knock: 3 }); else this.launch(e, b, 0.8 * this.U, dmg, 3, 0); } }, F);
+      this.act({ life: 0.28, draw: (q) => { const u = q.t / 0.28; slime(x, 0, z, R * (u > 0.7 ? Math.max(0.05, (1 - u) / 0.3) : 1), 1 - 0.45 * Math.cos(Math.min(1, u * 1.6) * Math.PI * 1.5) * (1 - u)); } });
+      this.mark(K.ring, x, z, 0, F * 0.8, F * 0.8, 0.3, LT.slime, MD.slime, { q: 0.8, grow: true }); G.audio.play('slam', { x });
+      let n = 0; this.ripple(x, z, 0.13, { kind: 'slime', dmg: 0, each: (e, b) => { if (e.boss || e.def?.armor || n++ > 13) G.combat.strike(e, { kind: 'slime', raw: dmg, ang: b, dir: b, sign: 1, knock: 3 }); else this.launch(e, b, 0.8 * this.U, dmg * 1.3, 3, 0); } }, F);
     } }); this.snd('bowl', 0.04, { x });
   }
 
   // —— 连斩：剑后头跟着一把把绿色的剑影，沿着同一道弧再砍一遍
   edge(r, t, i, n, w) {
-    const G = this.G, h = G.hero, L = G.sword.shown * [1.04, 1.16, 1.32][r], R = G.sword.hand + L, W = [0.05, 0.065, 0.085][r], dir = Math.sign(w.to - w.from), dur = w.dur * (w.kind === 'spin' ? 1 : 0.85), pw = w.kind === 'spin' ? 1.8 : 2.4, hits = new Set(), dmg = this.hurt('edge', r); let a = w.from;
+    const G = this.G, h = G.hero, L = G.sword.shown * [1.04, 1.16, 1.32][r], R = G.sword.hand + L, W = [0.05, 0.065, 0.085][r], dir = Math.sign(w.to - w.from), dur = w.dur * (w.kind === 'spin' ? 0.94 : 0.85) - i * 0.02, pw = w.kind === 'spin' ? 1.8 : 2.4, hits = new Set(), dmg = this.hurt('edge', r); let a = w.from;
     this.act({ life: dur, tick: (o) => { const b = w.from + (w.to - w.from) * (1 - (1 - Math.min(1, o.t / dur)) ** pw); this.smite(this.fan(h.x, h.z, (a + b) / 2, Math.abs(b - a) / 2 + 0.05, R), { kind: 'edge', dmg, hits, x: h.x, z: h.z, knock: 0.6 }); a = b; },
       draw: (o) => { const u = o.t / dur, al = u > 0.75 ? (1 - u) / 0.25 : 1; this.shade(h.x, h.z, a, R * dir, W, Math.min(Math.abs(a - w.from) + 0.05, 1.15 + r * 0.25), al, i); } });
     this.snd('swing', 0.03, { len: L, pitch: 1.35 + i * 0.08 });
@@ -152,7 +153,7 @@ export class Moves {
   shade(x, z, a, R, W, tail, al, i = 0) { const h = this.G.hero; this.glyph.add(K.arc, x, h.y + 0.86 * h.scale + i * 0.03, z, a, R, Math.abs(R), this.G.sword.hand / Math.abs(R), LT.edge, MD.edge, al, tail + 10 * Math.round(W * 200)); }
   /** 王：三把巨剑影绕着自己转一整圈 */
   edgeKing(t, w) {
-    const G = this.G, h = G.hero, R = Math.max(G.sword.reach * 1.55, this.field * 0.8), dir = Math.sign(w.to - w.from), hits = new Set(), dmg = this.hurt('edge', 3) * 1.9, life = 0.38; let a = 0;
+    const G = this.G, h = G.hero, R = Math.max(G.sword.reach * 1.55, this.field * 0.8), dir = Math.sign(w.to - w.from), hits = new Set(), dmg = this.hurt('edge', 3) * 1.65, life = 0.38; let a = 0;
     this.act({ life, tick: (o) => { const b = dir * TAU * 0.8 * ease.outQuad(Math.min(1, o.t / life)); for (let j = 0; j < 3; j++) this.smite(this.fan(h.x, h.z, w.aim + j * TAU / 3 + (a + b) / 2, Math.abs(b - a) / 2 + 0.05, R), { kind: 'edge', dmg, hits, x: h.x, z: h.z, knock: 1.6 }); a = b; },
       draw: (o) => { const u = o.t / life, al = u > 0.75 ? (1 - u) / 0.25 : 1; for (let j = 0; j < 3; j++) this.shade(h.x, h.z, w.aim + j * TAU / 3 + a, R * dir * (0.75 + 0.25 * ease.outBack(Math.min(1, u * 4))), 0.075, Math.min(Math.abs(a) + 0.05, 1.7), al, j); } });
     this.chop(this.circle(h.x, h.z, R), h.x, h.z, R, undefined, { max: 14 }); G.view.shake(0.45); G.audio.play('ult');
@@ -166,7 +167,7 @@ export class Moves {
   bang(x, z, R, life, r) { const G = this.G; this.mark(K.burst, x, z, rand(TAU), R * 1.15, R * 1.15, life, MD.boom, AMBER, { y: 0.5, grow: true }); G.fx.burst(x, 0.8, z, { n: 5 + r * 3, colors: [0xfff6b0, 0xffd21f, 0xffb01f], speed: [6 * this.U, 12 * this.U], up: [3, 8], size: [0.22, 0.4 + r * 0.1], shape: SH.streak, life: [0.16, 0.28] }); G.view.shake(0.12 + r * 0.1); this.snd('explode', 0.04, { x, pitch: 1.1 - r * 0.14 }); }
   /** 王：一朵花罩住全场 */
   boomKing(t) {
-    const { x, z } = this.mid(t), F = this.field; this.toss('sporeling', this.from(), { x, z }, 0.12, 2 * this.U, () => { this.mark(K.burst, x, z, rand(TAU), F * 1.1, F * 1.1, 0.36, MD.boom, AMBER, { y: 0.1, grow: true }); this.bang(x, z, F * 0.4, 0.3, 3); this.ripple(x, z, 0.14, { kind: 'boom', dmg: this.hurt('boom', 3), knock: 3 }); });
+    const { x, z } = this.mid(t), F = this.field; this.toss('sporeling', this.from(), { x, z }, 0.12, 2 * this.U, () => { this.mark(K.burst, x, z, rand(TAU), F * 1.1, F * 1.1, 0.3, MD.boom, AMBER, { y: 0.1, grow: true }); this.bang(x, z, F * 0.4, 0.3, 3); this.ripple(x, z, 0.14, { kind: 'boom', dmg: this.hurt('boom', 3) * 1.1, knock: 3 }); });
   }
 
   // —— 吸血：粉色的蝙蝠飞出去咬一口，叼回来剑就长一截
@@ -182,7 +183,7 @@ export class Moves {
   drain(r) { const G = this.G; G.sword.give(G.crew.spareLen * [0.04, 0.11, 0.3, 0.6][r]); }
   /** 王：一只大蝙蝠贴着全场兜一圈，挨个咬过去 */
   bloodKing(t, w) {
-    const G = this.G, h = G.hero, F = this.field, rr = Math.min(F * 0.62, G.sword.reach), life = 0.4, k = 3.2 * this.U, dmg = this.hurt('blood', 3), hits = new Set(), a0 = w.aim - 1.2, dir = Math.sign(w.to - w.from); let a = a0, bit = 0;
+    const G = this.G, h = G.hero, F = this.field, rr = Math.min(F * 0.62, G.sword.reach), life = 0.36, k = 3.2 * this.U, dmg = this.hurt('blood', 3) * 1.15, hits = new Set(), a0 = w.aim - 1.2, dir = Math.sign(w.to - w.from); let a = a0, bit = 0;
     const home = () => { if (bit) this.drain(3); }; this.act({ life, tick: (q) => { const b = a0 + dir * (TAU + 0.4) * Math.min(1, q.t / life); this.smite(this.fan(h.x, h.z, (a + b) / 2, Math.abs(b - a) / 2 + 0.05, F), { kind: 'blood', dmg, hits, x: h.x, z: h.z, knock: 1, each: (e) => { if (bit++ < 8) this.mark(K.bite, e.x, e.z, 0, 1.6 * this.U, 1.6 * this.U, 0.24, LT.blood, MD.blood, { y: 0.9 }); } }); a = b; },
       draw: (q) => { const x = h.x + Math.sin(a) * rr, z = h.z + Math.cos(a) * rr, y = 1.4 * h.scale, u = q.t / life, s = k * Math.min(1, u * 8, (1 - u) * 6) * this.hush(x, z, k); this.glyph.add(K.arc, h.x, y - 0.4, h.z, a, (rr + k * 0.4) * dir, rr + k * 0.4, Math.max(0.05, (rr - k * 0.4) / (rr + k * 0.4)), LT.blood, MD.blood, 0.9, Math.min(Math.abs(a - a0) + 0.05, 1.6)); G.arch.get(Math.sin(q.t * 44) > 0 ? 'bat' : 'batdown').dyn.push(M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0.2, a + dir * Math.PI / 2, 0)), S.setScalar(Math.max(0.01, s))), null, 0.05, PINK); }, off: home, end: home });
     G.view.shake(0.35); G.audio.play('bat', { x: h.x }); this.chop(this.circle(h.x, h.z, F * 0.6), h.x, h.z, F * 0.6, undefined, { max: 10 });
@@ -198,7 +199,7 @@ export class Moves {
     for (let j = 0; j < m; j++) { const f = d0 + (len - d0) * (j + 0.55) / m, x = x0 + sa * f, z = z0 + ca * f; this.later(j * 0.014, () => { if (G.world.outside(x, z)) return; if (this.spikes.length < 90) this.spikes.push({ x, z, a: a + (j % 2 ? 0.3 : -0.3), s: R * (0.66 + 0.4 * (j + 1) / m), t: 0, life: STAY, k: 'rock' }); this.smite(this.circle(x, z, R * 1.1), { kind: 'rock', dmg, hits, ang: a, x, z, knock: 1.3 }); this.chop(this.circle(x, z, R), x, z, R, a, { max: 2 }); }); }
   }
   /** 王：石脊往四面八方一齐顶出去 */
-  rockKing(t, w) { const n = 9, hits = new Set(), F = this.field; for (let j = 0; j < n; j++) this.ridge(w.aim + j / n * TAU, 1.25 * this.U, F, this.hurt('rock', 3), hits); const h = this.G.hero; this.ripple(h.x, h.z, 0.16, { kind: 'rock', dmg: this.hurt('rock', 3) * 0.42, knock: 1.5 }); this.G.audio.play('slam', { x: h.x }); }
+  rockKing(t, w) { const n = 9, hits = new Set(), F = this.field; for (let j = 0; j < n; j++) this.ridge(w.aim + j / n * TAU, 1.25 * this.U, F, this.hurt('rock', 3), hits); const h = this.G.hero; this.ripple(h.x, h.z, 0.16, { kind: 'rock', dmg: this.hurt('rock', 3) * 0.25, knock: 1.5 }); this.G.audio.play('slam', { x: h.x }); }
 
   // —— 落雷：一道粗电从天上劈下来，剑够不着的也打
   bolt(r, t) {
@@ -207,7 +208,7 @@ export class Moves {
   zap(x, z, w, R) { this.bolts.add(x + rand(-1.2, 1.2) * this.U, 9 + this.G.view.dist * 0.3, z - 1, x, 0.3, z, w, 0.22); this.bolts.list.at(-1).mine = true; if (R) this.mark(K.spark, x, z, rand(TAU), R, R, STAY, LT.bolt, MD.bolt, { y: 0.3 }); }
   /** 王：满天都是雷，地上的电一直窜到场边 */
   boltKing(t, w) {
-    const h = this.G.hero, F = this.field, U = this.U, T = this.prey(6, F * 1.2, false, w); T.forEach((q, j) => this.later(j * 0.022, () => this.zap(q.x, q.z, 1.5 * U, 2.2 * U))); this.mark(K.spark, h.x, h.z, rand(TAU), F, F, 0.36, LT.bolt, MD.bolt, { y: 0.1 }); this.ripple(h.x, h.z, 0.16, { kind: 'bolt', dmg: this.hurt('bolt', 3), knock: 1 }); this.G.audio.play('zap', { x: h.x });
+    const h = this.G.hero, F = this.field, U = this.U, T = this.prey(6, F * 1.2, false, w); T.forEach((q, j) => this.later(j * 0.022, () => this.zap(q.x, q.z, 1.5 * U, 2.2 * U))); this.mark(K.spark, h.x, h.z, rand(TAU), F, F, 0.3, LT.bolt, MD.bolt, { y: 0.1 }); this.ripple(h.x, h.z, 0.16, { kind: 'bolt', dmg: this.hurt('bolt', 3), knock: 1 }); this.G.audio.play('zap', { x: h.x });
   }
 
   // —— 冰冻：冻成冰块，剑再碰到、或者这一刀挥完，一齐碎掉，碎了伤到旁边的
@@ -216,10 +217,10 @@ export class Moves {
   /** 碎冰 */
   crack(only) {
     const L = only ? this.cold.filter((q) => q.e === only) : this.cold; if (!L.length) return; this.cold = only ? this.cold.filter((q) => q.e !== only) : []; const G = this.G; let n = 0;
-    for (const { e, dmg, r } of L) { e.frozenT = 0; if (!e.alive) continue; const x = e.x, z = e.z, R = 1.2 * this.U * WIDE[r] ** 0.4; if (n++ < 9) { G.fx.burst(x, e.h * 0.5, z, { n: 6, colors: [0xffffff, 0xc4f2ff, 0x7fd4ff], speed: [5, 12], up: [2, 7], size: [0.24, 0.5], shape: SH.shard, g: 18, life: [0.12, 0.22] }); this.snd('shatter', 0.03, { x }); } const ang = angOf(x - G.hero.x, z - G.hero.z); this.smite((t, q) => (t === e ? -1 : this.circle(x, z, R)(t, q)), { kind: 'shatter', dmg: dmg * 0.5, x, z, knock: 1 }); if (e.alive) G.combat.strike(e, { kind: 'shatter', raw: dmg, ang, dir: ang, sign: 1, knock: 1 }); }
+    for (const { e, dmg, r } of L) { e.frozenT = 0; if (!e.alive) continue; const x = e.x, z = e.z, R = 1.2 * this.U * WIDE[r] ** 0.4; if (n++ < 9) { G.fx.burst(x, e.h * 0.5, z, { n: 6, colors: [0xffffff, 0xc4f2ff, 0x7fd4ff], speed: [5, 12], up: [2, 7], size: [0.24, 0.5], shape: SH.shard, g: 18, life: [0.12, 0.22] }); this.snd('shatter', 0.03, { x }); } const ang = angOf(x - G.hero.x, z - G.hero.z); this.smite((t, q) => (t === e || (e.boss && t.boss) ? -1 : this.circle(x, z, R)(t, q)), { kind: 'shatter', dmg: dmg * 0.5, x, z, knock: 1 }); if (e.alive) G.combat.strike(e, { kind: 'shatter', raw: dmg, ang, dir: ang, sign: 1, knock: 1 }); }
   }
   /** 王：脚下长出一朵大雪花，全场冻住 */
-  frostKing() { const h = this.G.hero, F = this.field; this.mark(K.snow, h.x, h.z, this.G.view.yaw ?? 0, F, F, 0.42, MD.frost, DK.frost, { y: 0.1, a: 0.8 }); this.ripple(h.x, h.z, 0.16, { kind: 'frost', dmg: this.hurt('frost', 3) * 0.3, knock: 0.1, each: (e) => this.freeze(e, 3) }); this.G.audio.play('freeze', { x: h.x }); }
+  frostKing() { const h = this.G.hero, F = this.field; this.mark(K.snow, h.x, h.z, this.G.view.yaw ?? 0, F, F, 0.36, MD.frost, DK.frost, { y: 0.1, a: 0.8 }); this.ripple(h.x, h.z, 0.16, { kind: 'frost', dmg: this.hurt('frost', 3) * 0.3, knock: 0.1, each: (e) => this.freeze(e, 3) }); this.G.audio.play('freeze', { x: h.x }); }
   onHit({ t, hit, res }) { if (t.frozenT > 0 && !res.blocked && !hit.raw) this.crack(t); }
 
   // —— 点火：火苗扑过去，点着了一直烧到死
@@ -227,23 +228,23 @@ export class Moves {
     const R = 1.25 * this.U * WIDE[r], G = this.G; this.toss('flame', this.from(), t, 0.1, 0.8 * this.U * WIDE[r] ** 0.6, () => { const x = t.x, z = t.z, n = 3 + r * 2; this.smite(this.circle(x, z, R), { kind: 'fire', dmg: this.hurt('fire', r) * 0.6, x, z, knock: 0.6, each: (e) => this.ignite(e, this.hurt('fire', r)) }); this.mark(K.glow, x, z, 0, R * 1.35, R * 1.35, STAY, LT.fire, MD.fire); this.snd('burn', 0.05, { x });
       this.act({ life: STAY, draw: (q) => { const u = q.t / STAY, k = R * Math.min(1, u * 7) * (u > 0.6 ? (1 - u) / 0.4 : 1); this.flame(x, z, k * 1.15, q.t * 30, 1.3); for (let i = 0; i < n; i++) { const a = i / n * TAU + x; this.flame(x + Math.sin(a) * R * 0.62, z + Math.cos(a) * R * 0.62, k * 0.72, q.t * 26 + i * 2, 1); } } }); });
   }
-  ignite(e, dps) { if (e.boss) dps *= BOSS.fire; if (!(e.burnT > 0)) this.snd('burn', 0.1, { x: e.x }); e.burn = Math.max(e.burn ?? 0, dps); e.burnT = 9; }
-  flame(x, z, k, ph, tall) { k *= this.hush(x, z, k); if (k < 0.02) return; const f = Math.sin(ph) * 0.16 + Math.sin(ph * 1.7) * 0.1; Q.setFromEuler(E.set(0, 0, f * 0.8)); this.G.arch.get('flame').dyn.push(M.compose(P.set(x, 0, z), Q, S.set(k * (1 - f), k * (1.45 + f * 1.8) * tall, k * (1 - f))), null, 0); }
+  ignite(e, dps) { if (e.boss) dps *= SEAR; if (!(e.burnT > 0)) this.snd('burn', 0.1, { x: e.x }); e.burn = Math.max(e.burn ?? 0, dps); e.burnT = 9; }
+  flame(x, z, k, ph, tall) { k *= this.hush(x, z, k); if (k < 0.02) return; const f = Math.sin(ph) * 0.16 + Math.sin(ph * 1.7) * 0.1; Q.setFromEuler(E.set(0, 0, f * 0.8)); this.G.arch.get('flame').dyn.push(M.compose(P.set(x, 0, z), Q, S.set(k * (1 - f), k * (1.45 + f * 1.8) * tall, k * (1 - f))), null, 0, HOT); }
   /** 王：一圈火墙从脚下推到场边 */
   fireKing() {
-    const G = this.G, h = G.hero, x = h.x, z = h.z, F = this.field, life = 0.38, n = 22; this.ripple(x, z, life * 0.8, { kind: 'fire', dmg: this.hurt('fire', 3) * 0.55, knock: 1, each: (e) => this.ignite(e, this.hurt('fire', 3) * 0.95) }); G.audio.play('explode', { x, pitch: 0.7 });
+    const G = this.G, h = G.hero, x = h.x, z = h.z, F = this.field, life = 0.34, n = 22; this.ripple(x, z, life * 0.8, { kind: 'fire', dmg: this.hurt('fire', 3) * 0.75, knock: 1, each: (e) => this.ignite(e, this.hurt('fire', 3) * 0.5) }); G.audio.play('explode', { x, pitch: 0.7 });
     this.act({ life, draw: (q) => { const u = q.t / life, r = F * 0.94 * ease.outQuad(Math.min(1, u * 1.25)), k = 1.9 * this.U * Math.min(1, u * 8) * (u > 0.7 ? (1 - u) / 0.3 : 1); this.glyph.add(K.ring, x, 0.1, z, 0, r * 1.03, r * 1.03, u, AMBER, MD.fire, 1, 0.8); for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.1; this.flame(x + Math.sin(a) * r, z + Math.cos(a) * r, k * (i % 2 ? 0.8 : 1.1), q.t * 26 + i * 2, 1.2); } } });
   }
 
   // —— 剑气：青色的月牙，一路切过去
   wave(r, t, i, n, w) { const h = this.G.hero, L = this.G.sword.shown; this.moon(t.none || t.boss ? w.aim + (i - (n - 1) / 2) * 0.24 : angOf(t.x - h.x, t.z - h.z), (0.8 * this.U + L * 0.11) * WIDE[r] ** 0.85, this.G.sword.hand + L * 0.35, this.G.sword.reach * 0.75 + 4 * this.U, this.hurt('wave', r)); this.snd('wave', 0.04, { x: h.x }); }
-  moon(a, hw, r0, far, dmg, hits) { const q = this.waves.find((o) => !o.on), h = this.G.hero; if (!q) return; Object.assign(q, { on: true, k: 'wave', t: 0, a, s: Math.sin(a), c: Math.cos(a), hw0: hw, hw: hw * 0.7, sag: hw * 0.74, th: 0.5 + hw * 0.4, x: h.x + Math.sin(a) * r0, z: h.z + Math.cos(a) * r0, life: STAY, spd: far / STAY, dmg }); q.hits = hits ?? new Set(); }
+  moon(a, hw, r0, far, dmg, hits, solo = false) { const q = this.waves.find((o) => !o.on), h = this.G.hero; if (!q) return; Object.assign(q, { on: true, k: 'wave', solo, t: 0, a, s: Math.sin(a), c: Math.cos(a), hw0: hw, hw: hw * 0.7, sag: hw * 0.74, th: 0.5 + hw * 0.4, x: h.x + Math.sin(a) * r0, z: h.z + Math.cos(a) * r0, life: STAY, spd: far / STAY, dmg }); q.hits = hits ?? new Set(); }
   waveTick(w, dt) {
     const G = this.G; w.t += dt; if (w.t >= w.life) { w.on = false; return; } const k = w.t / w.life, st = w.spd * (1.35 - 0.7 * k) * dt; w.x += w.s * st; w.z += w.c * st; w.hw = w.hw0 * (0.7 + 0.38 * ease.outCubic(Math.min(1, w.t / 0.12))); w.sag = w.hw * 0.74; w.th = 0.5 + w.hw * 0.38 + st;
     this.smite(w.test, { kind: 'wave', dmg: w.dmg, hits: w.hits, ang: w.a, knock: 0.7 }); this.chop(w.test, w.x - w.s * w.sag * 0.5, w.z - w.c * w.sag * 0.5, w.hw + 1, w.a, { hits: w.hits, max: 3 }); if (G.shots.list.length) G.shots.cut(w.test);
   }
   /** 王：三道大月牙朝三面推到场边 */
-  waveKing(t, w) { const F = this.field, hits = new Set(), h = this.G.hero; for (let j = 0; j < 3; j++) this.moon(w.aim + j * TAU / 3, F * 0.66, F * 0.3, F * 0.8, this.hurt('wave', 3), hits); this.ripple(h.x, h.z, STAY, { kind: 'wave', dmg: this.hurt('wave', 3) * 0.5, knock: 1.4 }); this.G.audio.play('wave', { x: h.x }); }
+  waveKing(t, w) { const F = this.field, hits = new Set(), h = this.G.hero; for (let j = 0; j < 3; j++) this.moon(w.aim + j * TAU / 3, F * 0.42, F * 0.36, F * 0.8, this.hurt('wave', 3), hits, true); this.ripple(h.x, h.z, STAY, { kind: 'wave', dmg: this.hurt('wave', 3) * 0.5, knock: 1.4 }); this.G.audio.play('wave', { x: h.x }); }
 
   /** 从 o 抛到 to，落地 land() */
   toss(arch, o, to, life, k, land) { const D = Math.hypot(to.x - o.x, to.z - o.z), G = this.G; this.act({ life, draw: (q) => { const u = clamp(q.t / life, 0, 1), y = 1.1 * G.hero.scale * (1 - u) + 0.5 + Math.sin(u * Math.PI) * (0.6 + D * 0.12); G.arch.get(arch).dyn.push(M.compose(P.set(o.x + (to.x - o.x) * u, y, o.z + (to.z - o.z) * u), Q.setFromEuler(E.set(q.t * 20, angOf(to.x - o.x, to.z - o.z), 0)), S.setScalar(k)), null, 0.15); }, end: land }); }
@@ -261,7 +262,7 @@ export class Moves {
   render() {
     const G = this.G, A = G.arch, g = this.glyph; g.begin(); this.warns.length = 0; for (const d of G.fx.decals.live) if (d.kind !== 'ring' && d.kind !== 'spot') this.warns.push(d);
     for (const m of this.marks) { if (m.t < 0) continue; const t = m.t / m.life, k = m.grow ? 0.45 + 0.55 * ease.outExpo(Math.min(1, t * 1.6)) : 1; g.add(m.kind, m.x, m.y, m.z, m.rot, m.sx * k, m.sz * k, t, m.c1, m.c2, m.kind === K.glow ? m.a * (1 - t) : m.a, m.q); }
-    const sd = Math.floor(G.time.now * 14) % 61; for (const w of this.waves) { if (!w.on) continue; const t = w.t / w.life, d = w.hw * 0.42, al = t > 0.7 ? (1 - t) / 0.3 : 1; g.add(K.moon, w.x - w.s * d * 2, 0.8, w.z - w.c * d * 2, w.a, w.hw * 0.84, d * 0.84, sd, MD.wave, DK.wave, al * 0.4, 0.66); g.add(K.moon, w.x - w.s * d, 0.95, w.z - w.c * d, w.a, w.hw * 1.02, d, sd, LT.wave, MD.wave, al, 0.76); }
+    const sd = Math.floor(G.time.now * 14) % 61; for (const w of this.waves) { if (!w.on) continue; const t = w.t / w.life, d = w.hw * 0.42, al = t > 0.7 ? (1 - t) / 0.3 : 1; if (!w.solo) g.add(K.moon, w.x - w.s * d * 2, 0.8, w.z - w.c * d * 2, w.a, w.hw * 0.84, d * 0.84, sd, MD.wave, DK.wave, al * 0.4, 0.66); g.add(K.moon, w.x - w.s * d, 0.95, w.z - w.c * d, w.a, w.hw * 1.02, d, sd, LT.wave, MD.wave, al, 0.76); }
     for (const o of this.acts) if (o.t >= 0) o.draw?.(o);
     this.charms.render(); g.end();
     if (this.spikes.length) { const b = A.get('qspike').dyn; for (const p of this.spikes) { if (p.t < 0) continue; const t = p.t / p.life, k = t < 0.18 ? ease.outBack(t / 0.18) : t > 0.6 ? 1 - ((t - 0.6) / 0.4) ** 2 : 1, s = p.s * this.hush(p.x, p.z); b.push(M.compose(P.set(p.x, 0, p.z), Q.setFromEuler(E.set(0, p.a, 0)), S.set(s, Math.max(0.01, s * k), s)), null, t < 0.12 ? 0.6 : 0); } }

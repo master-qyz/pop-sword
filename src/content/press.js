@@ -18,7 +18,7 @@ export function pressIsland(def, p) {
   if (p >= 2) def.wind = Math.max(0.5, def.wind * 0.82);
   if (p >= 3) { def.cap += 3; def.reds += 1; }
   if (p >= 5) def.bossHpMul *= 1.3;
-  if (p >= 7) def.hues = 5;
+  if (p >= 7) def.hues = def.depth ? 5 : 4;
   if (p >= 8) def.noHeal = true;
   if (p >= 9) { def.haste *= 1.3; def.wind = Math.max(0.46, def.wind * 0.9); }
   if (p >= 10) def.hurtK = 2;

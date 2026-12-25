@@ -11,7 +11,7 @@ export default {
   ground: { style: 'sand', top: 0xf7b466, top2: 0xec9c50, top3: 0xffcf8a, edge: 0xd87a40, rim: 0xffe4ac, side: 0xcc6a3c, side2: 0x96443a, deep: 0xeaa060, path: 0xffdfa6, path2: 0xd08a4a, water: 0x3fd8cc, water2: 0x1fa8b8, foam: 0xeafff4, tile: 0xffe2b0, tile2: 0xf0bc80, accent: 0x2fbfae },
   grass: { n: 900, c0: 0xc07a30, c1: 0xf4d468, c2: 0x7fd8a0, h: 0.95 },
   finisher: { pitch: 0.24 },
-  music: 'desert', home: 2, coinK: 0.55,
+  music: 'desert', home: 2,
   table: [{ id: 'skeleton', w: 4, from: 0, n: [4, 7], form: 'line' }, { id: 'scorpion', w: 2.6, from: 0, n: [2, 4], max: 6 }, { id: 'mummy', w: 3.4, from: 0, n: [4, 7], form: 'arc' }, { id: 'cactus', w: 2, from: 0.3, n: [2, 4], max: 5 }],
   boss: 'sandworm',
   build(w) {

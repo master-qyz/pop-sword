@@ -239,17 +239,6 @@ export const SONGS = {
     perc: { base: { taiko: 'x.....o.x.o.....', shaker: 'x-o-x-o-x-o-x-o-' }, drum: { kick: 'x..x..x.x..x..x.', snare: '....x..-....x.-o', hat: 'x.x.x.x.x.x.x.x.' }, top: { taiko: 'x.oxx.ox.xoxx.xx', ohat: '..x...x...x...x.', clap: '....x.......x...', gong: 'x...............' } },
     fill: { taiko: 'xxx.xxx.xxx.xxxx', snare: 'x...x...x.x.xxxx' },
   },
-  // 夜曲：升 F 羽，四踩电子国风，回声里一路向前。天象「月黑」罩住哪座岛，哪座岛就换成它
-  night: {
-    bpm: 126, key: 69, lead: ['guzheng', 'dizi', 'pipa', 'synth'], leadO: [0, 0, 0, 0], oct: 'synth', octs: 12, pad: 'choir', comp: 'synth', arp: 'synth', bass: 'growl', form: 'ABACAB', wet: 0.35, echo: 0.42, pump: 0.55,
-    mix: { lead: 1, pad: 0.61, comp: 1.2, bass: 1.1, arp: 1.1, oct: 1.3, harm: 1.6, drum: 0.82 },
-    A: { m: '6, 1 2 3 - 2 3 5 | 3 - 2 1 2 - - 0 | 6, 1 2 3 - 5 6 5 | 3 - 5 3 2 - 1 2 | 6, 1 2 3 - 2 3 5 | ~6 - 5 3 5 - 3 2 | 1 2 3 5 3 2 1 2 | 6, - - - - - 0 0', c: '4 5s 6 1 4 5s 1/5s 6' },
-    B: { m: '~6 - 1\' 6 5 - 3 5 | 6 - - 1\'_ 6_ 5 - - 0 | 3 - 5 3 2 - 1 2 | 3 - - 5_ 3_ 2 - - 0 | 6 - 1\' 6 5 - 3 5 | ~1\' - 2\' 1\' 6 - 5 6 | 5 3 2 3 5 3 2 1 | 6, - - - - - 0 0', c: '4 5s 1 6s 4 2 1/5s 6' },
-    C: { m: '3 - - - - 2 1 2 | 3 - - - - 5 3 2 | 1 - - - - 6, 1 2 | 6, - - - - 0 0 0 | 3 - - - - 5 6 1\' | ~6 - - - - 5 3 5 | 2 - 3 - 5 - 3 2 | 3 - - - - - - 0', c: '1 1 4 6 6 4 5s 6s' },
-    compP: '..0...1...0...2.', arpP: '3.4.6.5.4.7.5.4.', bassP: '..r_..r_..r_..f_',
-    perc: { base: { shaker: 'x-o-x-o-x-o-x-o-', kick: 'x.......x.......' }, drum: { kick: 'x...x...x...x...', clap: '....x.......x...', hat: '..x...x...x...x.' }, top: { taiko: 'x..x..x....x..o.', ohat: '..x...x...x...x.', wood: '...o..o....o..o.' } },
-    fill: { snare: '....x...x.x.xxxx', taiko: 'x...x...x..x..xx' },
-  },
 };
 
 // ———————————————————————— 编译：曲谱 → 每个十六分步的事件表 ————————————————————————

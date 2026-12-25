@@ -28,6 +28,6 @@ export class Combat {
   /** 剑阶不足时的弹刀反馈 */
   clang(p, need, ang) {
     const G = this.G, now = G.time.now; G.fx.spark(p.x - Math.sin(ang) * p.r, 1.1, p.z - Math.cos(ang) * p.r, ang + Math.PI, 0xffe27a, 8); G.view.shake(0.12);
-    if (now - this.clangT > 0.25 || now < this.clangT) { this.clangT = now; G.audio.play('clang', { x: p.x }); if (p.def.landmark) G.fx.text(p.x, Math.min(p.h, 4) + 0.6, p.z, `需要 ${TIERS[need].min} 米`, { size: 20, color: '#ffd1d9', life: 0.9 }); }
+    if (now - this.clangT > 0.25 || now < this.clangT) { this.clangT = now; G.audio.play('clang', { x: p.x }); }
   }
 }
