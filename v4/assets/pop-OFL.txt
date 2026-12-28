@@ -1,5 +1,5 @@
-寒蝉团圆体 圆体（ChillReunion_Round）2.700，游戏里用的是常用字子集。
-Copyright (c) 2023 ChillType
+Pop Bobo：从荆南波波黑 1.830 修改而来（加斜、只留游戏用到的字，改了名）。荆南波波黑从 1.70 版（2023-03-09）起以 SIL Open Font License 1.1 发布，出处 https://www.maoken.com/freefonts/14257.html
+(c) 2020 光谷字造创意有限公司，荆南字坊
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
