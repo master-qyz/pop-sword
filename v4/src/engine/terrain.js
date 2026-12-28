@@ -83,7 +83,7 @@ export const landUniforms = (lv, F, B, pale) => ({ uField: { value: F.field }, u
 export const TURF = /* glsl */`
 uniform sampler2D uField; uniform vec4 uDim; uniform vec3 uTa, uTb, uTc, uTip; uniform float uMode; uniform vec4 uPale;
 vec4 field(vec2 p) { return texture(uField, (p / 1.7 + 1.0) * uDim.zw); }
-vec3 turfC(vec2 p, vec4 f) { vec2 id = floor(p / 1.7); float odd = mod(id.x + id.y, 2.0); vec4 a = gfxNoise(vec3(p * 0.05, 0.3)), b = gfxNoise(vec3(p * 0.19, 0.7)); float m = a.r * 0.6 + b.r * 0.4; vec3 c = mix(uTa, uTb, odd); c = mix(c, c * uTc / max(mix(uTa, uTb, 0.5), 0.02), smoothstep(0.42, 0.78, m) * 0.55); c *= 0.93 + 0.16 * smoothstep(0.62, 0.3, m); return mix(c, c * 1.12 + uTc * 0.05, smoothstep(0.35, 0.0, f.r) * 0.6); }
+vec3 turfC(vec2 p, vec4 f) { vec2 id = floor(p / 1.7); float odd = 0.38 + 0.24 * mod(id.x + id.y, 2.0); vec4 a = gfxNoise(vec3(p * 0.05, 0.3)), b = gfxNoise(vec3(p * 0.19, 0.7)); float m = a.r * 0.6 + b.r * 0.4; vec3 c = mix(uTa, uTb, odd); c = mix(c, c * uTc / max(mix(uTa, uTb, 0.5), 0.02), smoothstep(0.42, 0.78, m) * 0.55); c *= 0.93 + 0.16 * smoothstep(0.62, 0.3, m); return mix(c, c * 1.12 + uTc * 0.05, smoothstep(0.35, 0.0, f.r) * 0.6); }
 `;
 const VS = (a) => /* glsl */`attribute vec4 ${a}; varying vec4 vA; varying vec3 vW, vN; varying vec3 vL; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vL = position; vN = normal; vA = ${a}; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const END = /* glsl */`

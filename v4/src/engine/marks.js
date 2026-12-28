@@ -160,3 +160,14 @@ export const soulMesh = (body = null, head = null, y = 1.3) => {
   const b = body ?? merge([{ g: rbox(0.62, 0.7, 0.46, 0.2), p: [0, 0.55, 0] }]), h = head ?? merge([{ g: sph(0.44, 18, 14) }]); for (const [geo, at] of [[b, 0], [h, y]]) [pre, m, o].forEach((q, i) => { const e = new THREE.Mesh(geo, q); e.position.y = at; e.renderOrder = 7.1 + i * 0.1; g.add(e); });
   g.scale.setScalar(1.12); g.visible = false; return g;
 };
+
+/* ———— 怪脚下的圈：多大都行（跟着实例缩放），本色一圈，外缘有两道缺口慢慢转 ———— */
+export const haloGeo = () => tile(1);
+export const haloMat = () => mat(VERT(0.42), /* glsl */`
+    float r = length(vP), a = atan(vP.y, vP.x), q = abs(fract(a / 6.2831853 * 2.0 + uTime * 0.25) - 0.5), d = abs(r - 0.82) - 0.055 * smoothstep(0.02, 0.12, q); float s = ed(d), fill = smoothstep(0.2, 0.82, r) * step(r, 0.82) * 0.2; vec3 c = core(vC, smoothstep(0.0, -0.04, d)); float lit = max(s, max(halo(d, 0.2) * 0.3, fill)), cov = max(s, max(halo(d, 0.13) * 0.5, fill * 0.7));
+`);
+/* ———— 刺出去那条道：uv.x 横，uv.y 从手到头 0..1 ———— */
+export const laneGeo = () => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) * 2, p.getZ(i)); return g; };
+export const laneMat = () => mat(VERT(0.4), /* glsl */`
+    float L = vS.y, W = vS.x * 0.5, y = vP.y * L, x = abs(vP.x) * W, head = max(0.0, y - (L - 0.9)), edge = W * 0.78 * (1.0 - head / 0.9); float rail = ed(abs(x - edge) - 0.045), f = fract((y + x * 0.8) / 1.15 - uTime * 2.4), ch = smoothstep(0.66, 0.74, f) * smoothstep(1.0, 0.94, f) * step(x, edge * 0.72); float fade = smoothstep(0.0, 1.6, y); float a = max(rail, ch * 0.55) * fade, in_ = step(x, edge) * 0.13 * fade; vec3 c = core(vC, a); float lit = max(a, in_), cov = max(a * 0.95, max(in_ * 1.4, halo(abs(x - edge) - 0.045, 0.14) * 0.35 * fade));
+`);

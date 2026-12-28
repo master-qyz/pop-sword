@@ -32,7 +32,7 @@ void main() {
 }`;
 /** 种草。cells: [{x, y, edge:[上右下左哪边是空的], near:挨着石头门没有}]；blade [多密, 多高, 多弯] */
 export function growGrass(lv, cells, u, blade, feet, seed) {
-  const R = new RNG(seed * 97 + 3), [den, hi, bend] = blade, per = Math.round(Math.min(74, (cells.length > 150 ? 3400 : 5200) / Math.max(1, cells.length)) * den), L = [];
+  const R = new RNG(seed * 97 + 3), [den, hi, bend] = blade, per = Math.round(Math.min(74, (cells.length > 300 ? 17 * cells.length : cells.length > 150 ? 3400 : 5200) / Math.max(1, cells.length)) * den), L = [];
   for (const c of cells) { const n = Math.round(per * (0.8 + 0.5 * (wob(c.x * 2.3 + seed, c.y * 2.9) + 1) / 2)); for (let i = 0; i < n; i++) { let fx = R.next(), fz = R.next(); const ex = Math.min(fx, 1 - fx), ez = Math.min(fz, 1 - fz), e = Math.min(ex, ez) * C, mid = Math.hypot(fx - 0.5, fz - 0.5) * 2; if (e < 0.035 && !R.chance(0.15)) continue; // 格子缝里不长，沟才看得见
       let h = (0.085 + 0.075 * R.next() * R.next() + 0.05 * Math.max(0, mid - 0.75)) * hi, lx = R.range(-0.5, 0.5) * bend, lz = R.range(-0.5, 0.5) * bend; L.push([(c.x + fx) * C, (c.y + fz) * C, R.range(0, 6.28), h, lx, lz, R.next(), c.y * lv.w + c.x]); }
     // 靠空的那条边：长一点，往外探，挂在草皮的唇上
