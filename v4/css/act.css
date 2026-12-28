@@ -1,17 +1,20 @@
 /* 界面。白底、圆角、糖果色，不描黑边，影子是淡淡的蓝紫。改样子先改 :root。
    位置只从四边算；触屏三个大钮在右下，键鼠时收成一行小字 */
+@font-face{font-family:Tuan;src:url(../assets/tuanyuan.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root{
   --ink:#4a3f78;--ink2:#7d74a6;--line:#e6e2f6;--card:#fff;--soft:#f3f1fc;
   --sun:#ffca3a;--sun2:#eda518;--sunT:#8a5200;--sky:#52b6ff;--sky2:#2c8fe0;--skyT:#0b4d8c;--gra:#b78cff;--gra2:#9365e6;--graT:#4d2a94;--cor:#ff7180;--cor2:#e54e62;--mint:#5fd39a;
   --k1:#b86e00;--k2:#1272c8;--k3:#7a45d6;
   --sh:0 3px 0 rgba(92,82,160,.16),0 7px 16px rgba(76,66,140,.2);--sh2:0 6px 0 rgba(92,82,160,.16),0 18px 40px rgba(62,52,124,.28);
-  --font:ui-rounded,'PingFang SC','HarmonyOS Sans SC','MiSans','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;
+  --font:Tuan,'PingFang SC','HarmonyOS Sans SC','MiSans','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;
   --bounce:cubic-bezier(.3,1.7,.5,1);--out:cubic-bezier(.2,.8,.2,1);
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#8fd0ff;font-family:var(--font);color:var(--ink);overscroll-behavior:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;pointer-events:auto}
 i,em{font-style:normal}
+/* 字体只有一个粗细，要更胖的地方用同色描一圈 */
+.panel h2,.btn b,.pad b,.mash b,.ban b,.ban u,.nums b,.hw b,.boss span,.len{-webkit-text-stroke:.035em currentColor}.tips b,.wall b,.goals b{-webkit-text-stroke:.02em currentColor}
 #cv,#overlay{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}#overlay{pointer-events:none}
 #hud{position:fixed;inset:0;pointer-events:none;overflow:hidden;--gap:16px;--t:calc(14px + var(--st));--b:calc(18px + var(--sb));--l:calc(var(--gap) + var(--sl));--r:calc(var(--gap) + var(--sr))}
 #wipe{position:fixed;inset:0;pointer-events:none;background:#fff;clip-path:circle(0 at 50% 50%)}#wipe.in{animation:wi .3s forwards ease-in}#wipe.out{animation:wo .34s forwards ease-out}@keyframes wi{to{clip-path:circle(75% at 50% 50%)}}@keyframes wo{from{clip-path:circle(75% at 50% 50%)}to{clip-path:circle(0 at 50% 50%)}}
