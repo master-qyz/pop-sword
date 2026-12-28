@@ -18,13 +18,14 @@ export class World {
     G.audio.place('meadow'); return isle;
   }
   clear() { this.path?.dispose(); this.arena?.dispose(); this.path = this.arena = null; this.isles = []; this.sink = undefined; this.G.boss?.dispose(); this.G.boss = null; }
-  zoneRect(k) { const [a, b] = ZONES[k].rows, I = this.path; return { x0: -5.5 * C, x1: 5.5 * C, z0: I.Z(a) - C / 2, z1: I.Z(b) + C / 2 }; }
+  zoneRect(k) { const [a, b] = ZONES[k].rows, I = this.path; return { x0: -8 * C, x1: 8 * C, z0: I.Z(a) - C / 2, z1: I.Z(b) + C / 2 }; }
   cell(x, z) { for (const I of this.isles) { if (I.off.z) continue; const cx = Math.round((x - I.X(0)) / C), cy = Math.round((z - I.Z(0)) / C); if (cx < 0 || cy < 0 || cx >= I.lv.w || cy >= I.lv.h) continue; const t = terr(I.lv, I.s, cx, cy); if (t !== T.void) return t; } return T.void; }
   walk(x, z) { return this.cell(x, z) === T.land; }
   /** 一个圆别进墙、别掉下去。碰着了回 true */
   clamp(o, r) {
     let hit = false; if (!this.walk(o.x, o.z) && o.ox !== undefined && this.walk(o.ox, o.oz)) { if (this.walk(o.x, o.oz)) o.z = o.oz; else if (this.walk(o.ox, o.z)) o.x = o.ox; else { o.x = o.ox; o.z = o.oz; } hit = true; } // 贴着边滑，别粘住
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = (Math.round(o.x / C) + i) * C, Z = (Math.round(o.z / C) + j) * C, t = this.cell(X, Z); if (t === T.land) continue; const h = C / 2 - (t === T.void ? 0.34 : t === T.water ? 0.2 : -0.02), nx = clamp(o.x, X - h, X + h), nz = clamp(o.z, Z - h, Z + h), dx = o.x - nx, dz = o.z - nz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { o.x = nx + dx / d * r; o.z = nz + dz / d * r; hit = true; } }
+    const I = this.isles[0], ax = I.X(0), az = I.Z(0); // 格子中心从岛算，别从世界原点算：行数是双数的岛差半格
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = (Math.round((o.x - ax) / C) + i) * C + ax, Z = (Math.round((o.z - az) / C) + j) * C + az, t = this.cell(X, Z); if (t === T.land) continue; const h = C / 2 - (t === T.void ? 0.34 : t === T.water ? 0.2 : -0.02), nx = clamp(o.x, X - h, X + h), nz = clamp(o.z, Z - h, Z + h), dx = o.x - nx, dz = o.z - nz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { o.x = nx + dx / d * r; o.z = nz + dz / d * r; hit = true; } }
     if (this.walk(o.x, o.z)) { o.ox = o.x; o.oz = o.z; } return hit;
   }
   /** 段里随便挑一块空地，离勇者远点 */

@@ -43,7 +43,7 @@ const HEAD = /* glsl */`
   float halo(float d, float r) { float k = clamp(1.0 - max(d, 0.0) / r, 0.0, 1.0); return k * k; }
   /** 本色提亮一点当芯子，不冲成白 */
   vec3 core(vec3 c, float k) { return mix(c, vec3(1.0), 0.16 * k) * (1.08 + 0.5 * k); }
-  const vec3 INK = vec3(0.012, 0.016, 0.06);
+  const vec3 INK = vec3(0.09, 0.07, 0.24);
 `;
 /** 预乘混合：lit 和 cov 分开走，顺手把底下的遮蔽按厚薄抹掉（见 GFX.md 第 6 节） */
 const mat = (vertexShader, frag, o = {}) => new THREE.ShaderMaterial({
@@ -189,6 +189,6 @@ const BARV = /* glsl */`
   }`;
 export const barMat = () => mat(BARV, /* glsl */`
     vec2 h = vS * 0.5, q = vP * h; float r = h.y * 0.92, d = length(max(abs(q) - h + r, 0.0)) - r, rim = h.y * 0.36, o = ed(d), in_ = ed(d + rim), x = (q.x + h.x - rim) / (2.0 * (h.x - rim)), beat = 0.5 + 0.5 * sin(uTime * 12.0);
-    float fill = step(x, vC.r), zone = step(x, vC.g), up = 0.82 + 0.3 * smoothstep(-0.5, 0.7, vP.y); vec3 gold = mix(vec3(1.0, 0.58, 0.04), vec3(1.0, 0.86, 0.34), vC.b * beat) * (1.0 + 0.35 * vC.b), wh = vec3(0.62, 0.86, 1.0), back = mix(vec3(0.05, 0.035, 0.12), vec3(0.3, 0.17, 0.02), zone);
+    float fill = step(x, vC.r), zone = step(x, vC.g), up = 0.82 + 0.3 * smoothstep(-0.5, 0.7, vP.y); vec3 gold = mix(vec3(1.0, 0.62, 0.1), vec3(1.0, 0.84, 0.36), vC.b * beat) * (1.0 + 0.35 * vC.b), wh = vec3(1.0, 0.96, 0.92), back = mix(vec3(0.24, 0.2, 0.44), vec3(0.42, 0.28, 0.2), zone);
     vec3 c = mix(INK, mix(back, mix(wh, gold, zone) * up, fill), in_); float glow = vC.b * halo(d, 0.0) ; float lit = max(o, glow), cov = o;
 `);

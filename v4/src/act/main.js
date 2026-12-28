@@ -64,15 +64,15 @@ const game = G.game = {
   /** 这会儿要对付的障碍，画块牌子 */
   target() {
     const w = this.wallNow(); if (w) { const m = H.m; return { x: 0, y: 2.6, z: w.z, k: m / w.need, html: m >= w.need ? '够长了，斩开' : `剑长 <b>${m.toFixed(1)}</b> / ${w.need} 米` }; }
-    const g = W.gate; if (this.zone === 4 && !g.open && H.z < W.path.Z(9)) return { x: g.x, y: 3.6, z: g.z, k: g.hp / g.max, gate: true, html: '石门：用大招轰' }; return null;
+    const g = W.gate; if (this.zone === 4 && !g.open && H.z < W.path.Z(ZONES[4].rows[1]) + 2) return { x: g.x, y: 3.6, z: g.z, k: g.hp / g.max, gate: true, html: '石门：用大招轰' }; return null;
   },
   opened(w) { if (w.zone === this.zone) { this.zone++; this.wave = -1; this.next = 0.2; } },
   bump(x, z, n, r = 3) { const g = W.gate; if (g.open || this.zone < 4) return; if (hypot(g.x - x, g.z - z) < r + 2.4) W.hitGate(n); },
-  spawn(w, R) { let n = 0; for (const k of ['boar', 'frog', 'fire', 'jelly']) for (let i = 0; i < (w[k] ?? 0); i++) { const p = W.spot(R, k === 'jelly' ? 3.6 : 6); F.add(k, p.x, p.z, { y: rand(8, 11) + n * 0.7, calm: w.calm && k === 'jelly' }); n++; } if (n > 4) G.audio.play('raise', { v: 0.5 }); },
+  spawn(w, R) { let n = 0; for (const k of ['boar', 'frog', 'fire', 'jelly']) for (let i = 0; i < (w[k] ?? 0); i++) { const p = W.spot(R, k === 'jelly' ? 3.6 : 6); F.add(k, p.x, p.z, { y: rand(8, 11) + n * 0.7, hard: R.hard, calm: w.calm && k === 'jelly' }); n++; } if (n > 4) G.audio.play('raise', { v: 0.5 }); },
   // ———— 每帧 ————
   update(dt) {
     if (this.seq) { const r = this.seq.next(dt); if (r.done) this.seq = null; } if (this.state !== 'play') return; if (!this.quiet) G.stat.time += dt; if (this.q?.length && hud.tipT <= 0 && !H.co) hud.say(this.q.shift(), 2.8); if (this.quiet) return;
-    if (!this.bossIn && this.zone < ZONES.length) { const Z = ZONES[this.zone], R = W.zoneRect(this.zone); F.max = Z.atk;
+    if (!this.bossIn && this.zone < ZONES.length) { const Z = ZONES[this.zone], R = W.zoneRect(this.zone); R.hard = Z.hard; F.max = Z.atk;
       if (this.wave < 0) { if (H.z < R.z1 + (this.zone ? 1.2 : 9)) { this.wave = 0; if (Z.line) { const n = Z.line, I = W.path; for (let i = 0; i < n; i++) F.add('jelly', 0, I.Z(Z.rows[1]) - 2.6 - i * 1.02, { y: 7 + i * 0.8, calm: 2, more: { hp: 4 } }); } else { this.next = 0; this.spawn(Z.waves[0], R); } } }
       else if (Z.line) { if (H.z < W.path.Z(Z.rows[0]) + 0.6) { this.zone++; this.wave = -1; } }
       else if (F.alive <= (Z.waves[this.wave]?.calm ? 1 : 3) && (this.next += dt) > 0.9) { const more = this.wave + 1 < Z.waves.length, w = this.wallNow(); if (more) { this.wave++; this.next = 0; this.spawn(Z.waves[this.wave], R); } else if (Z.gate ? !W.gate.open : w && H.m < w.need) { this.next = -0.4; this.spawn(Z.more[(this.extra = (this.extra ?? 0) + 1) % Z.more.length], R); } } }
@@ -102,14 +102,14 @@ const game = G.game = {
   // ———— 镜头：跟着人，往剑尖和敌人那边让一点；剑越长退得越远 ————
   cam(dt, now) {
     const asp = max(0.35, innerWidth / max(1, innerHeight)), tan = Math.tan(PI / 12), long = H.len, need = 16 + long * 0.9, base = clamp(24.5 + long * 0.95, 26, 38); let D = max(base, min(need, 20) / (2 * tan * asp) * 0.92), x = H.x, z = H.z - 1.2, k = 6; if (asp < 1) z -= 1; const v = view;
-    if (this.state === 'title') { const t = G.t * 0.1; x = sin(t) * 3; z = W.path.Z(24) + cos(t * 0.7) * 4; D = asp < 1 ? 74 : 46; k = 2; } else if (this.seq && !this.bossIn && this.quiet && G.boss) { x = 0; z = W.path.Z(1) - 6; D = max(46, 24 / (2 * tan * asp)); k = 3; }
+    if (this.state === 'title') { const t = G.t * 0.1; x = sin(t) * 3; z = W.path.Z(33) + cos(t * 0.7) * 4; D = asp < 1 ? 74 : 46; k = 2; } else if (this.seq && !this.bossIn && this.quiet && G.boss) { x = 0; z = W.path.Z(1) - 6; D = max(46, 24 / (2 * tan * asp)); k = 3; }
     else if (this.bossIn && G.boss) { const f = this.arenaCam(); x = f.x; z = f.z; D = f.D; k = 4.5; if (this.look === 1) { z = z * 0.8 + (G.boss.Z + 3) * 0.2; D *= 0.86; } else if (this.look === 2) { D *= 1.12; z -= 1; } }
     else { const a = H.B.a, q = H.co ? 0.1 : 0.16; x += sin(a) * long * q; z += cos(a) * long * q; }
     if (H.co && !this.bossIn) D *= 1.08; v.k = k; v.want.set(x, 0, z); v.lead.x = v.lead.z = 0; v.wantD = D; if (now) { v.focus.copy(v.want); v.dist = D; } const hw = Math.ceil((v.dist * tan * asp + 4) / 4) * 4, hd = Math.ceil((v.dist * tan * 1.3 + 4) / 4) * 4, fx = v.focus.x, fz = v.focus.z; v.box = { x0: fx - min(hw, 16), x1: fx + min(hw, 16), z0: fz - hd, z1: fz + hd, tall: [[fx, this.bossIn || G.boss ? 7 : 4, fz]] };
   },
 };
 G.inp = new Input(G, $('cv')); hud.bind(G.inp); G.full = new Full(G); G.guard = new Guard(G);
-W.load(0); H.z = W.path.Z(41); game.see(); hud.hearts(); hud.sword(); hud.title(save.data.best); for (let i = 0; i < 12; i++) { const p = W.spot({ x0: -9, x1: 9, z0: W.path.Z(34), z1: W.path.Z(20) }, 0); F.add(i % 5 === 1 ? 'boar' : i % 5 === 3 ? 'frog' : i === 9 ? 'fire' : 'jelly', p.x, p.z, { y: 0, st: 'go', calm: 1 }); } game.cam(0, true);
+W.load(0); H.z = W.path.Z(ZONES[0].rows[1]); game.see(); hud.hearts(); hud.sword(); hud.title(save.data.best); for (let i = 0; i < 12; i++) { const p = W.spot({ x0: -12, x1: 12, z0: W.path.Z(24), z1: W.path.Z(42) }, 0); F.add(i % 5 === 1 ? 'boar' : i % 5 === 3 ? 'frog' : i === 9 ? 'fire' : 'jelly', p.x, p.z, { y: 0, st: 'go', calm: 1 }); } game.cam(0, true);
 G.tick = (dt) => {
   const real = dt; let k = 1; if (G.hs > 0) { G.hs -= dt; k = 0.04; } else if (G.st > 0) { G.st -= dt; k = G.sk; } if (game.state === 'pause') k = 0; const d = dt * k; G.t += d; const inp = G.inp; inp.update(); if (game.state !== 'play' || game.quiet) { if (game.state !== 'play' || game.look) { inp.x = inp.z = 0; } inp.slash = inp.stab = inp.ult = false; }
   A.begin(); if (k > 0) { game.update(d); if (game.state !== 'title') H.update(d, inp); F.update(d); G.boss?.update(d); W.update(d); }

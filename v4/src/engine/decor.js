@@ -47,7 +47,7 @@ const FLORA = {
   snow: { n: 0.7, list: [['mound', 5], ['crystal', 2.2], ['pine', 2.2], ['berry', 2], ['pebble', 1.4]], hang: ['ice', 'ice', 'root'], vine: [0x6fa8d8, 0xe4f8ff] },
   desert: { n: 0.62, list: [['pebble', 3], ['cactus', 2.2], ['rosette', 2.4], ['dry', 3], ['shell', 1.6]], hang: ['root', 'root', 'vine'], vine: [0x9a7a40, 0xd8c070] },
   shroom: { n: 1.0, list: [['bulb', 1.8], ['glow1', 3.4], ['glow2', 2.6], ['fern', 4], ['pebble', 1.4]], hang: ['vine', 'vine', 'root', 'lamp'], vine: [0x2a7a80, 0x68d8c0] },
-  ruins: { n: 0.85, list: [['tile', 2.2], ['chips', 3.4], ['stump', 1.2], ['ivy', 4], ['daisy', 1.6, [0xffffff, 0xfff0a0]], ['clover', 2]], hang: ['vine', 'vine', 'root'], vine: [0x4c8a40, 0xa0d068] },
+  ruins: { n: 0.22, list: [['daisy', 3, [0xffffff, 0xffc8e0, 0xfff0a0]], ['clover', 2]], hang: ['vine', 'vine', 'root'], vine: [0x4c8a40, 0xa0d068] },
 };
 const made = new Map(), proto = (k) => { let g = made.get(k); if (!g) { g = PROTO[k](); if (g.index) g = g.toNonIndexed(); made.set(k, g); } return g; };
 const VS = /* glsl */`

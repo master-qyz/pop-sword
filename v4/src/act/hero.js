@@ -9,7 +9,7 @@ import { clamp, damp, rand, wrapAng, ease, smooth } from '../engine/util.js';
 import { KIND, voice } from './foes.js';
 const { sin, cos, hypot, atan2, PI, abs, max, min } = Math, C = 1.7, HY = 0.8, TAU = PI * 2;
 /** 剑一截多长（格）、起手多长。串够了才长一截，长了就不缩。STAB 一刺多少血，SLASH 一刀多少血，CD 刺的冷却 */
-export const STEP_ = 0.26, BASE = 1, TOP = 16, STAB = 5, SLASH = 2, CD = 2.2, metres = (L) => (L + 0.42) * C, cost = (k) => 4 + Math.floor(k * 0.4);
+export const STEP_ = 0.2, BASE = 1, TOP = 20, STAB = 5, SLASH = 2, CD = 2.2, metres = (L) => (L + 0.42) * C, cost = (k) => 5 + Math.floor(k * 0.55);
 const M = { m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), e: new THREE.Euler(0, 0, 0, 'YXZ') };
 const ACT = new Set(['boar', 'frog', 'fist']);
 
@@ -20,7 +20,7 @@ export class Hero {
   reset(grown = 0) { Object.assign(this, { x: 0, z: 0, y: 0, vx: 0, vz: 0, a: PI, hp: this.max, pax: [], grown, xp: 0, cd: 0, sw: null, st: null, co: null, busy: false, dead: false, inv: 0, combo: 0, comboT: 0, cool: 0, sq: 1, run: 0, lean: 0, vL: 0, extra: [], buf: 0, ubuf: 0, held: 0, ox: undefined, lie: 0, stretch: 0, ow: 0, flash: 0 }); this.trail.life = 0.2; this.B.L = this.want; this.B.a = PI; this.B.tilt = this.B.roll = this.B.push = 0; this.B.y = HY; this.trail.clear(); }
   /** 现在该多长、能串几只 */
   get base() { return BASE + this.grown * STEP_; }
-  get cap() { return min(12, 4 + Math.floor(this.grown * 0.5)); }
+  get cap() { return min(12, 4 + Math.floor(this.grown * 0.35)); }
   get want() { return this.base + (this.stretch ?? 0); }
   get len() { return metres(this.B.L); }
   get m() { return metres(this.base); }
@@ -38,7 +38,7 @@ export class Hero {
     this.cx = damp(this.cx ?? 0, this.vx, 6, dt); this.cz = damp(this.cz ?? 0, this.vz, 6, dt);
   }
   act(dt, inp) {
-    const { G, B } = this, W = G.world; let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = this.sw ? 5.4 : 6.8;
+    const { G, B } = this, W = G.world; let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = this.sw ? max(3.6, 5.4 - this.w * 0.35) : 6.8;
     if (!this.st) { this.vx = damp(this.vx, mx * sp, 16, dt); this.vz = damp(this.vz, mz * sp, 16, dt); this.x += this.vx * dt; this.z += this.vz * dt; W.clamp(this, 0.42); if (ml > 0.15 && !this.sw) this.a += wrapAng(atan2(mx, mz) - this.a) * min(1, dt * 14); this.run += hypot(this.vx, this.vz) * dt; if (this.run > 2.1) { this.run = 0; G.audio.play('grass', { v: 0.55 }); } }
     if (this.st) this.stabbing(dt); else if (this.ubuf > 0 && this.pax.length) { this.ubuf = 0; this.release(); return; } else if (this.buf > 0 && this.cool <= 0 && this.cd <= 0) { this.buf = 0; this.stab(this.bufA, inp); }
     else if (this.sw) this.swinging(dt); else if (inp.slash && this.cool <= 0) this.swing(inp);
@@ -46,8 +46,9 @@ export class Hero {
     if (!this.sw && !this.st) { const lag = 15 - min(8, B.L * 0.6), idle = this.a + 0.42; B.a += wrapAng(idle - B.a) * (1 - Math.exp(-lag * dt)); B.push = damp(B.push, 0, 14, dt); }
   }
   // ———— 砍 ————
-  /** 一刀划多宽：剑越长划得越窄，划过的地面差不多大 */
-  get arc() { return clamp(2.5 * (2.4 / this.len) ** 0.6, 0.85, 2.5); }
+  /** 剑越长越沉：一刀总是那么宽，挥得慢，砍得更疼、推得更远。w 是比起手长了几米 */
+  get arc() { return 2.3; }
+  get w() { return max(0, this.len - 2.4); }
   /** 朝哪儿砍：鼠标朝光标；触屏挑一刀下去砍得最多的方向（还没砍虚的优先），够不着就朝脸 */
   face(inp) {
     if (inp.aim !== null) return inp.aim; const F = this.G.foes, R = this.len + 1.6, half = this.arc / 2, L = []; for (const f of F.L) { if (f.st === 'spawn') continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz) - f.K.r; if (d < R) L.push([atan2(dx, dz), d, F.ripe(f) ? 0.3 : f.K.small ? 1 : 1.5]); }
@@ -56,11 +57,11 @@ export class Hero {
   }
   /** 连砍：左一刀、右一刀、第三刀抡大一点，拢得也更狠 */
   swing(inp) {
-    const c = this.combo % 3, d = this.face(inp), sg = c === 1 ? -1 : 1, big = c === 2, half = this.arc / 2 * (big ? 1.3 : 1), slow = (this.len - 2.4) * 0.013; this.a = d; const a0 = d + sg * half, a1 = d - sg * half; this.sw = { t: 0, dur: (big ? 0.29 : 0.23) + slow, a0, a1, a: a0, d, sg, hit: new Set(), n: 0, big }; this.B.a = a0; this.trail.clear(); this.combo++; this.comboT = 0.7; this.G.audio.play('swing', { len: this.len / C }); if (big) this.G.audio.play('hero_swing'); this.G.play.swing = this.sw;
+    const c = this.combo % 3, d = this.face(inp), sg = c === 1 ? -1 : 1, big = c === 2, half = this.arc / 2 * (big ? 1.2 : 1), slow = this.w * 0.05; this.a = d; const a0 = d + sg * half, a1 = d - sg * half; this.sw = { t: 0, dur: (big ? 0.29 : 0.22) + slow, a0, a1, a: a0, d, sg, hit: new Set(), n: 0, big }; this.B.a = a0; this.trail.clear(); this.combo++; this.comboT = 0.7 + slow; this.G.audio.play('swing', { len: this.len / C }); if (big) this.G.audio.play('hero_swing'); this.G.play.swing = this.sw;
   }
   swinging(dt) {
-    const s = this.sw, { G, B } = this, N = 3; s.t += dt; const from = s.a; for (let i = 1; i <= N; i++) { const k = clamp((s.t - dt * (1 - i / N)) / s.dur, 0, 1); s.a = s.a0 + (s.a1 - s.a0) * ease.outCubic(k); this.mark(s.a); } B.a = s.a; B.push = 0.12; this.reap(from, s.a, s);
-    if (s.t >= s.dur) { this.sw = null; G.play.swing = null; this.cool = s.big ? 0.12 : 0.03; }
+    const s = this.sw, { G, B } = this, N = 3; s.t += dt; const from = s.a; for (let i = 1; i <= N; i++) { const k = clamp((s.t - dt * (1 - i / N)) / s.dur, 0, 1); s.a = s.a0 + (s.a1 - s.a0) * (this.w > 1 ? smooth(k) * 0.45 + ease.outCubic(k) * 0.55 : ease.outCubic(k)); this.mark(s.a); } B.a = s.a; B.push = 0.12; this.reap(from, s.a, s);
+    if (s.t >= s.dur) { this.sw = null; G.play.swing = null; this.cool = (s.big ? 0.12 : 0.03) + this.w * 0.022; if (this.w > 2) G.view.shake(0.05 + this.w * 0.012); }
   }
   mark(a, L = this.B.L, y = this.B.y + this.y) { const sx = sin(a), sz = cos(a), r0 = 0.6 * C, r1 = (L + 0.4) * C; this.trail.glow = this.fiery ? 0xff7a1f : this.blade.t[4]; this.trail.add(this.x + sx * r0, y, this.z + sz * r0, this.x + sx * r1, y, this.z + sz * r1); }
   /** 剑从 a0 扫到 a1，扫到谁算谁的。砍中往剑前头正中拨：几刀下来怪就排成一溜，好一刺全穿 */
@@ -68,7 +69,7 @@ export class Hero {
     const { G } = this, F = G.foes, len = this.len, lo = min(a0, a1), hi = max(a0, a1), sd = sin(s.d), cd = cos(s.d); let n = 0;
     for (const f of [...F.L]) {
       if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || f.y > 2.6) continue; const pad = atan2(f.K.r, max(d, 0.4)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f);
-      const al = dx * sd + dz * cd, lat = dx * cd - dz * sd, fw = clamp(len * 0.95 - al, 0.35, s.big ? 2 : 1.3), side = -lat * (s.big ? 0.8 : 0.55), mx = sd * fw + cd * side, mz = cd * fw - sd * side, ang = atan2(mx, mz); if (!F.hurt(f, SLASH + (this.fiery && !f.K.small ? 1 : 0), ang, clamp(hypot(mx, mz), 0.5, 3.4), { how: 'slash', fire: this.fiery })) continue;
+      const al = dx * sd + dz * cd, lat = dx * cd - dz * sd, fw = clamp(len * 0.95 - al, 0.35, (s.big ? 2 : 1.3) + this.w * 0.12), side = -lat * (s.big ? 0.8 : 0.55), mx = sd * fw + cd * side, mz = cd * fw - sd * side, ang = atan2(mx, mz); if (!F.hurt(f, SLASH + this.w * 0.42 + (this.fiery && !f.K.small ? 1 : 0), ang, clamp(hypot(mx, mz), 0.5, 3.4), { how: 'slash', fire: this.fiery })) continue;
       n++; s.n++; if (n <= 5) G.fx.hit(f.x, 0.7, f.z, ang, this.fiery ? 0xffa040 : 0xffffff, s.n); G.audio.play('slice', { n: s.n });
     }
     const b = G.boss?.slash(this, lo, hi, len, s); if (b) n++; if (n) { if (this.cd > 0.02) this.cd = max(0.02, this.cd - min(0.75, n * 0.25)); G.hold(s.n > 5 ? 0.06 : 0.035); G.view.shake(0.1 + min(0.25, s.n * 0.03)); G.view.push(a1, 0.12); G.stat.cut = max(G.stat.cut, s.n); }
@@ -155,7 +156,7 @@ export class Hero {
   *toss() { const { G, B } = this, b = G.boss; if (!b) return; const p = b.face(), x0 = this.x, z0 = this.z; this.a = B.a = atan2(p.x - x0, p.z - z0); const me = { k: 'gfist', s: 0.9, x: x0, y: 2.6, z: z0, a: 0, sq: 1 }; this.extra = [me]; G.audio.play('hero_big'); yield* this.wait(0.12, (k) => { B.tilt = -1.5 * k; }); G.audio.play('dash'); yield* this.wait(0.22, (k) => { B.tilt = -1.5 + 1.7 * k; me.x = x0 + (p.x - x0) * k; me.z = z0 + (p.z - z0) * k; me.y = 2.6 + (p.y - 2.6) * k + sin(k * PI) * 1.6; me.rx = k * 7; }); this.extra = []; B.tilt = 0; b.smack(30); }
   /** 收尾：剑猛地伸长，横扫一大圈 */
   *whirl(n, burn, len0, y0) {
-    const { G, B } = this, s = { hit: new Set(), n: 0 }; this.pax = []; G.hud.sword(); this.y = 0; B.y = y0; B.tilt = 0; this.stretch = min(12, len0 * 1.3 + 1.6 + n * 0.15) / C - 0.42 - this.base; this.trail.life = 0.3; const a0 = this.a + 1.6; B.a = a0; G.audio.play('swing', { len: 16 }); G.audio.play('hero_swing'); G.view.zoomPunch(-0.08); let last = a0; yield* this.wait(0.1, () => { B.L = damp(B.L, this.want, 24, 0.016); });
+    const { G, B } = this, s = { hit: new Set(), n: 0 }; this.pax = []; G.hud.sword(); this.y = 0; B.y = y0; B.tilt = 0; this.stretch = min(10, len0 * 1.2 + 1.2 + n * 0.12) / C - 0.42 - this.base; this.trail.life = 0.3; const a0 = this.a + 1.6; B.a = a0; G.audio.play('swing', { len: 16 }); G.audio.play('hero_swing'); G.view.zoomPunch(-0.08); let last = a0; yield* this.wait(0.1, () => { B.L = damp(B.L, this.want, 24, 0.016); });
     const T = 0.5, turn = TAU * 1.3; let t = 0; while (t < T) { const dt = yield; t += dt; for (let i = 1; i <= 3; i++) { const k = clamp((t - dt * (1 - i / 3)) / T, 0, 1); B.a = a0 - turn * (0.3 * smooth(k) + 0.7 * ease.outQuad(k)); this.mark(B.a); } B.L = max(B.L, this.want * 0.97); this.a = B.a; this.sweepUlt(last, B.a, s, burn); last = B.a; if (burn) for (let i = 0; i < 3; i++) { const r = rand(1.5, this.len); G.fx.burst(this.x + sin(B.a) * r, 0.7, this.z + cos(B.a) * r, { n: 1, colors: [0xff7a1f, 0xffd23a, 0xff3a1a], speed: [0.2, 1], up: [1, 3], size: [0.5, 1], life: [0.3, 0.5], shape: SH.fire, g: -2, grow: true }); } }
     G.game.bump(this.x, this.z, n, this.len); G.fx.ring(this.x, this.z, this.len, { color: burn ? 0xffa040 : 0xffffff, life: 0.4, width: 0.2 }); this.trail.life = 0.2; this.a = last; G.stat.cut = max(G.stat.cut, s.n);
   }

@@ -115,7 +115,7 @@ export function sliceDepth() {
  * 描边（反转外壳）。颜色跟着顶点本色走：压暗、加浓、偏冷；受光那边细、背光那边粗，雾里跟着淡。
  * sliced 带切割属性；width 粗细倍数（角色 1，场景 0.55 左右）；bias 外壳往后退多少米，退得多内部的线就藏起来，只剩外轮廓；color 给了就用死颜色
  */
-export function outlineMat({ sliced = false, color = null, width = 1, bias = 0.1 } = {}) {
+export function outlineMat({ sliced = false, color = null, width = 0.8, bias = 0.1 } = {}) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, vertexColors: true, defines: { ...(sliced ? { SLICED: 1 } : {}), ...(color === null ? {} : { SOLID: 1 }) }, uniforms: gfxUniforms({ uColor: { value: new THREE.Color(color ?? 0) }, uW: { value: width }, uBias: { value: bias }, uPale: { value: new THREE.Vector4(0, 0, 0, 0) } }),
     vertexShader: /* glsl */`
@@ -143,7 +143,7 @@ export function outlineMat({ sliced = false, color = null, width = 1, bias = 0.1
           #ifdef USE_INSTANCING_COLOR
             c *= instanceColor;
           #endif
-          float l = gfxLum(c); c = max(mix(vec3(l), c, 1.35), 0.0); c = (c * 0.42 / (0.35 + l) * vec3(0.92, 0.88, 1.2) + vec3(0.004, 0.002, 0.012)) * (uSkySide * 0.9 + uSunCol * 0.2 * smoothstep(-0.4, 0.6, nl)); // 亮的压得狠，暗的本来就暗
+          float l = gfxLum(c); c = max(mix(vec3(l), c, 1.35), 0.0); c = (c * 0.6 / (0.42 + l) * vec3(0.95, 0.88, 1.12) + vec3(0.02, 0.014, 0.04)) * (uSkySide * 0.9 + uSunCol * 0.2 * smoothstep(-0.4, 0.6, nl)); // 亮的压得狠，暗的本来就暗
         #endif
         vL = vec4(mix(gfxFog(c, w.xyz), uPale.rgb, uPale.w), 1.0);
       }`,

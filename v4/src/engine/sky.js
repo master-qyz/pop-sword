@@ -29,7 +29,7 @@ void main() {
   /* 云面：坡度给明暗，朝太阳走几步给影子，褶子里压暗，越高越亮 */
   vec2 g = mix(vec2(1.0 - B.b * 2.0, B.g * 2.0 - 1.0), A.gb * 2.0 - 1.0, sel); float cav = mix(B.a, A.a, sel); vec3 N = normalize(vec3(-g.x, 0.75, -g.y)); vec2 L = uSunDir.xz / uSunDir.y; float sh = 0.0;
   for (float i = 1.0; i < 4.5; i++) { float z = i * i * 0.42; sh = max(sh, (LOW + soft(p + L * z) * H - (h + z)) / (0.8 + z * 0.5)); } sh = 1.0 - clamp(sh, 0.0, 1.0) * 0.75;
-  float nl = dot(N, uSunDir), lit = clamp(nl * 0.75 + 0.3, 0.0, 1.0) * sh * (0.72 + 0.4 * n) * (0.62 + 0.76 * cav); vec3 c = mix(uCldB, uCldA, smoothstep(0.08, 1.02, lit)); c *= 0.94 + 0.12 * n;
+  float nl = dot(N, uSunDir), lit = clamp(nl * 0.75 + 0.3, 0.0, 1.0) * sh * (0.72 + 0.4 * n) * (0.62 + 0.76 * cav); vec3 c = mix(uCldB, uCldA, smoothstep(0.0, 0.62, lit)); c *= 0.99 + 0.04 * n;
   float thin = 1.0 - smoothstep(0.02, 0.3, n); c += uCldR * (thin * 0.55 + pow(1.0 - clamp(N.y, 0.0, 1.0), 1.5) * clamp(nl + 0.25, 0.0, 1.0)) * sh; /* 薄的边透着光：傍晚就是一圈金边 */
   c *= shade(p, y); float a = smoothstep(0.1, 0.32, n); c = mix(c, uHaze, clamp(uSea.y + 0.4 * far * far + 0.12 * (1.0 - n), 0.0, 1.0)); c = mix(deep, c, a * 0.96);
   gl_FragColor = vec4(sqrt(min(c, 4.0) * 0.25), a);
