@@ -171,3 +171,24 @@ export const laneGeo = () => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-
 export const laneMat = () => mat(VERT(0.4), /* glsl */`
     float L = vS.y, W = vS.x * 0.5, y = vP.y * L, x = abs(vP.x) * W, head = max(0.0, y - (L - 0.9)), edge = W * 0.78 * (1.0 - head / 0.9); float rail = ed(abs(x - edge) - 0.045), f = fract((y + x * 0.8) / 1.15 - uTime * 2.4), ch = smoothstep(0.66, 0.74, f) * smoothstep(1.0, 0.94, f) * step(x, edge * 0.72); float fade = smoothstep(0.0, 1.6, y); float a = max(rail, ch * 0.55) * fade, in_ = step(x, edge) * 0.13 * fade; vec3 c = core(vC, a); float lit = max(a, in_), cov = max(a * 0.95, max(in_ * 1.4, halo(abs(x - edge) - 0.045, 0.14) * 0.35 * fade));
 `);
+
+/* ———— 血条：立着朝镜头。颜色三个数借来用：r 还剩几成血，g 一刺能扎掉几成，b 现在刺得穿 ———— */
+export const barGeo = () => { const g = new THREE.PlaneGeometry(1, 1), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) * 2, p.getY(i) * 2); return g; };
+const BARV = /* glsl */`
+  varying vec2 vP; varying vec3 vC, vW; varying float vK, vUp; varying vec2 vS;
+  void main() {
+    mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = modelMatrix * instanceMatrix;
+    #endif
+    vC = vec3(1.0, 0.0, 0.0);
+    #ifdef USE_INSTANCING_COLOR
+      vC = instanceColor;
+    #endif
+    vP = uv; vUp = 0.0; vK = 0.0; vS = vec2(length(m[0].xyz), length(m[1].xyz)); vec4 w = m * vec4(0.0, 0.0, 0.0, 1.0), v = viewMatrix * w; vW = w.xyz; float far = clamp(-v.z / 30.0, 0.9, 1.7); v.xy += position.xy * vS * far; vec4 a = projectionMatrix * v, b = projectionMatrix * vec4(v.xyz + normalize(-v.xyz) * 2.0, 1.0); a.z = b.z / b.w * a.w; gl_Position = a;
+  }`;
+export const barMat = () => mat(BARV, /* glsl */`
+    vec2 h = vS * 0.5, q = vP * h; float r = h.y * 0.92, d = length(max(abs(q) - h + r, 0.0)) - r, rim = h.y * 0.36, o = ed(d), in_ = ed(d + rim), x = (q.x + h.x - rim) / (2.0 * (h.x - rim)), beat = 0.5 + 0.5 * sin(uTime * 12.0);
+    float fill = step(x, vC.r), zone = step(x, vC.g), up = 0.82 + 0.3 * smoothstep(-0.5, 0.7, vP.y); vec3 gold = mix(vec3(1.0, 0.58, 0.04), vec3(1.0, 0.86, 0.34), vC.b * beat) * (1.0 + 0.35 * vC.b), wh = vec3(0.62, 0.86, 1.0), back = mix(vec3(0.05, 0.035, 0.12), vec3(0.3, 0.17, 0.02), zone);
+    vec3 c = mix(INK, mix(back, mix(wh, gold, zone) * up, fill), in_); float glow = vC.b * halo(d, 0.0) ; float lit = max(o, glow), cov = o;
+`);

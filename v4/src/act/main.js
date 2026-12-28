@@ -10,19 +10,19 @@ import { defineAll, slabGeo, guardGeo, guardHead, fistGeo, rockGeo, woodGeo } fr
 import { merge, plate } from '../engine/geo.js';
 import * as MK from '../engine/marks.js';
 import { World, C } from './world.js';
-import { ZONES } from './level.js';
+import { ZONES, GROWN } from './level.js';
 import { Foes, KIND } from './foes.js';
-import { Hero, metres } from './hero.js';
+import { Hero, metres, CD } from './hero.js';
 import { Guard as Boss } from './boss.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Guard, Full } from './guard.js';
-const { sin, cos, hypot, atan2, PI, min, max, abs } = Math, KEY = 'pop-sword-v4-act', $ = (id) => document.getElementById(id), num = (v, d) => (Number.isFinite(v) ? v : d);
+const { sin, cos, hypot, atan2, PI, min, max, abs } = Math, KEY = 'pop-sword-v4-act2', $ = (id) => document.getElementById(id), num = (v, d) => (Number.isFinite(v) ? v : d);
 // ———— 存档：坏了就当没有 ————
 const save = { data: { settings: { music: 0.7, sfx: 0.9 }, best: null, full: false, runs: 0 }, get d() { return this.data; }, put() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* 存不了就算了 */ } } };
 try { const o = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (o && typeof o === 'object') { save.data.settings = { music: num(o.settings?.music, 0.7), sfx: num(o.settings?.sfx, 0.9) }; save.data.full = !!o.full; save.data.runs = num(o.runs, 0); if (Number.isFinite(o.best?.time) && Number.isFinite(o.best?.max) && Number.isFinite(o.best?.stab)) save.data.best = o.best; } } catch { /* 坏档 */ }
 const G = globalThis.G = { bus: new Bus(), save, t: 0, stage: { def: {} }, director: null, ui: { u: 16 }, boss: null, play: null, stat: {}, aimHit: false, hold(s) { this.hs = max(this.hs ?? 0, s); }, slow(k, s) { this.sk = k; this.st = max(this.st ?? 0, s); } };
-const view = G.view = new View($('cv')); view.quality = 1; view.fit = () => {}; view.pad = { top: 0, low: 0 };
+const view = G.view = new View($('cv')); view.quality = 1; const fitAll = view.fit.bind(view); view.fit = () => {}; view.pad = { top: 0, low: 0 };
 const A = G.arch = new Archetypes(view.scene); defineAll(A); A.define('slab', slabGeo, { max: 4, cut: 0xffd84a }); for (const [n, g] of [['guard', guardGeo], ['ghead', guardHead], ['gfist', fistGeo]]) A.define(n, g, { max: 6, cut: 0xffd84a }); for (let i = 0; i < 3; i++) A.define('rock' + i, () => rockGeo(i * 7 + 1), { max: 6, cut: 0xd8cce8 }); A.define('wood', woodGeo, { max: 6, cut: 0xffe0a8 });
 const pts = (n, f) => Array.from({ length: n }, (_, i) => f(i)), star = (R, r) => pts(10, (i) => { const a = i / 10 * PI * 2, q = i & 1 ? r : R; return [sin(a) * q, cos(a) * q]; }), heart = pts(24, (i) => { const t = i / 24 * PI * 2; return [0.026 * 16 * sin(t) ** 3, 0.026 * (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))]; });
 A.define('dizzy', () => merge(pts(3, (i) => { const a = i / 3 * PI * 2; return { g: plate(star(0.2, 0.09), 0.07, 0.02), c: 0xffc52e, ct: 0xfff2a0, m: 'glow', p: [sin(a) * 0.52, 0, cos(a) * 0.52], r: [-0.5, a, 0], flat: true }; })), { max: 40, shadow: false });
@@ -33,16 +33,16 @@ G.play = { isle: null, s: null, vm: F.L, H, B: H.B, swing: null, prev: null };
 // 刺的那条道
 const lane = new THREE.InstancedMesh(MK.laneGeo(), MK.laneMat(), 1); lane.frustumCulled = false; lane.renderOrder = 4; lane.setColorAt(0, new THREE.Color(0xffffff)); view.scene.add(lane); const LM = new THREE.Matrix4(), LQ = new THREE.Quaternion(), LP = new THREE.Vector3(), LS = new THREE.Vector3(), LY = new THREE.Vector3(0, 1, 0), LC = new THREE.Color();
 
-const TIPS = { dizzy: '冒星星了，<b>刺</b>它，串上剑', hard: '它还没晕，刺不动。先<b>斩</b>晕它', full: '剑串满了，<b>放大招</b>', ult: '剑上有带本事的，<b>放</b>出去试试', snap: '挨打会掉剑尖那只，晕着的时候刺回来', grown: '放掉的越多，剑底子越长', stuck: '拳头卡住了，<b>刺</b>上去', fist: '拳头到手，<b>放大招</b>砸回它脸上' };
+const TIPS = { dizzy: '血条变金了，<b>刺</b>过去就能穿', hard: '血还多，刺不穿。先<b>斩</b>几下', cd: '<b>刺</b>还没好。砍中怪，好得更快', grow: '串够几只，剑就长一截，长了不缩', full: '剑串满了，<b>放大招</b>', ult: '剑上有带本事的，<b>放</b>出去试试', snap: '挨打会掉剑尖那只，晕着的时候刺回来', stuck: '拳头卡住了，<b>刺</b>上去', fist: '拳头到手，<b>放大招</b>砸回它脸上' };
 const game = G.game = {
   state: 'title', quiet: true, zone: 0, wave: -1, next: 0, card: true, told: new Set(), seq: null, bossIn: false,
   // ———— 一局 ————
   begin(from = 0) {
     this.look = 0; this.q = []; G.hs = G.st = 0; hud.mash(false); hud.tipT = 0.01;
-    F.clear(); G.debris.clear?.(); G.fx.clear(); W.load(from); this.told = new Set(); G.stat = { time: 0, max: 0, stab: 0, cut: 0, ult: 0, ults: 0, skewer: 0, hurt: 0 }; H.reset(from); this.zone = from; this.wave = -1; this.next = 0; this.bossIn = false; this.quiet = false; this.seq = null; this.done = new Set(); G.play.swing = null; this.put(); this.see(); this.state = 'play'; this.card = false; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music('meadow'); save.data.runs++; save.put(); this.cam(0, true); if (from >= ZONES.length) this.meet(); view.mood('day', 0.01);
+    F.clear(); G.debris.clear?.(); G.fx.clear(); W.load(from); this.told = new Set(); G.stat = { time: 0, max: 0, stab: 0, cut: 0, ult: 0, ults: 0, skewer: 0, hurt: 0 }; H.reset(GROWN[from] ?? 0); this.zone = from; this.wave = -1; this.next = 0; this.bossIn = false; this.quiet = false; this.seq = null; this.done = new Set(); G.play.swing = null; this.put(); this.see(); this.state = 'play'; this.card = false; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music('meadow'); save.data.runs++; save.put(); this.cam(0, true); if (from >= ZONES.length) this.meet(); view.mood('day', 0.01);
   },
   /** 站到这一段的起点 */
-  put() { const I = W.path; if (this.zone >= ZONES.length) { H.x = 0; H.z = W.arena.Z(11); } else { H.x = 0; H.z = I.Z(ZONES[this.zone].rows[1]) + (this.zone ? C * 0.6 : 0); } H.ox = undefined; H.a = H.B.a = PI; H.B.L = H.want; },
+  put() { const I = W.path; if (this.zone >= ZONES.length) { H.x = 0; H.z = W.arena.Z(W.arena.lv.h - 2); } else { H.x = 0; H.z = I.Z(ZONES[this.zone].rows[1]) + (this.zone ? C * 0.6 : 0); } H.ox = undefined; H.a = H.B.a = PI; H.B.L = H.want; },
   see() { const I = this.bossIn ? W.arena : W.path; G.play.isle = I; G.play.s = I.s; G.play.vm = F.L; },
   toggle() { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.press('resume'); },
   pause(note = '') { if (this.state !== 'play') return; this.state = 'pause'; this.card = true; G.inp.reset(); G.audio.duck(true); hud.pause(note, save.data.settings); },
@@ -54,11 +54,11 @@ const game = G.game = {
   retry() { const g = H.grown; this.look = 0; G.hs = G.st = 0; F.clear(); G.fx.clear(); if (G.boss && this.bossIn) G.boss.again(); H.reset(g); this.wave = -1; this.next = 0; this.put(); this.state = 'play'; this.card = false; this.quiet = false; this.seq = null; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.bossIn ? 'boss' : 'meadow'); this.cam(0, true); },
   fall() { G.slow(0.25, 0.9); G.audio.play('death'); G.audio.play('snap'); H.sw = H.st = null; this.seq = (function* () { let t = 0; while (t < 1.1) { t += yield; H.lie = min(1, t * 2.4); } G.audio.duck(true); game.state = 'dead'; game.card = true; G.inp.reset(); hud.dead(); })(); },
   // ———— 提示：头一回碰上才说一句 ————
-  tell(k) { if (this.told.has(k) || !TIPS[k]) return; this.told.add(k); this.q ??= []; this.q.push(TIPS[k]); },
+  tell(k) { if (k === 'full' && this.zone < 3) return; if (this.told.has(k) || !TIPS[k]) return; this.told.add(k); this.q ??= []; this.q.push(TIPS[k]); },
   did(k) { this.done?.add(k); },
   /** 底下那行"现在该干嘛"，只在头一段和关口出现 */
   goal() {
-    if (this.quiet || this.state !== 'play' || H.co) return ''; const t = G.inp.mode === 'touch', w = this.wallNow(); if (this.zone === 0 && !this.done.has('skewer')) return t ? '点<b>刺</b>，把果冻串上剑' : '光标指着果冻按<b>空格</b>，刺死的串上剑'; if (this.bossIn && G.boss?.awake) return ''; if (w && !F.alive && H.m >= w.need) return '剑够长了，<b>斩</b>开它'; if (w && H.full && H.m < w.need) return '串满了还不够长，<b>放大招</b>，剑会猛长一截'; if (this.zone === 3 && F.L.some((f) => f.calm === 2)) return '排成一队了，对着<b>刺</b>过去'; if (this.zone === 4 && !W.gate.open && this.wave >= 1) return H.pax.length ? '到石门跟前<b>放大招</b>，轰开它' : '串上怪，拿去轰石门'; return '';
+    if (this.quiet || this.state !== 'play' || H.co) return ''; const t = G.inp.mode === 'touch', w = this.wallNow(); if (this.zone === 0 && !this.done.has('skewer')) return F.L.some((f) => F.ripe(f)) ? (t ? '血条金了，点<b>刺</b>，一剑刺穿' : '血条金了，按空格<b>刺</b>穿它') : t ? '按住<b>斩</b>，先砍两下' : '按住左键<b>斩</b>，先砍两下'; if (this.bossIn && G.boss?.awake) return ''; if (w && !F.alive && H.m >= w.need) return '剑够长了，<b>斩</b>开它'; if (w && H.full && H.m < w.need) return '剑串满了，<b>放</b>出去，再接着串'; if (this.zone === 3 && F.L.some((f) => f.calm === 2)) return '排成一队了，对着<b>刺</b>过去'; if (this.zone === 4 && !W.gate.open && this.wave >= 1) return H.pax.length ? '到石门跟前<b>放大招</b>，轰开它' : '串上怪，拿去轰石门'; return '';
   },
   wallNow() { return W.walls.find((w) => !w.open && w.zone === this.zone); },
   /** 这会儿要对付的障碍，画块牌子 */
@@ -73,32 +73,39 @@ const game = G.game = {
   update(dt) {
     if (this.seq) { const r = this.seq.next(dt); if (r.done) this.seq = null; } if (this.state !== 'play') return; if (!this.quiet) G.stat.time += dt; if (this.q?.length && hud.tipT <= 0 && !H.co) hud.say(this.q.shift(), 2.8); if (this.quiet) return;
     if (!this.bossIn && this.zone < ZONES.length) { const Z = ZONES[this.zone], R = W.zoneRect(this.zone); F.max = Z.atk;
-      if (this.wave < 0) { if (H.z < R.z1 + (this.zone ? 1.2 : 9)) { this.wave = 0; if (Z.line) { const n = Z.line, I = W.path; for (let i = 0; i < n; i++) F.add('jelly', 0, I.Z(Z.rows[1]) - 2.6 - i * 1.02, { y: 7 + i * 0.8, calm: 2 }); } else { this.next = 0; this.spawn(Z.waves[0], R); } } }
+      if (this.wave < 0) { if (H.z < R.z1 + (this.zone ? 1.2 : 9)) { this.wave = 0; if (Z.line) { const n = Z.line, I = W.path; for (let i = 0; i < n; i++) F.add('jelly', 0, I.Z(Z.rows[1]) - 2.6 - i * 1.02, { y: 7 + i * 0.8, calm: 2, more: { hp: 4 } }); } else { this.next = 0; this.spawn(Z.waves[0], R); } } }
       else if (Z.line) { if (H.z < W.path.Z(Z.rows[0]) + 0.6) { this.zone++; this.wave = -1; } }
       else if (F.alive <= (Z.waves[this.wave]?.calm ? 1 : 3) && (this.next += dt) > 0.9) { const more = this.wave + 1 < Z.waves.length, w = this.wallNow(); if (more) { this.wave++; this.next = 0; this.spawn(Z.waves[this.wave], R); } else if (Z.gate ? !W.gate.open : w && H.m < w.need) { this.next = -0.4; this.spawn(Z.more[(this.extra = (this.extra ?? 0) + 1) % Z.more.length], R); } } }
-    if (W.gate.open && !this.bossIn && H.z < W.arena.Z(11) + 0.4) this.meet();
+    if (W.gate.open && !this.bossIn && H.z < W.arena.Z(W.arena.lv.h - 2) + 0.4) this.meet();
     for (const f of [...F.L]) if (f.d > 26 && f.z > H.z + 20 && f.st !== 'spawn') F.gone(f); if (this.bossIn && G.boss?.awake) { F.max = 2 + G.boss.phase; G.audio.setIntensity(1 - G.boss.hp / G.boss.max * 0.6); } else G.audio.setIntensity(clamp(F.alive / 14 + this.zone * 0.1, 0.1, 0.9));
   },
   haul() {
     this.quiet = true; this.zone = ZONES.length; hud.goal(''); W.build(); G.boss = new Boss(G, W.arena); H.inv = 9; view.mood('gold', 5); this.seq = (function* () { let t = 0; while (t < 0.7) t += yield; G.audio.play('haul'); G.audio.music('ferry'); t = 0; while (t < 1.7) { t += yield; W.haulTo(min(1, t / 1.7)); view.trauma = max(view.trauma, 0.16 * t); } W.docked(); G.slow(0.4, 0.2); t = 0; while (t < 0.7) t += yield; H.inv = 0.5; game.quiet = false; hud.say('往上走，门神在前面', 3); })();
   },
-  meet() { this.bossIn = true; this.quiet = true; W.leave(); this.see(); G.boss ??= new Boss(G, W.arena); G.audio.music('boss'); this.seq = (function* () { let t = 0; game.look = 1; while (t < 0.5) t += yield; G.audio.play('boss_growl', { i: 3 }); view.shake(0.9); G.boss.recoil = 1; t = 0; while (t < 1) t += yield; game.look = 0; G.boss.awake = true; G.boss.wait = 0.8; G.boss.next = 'spit'; game.quiet = false; })(); },
+  meet() { this.bossIn = true; this.quiet = true; W.leave(); this.see(); G.boss ??= new Boss(G, W.arena); this.af = null; G.audio.music('boss'); this.seq = (function* () { let t = 0; game.look = 1; while (t < 0.5) t += yield; G.audio.play('boss_growl', { i: 3 }); view.shake(0.9); G.boss.recoil = 1; t = 0; while (t < 1) t += yield; game.look = 0; G.boss.awake = true; G.boss.wait = 0.8; G.boss.next = 'spit'; game.quiet = false; })(); },
   // ———— 最后一剑：跳起来，狂点，剑疯长，刃朝下劈到底 ————
   finish() {
     this.quiet = true; G.slow(0.2, 0.5); G.audio.play('boss_growl', { i: 3 }); hud.goal(''); const b = G.boss, B = H.B; H.sw = H.st = null; H.pax = []; hud.sword(); H.busy = true; H.y = max(0, H.y); H.extra = []; H.inv = 99; H.co = (function* () {
       let t = 0; while (t < 0.45) t += yield; const x0 = H.x, z0 = H.z, tx = b.X, tz = b.Z + 9.5; G.audio.play('hero_big'); G.audio.play('leap'); t = 0; game.look = 2; const taps = G.inp.taps; while (t < 0.6) { t += yield; const k = smooth(min(1, t / 0.6)); H.x = x0 + (tx - x0) * k; H.z = z0 + (tz - z0) * k; H.y = 5.2 * ease.outCubic(k); H.a = B.a = PI; B.tilt = -1.45 * k; B.roll = PI / 2 * k; }
-      hud.mash(true); t = 0; let n = 0; const L0 = H.base; H.stretch = 0; while (t < 2.1) { const dt = yield; t += dt; const m = G.inp.taps - taps; if (m > n) { n = m; view.shake(0.18); H.blade.flash = 0.8; H.blade.pulse = 0; G.audio.play('blip', { n: min(16, n) }); G.audio.play('grow'); } H.stretch = min(17 - L0, t * 2.6 + n * 0.55); H.y = 5.2 + sin(t * 5) * 0.12; B.tilt = -1.45 + sin(t * 40) * 0.008 * t; for (let i = 0; i < 2; i++) G.fx.burst(H.x, H.y, H.z, { n: 1, colors: [0xffe27a, 0xffffff, 0x8ff0ff], r: 3, speed: [0.2, 1], up: [6, 16], size: [0.14, 0.3], life: [0.4, 0.7], shape: SH.streak, g: 0 }); view.trauma = max(view.trauma, 0.1 + t * 0.09); } hud.mash(false); G.stat.max = max(G.stat.max, metres(H.want)); G.audio.play('swing', { len: 20 }); G.audio.play('hero_swing'); t = 0; H.trail.clear(); H.trail.life = 0.5;
+      hud.mash(true); t = 0; let n = 0; const L0 = H.base; H.stretch = 0; while (t < 2.1) { const dt = yield; t += dt; const m = G.inp.taps - taps; if (m > n) { n = m; view.shake(0.18); H.blade.flash = 0.8; H.blade.pulse = 0; G.audio.play('blip', { n: min(16, n) }); G.audio.play('grow'); } H.stretch = min(14 - L0, t * 2.2 + n * 0.5); H.y = 5.2 + sin(t * 5) * 0.12; B.tilt = -1.45 + sin(t * 40) * 0.008 * t; for (let i = 0; i < 2; i++) G.fx.burst(H.x, H.y, H.z, { n: 1, colors: [0xffe27a, 0xffffff, 0x8ff0ff], r: 3, speed: [0.2, 1], up: [6, 16], size: [0.14, 0.3], life: [0.4, 0.7], shape: SH.streak, g: 0 }); view.trauma = max(view.trauma, 0.1 + t * 0.09); } hud.mash(false); G.stat.max = max(G.stat.max, metres(H.want)); G.audio.play('swing', { len: 20 }); G.audio.play('hero_swing'); t = 0; H.trail.clear(); H.trail.life = 0.5;
       while (t < 0.17) { const dt = yield; const a = B.tilt; t += dt; const k = min(1, t / 0.17), y0 = H.y; H.y = 5.2 * (1 - k * 0.92); B.tilt = -1.45 + 1.5 * ease.inQuad(k); for (let i = 1; i <= 4; i++) { const q = a + (B.tilt - a) * i / 4, y = y0 + (H.y - y0) * i / 4 + 0.8, r = (B.L + 0.4) * C; H.trail.glow = 0xffe27a; H.trail.add(H.x, y - sin(q) * 1.2, H.z - cos(q) * 1.2, H.x, max(0.1, y - sin(q) * r), H.z - cos(q) * r); } }
       G.hold(0.22); hud.flash(); view.shake(1); view.zoomPunch(0.16); G.fx.crash(b.X, b.Z, 0, 1, 3); b.shatter(); G.slow(0.22, 0.7); H.y = 0; t = 0; while (t < 0.5) t += yield; G.audio.play('winbig'); H.trail.life = 0.2; t = 0; while (t < 0.9) { t += yield; H.stretch = max(0, H.stretch - 0.4); B.tilt = damp(B.tilt, 0, 6, 0.016); B.roll = damp(B.roll, 0, 6, 0.016); } H.stretch = 0; B.tilt = B.roll = 0; G.audio.play('hero_yay'); t = 0; while (t < 0.6) t += yield; game.won();
     })();
   },
   won() { const S = G.stat, o = save.data.best, fresh = []; if (o) { if (S.time < o.time) fresh.push('最快'); if (S.max > o.max + 0.05) fresh.push('剑最长'); if (S.stab > o.stab) fresh.push('一剑串最多'); } save.data.best = { time: min(o?.time ?? 1e9, S.time), max: max(o?.max ?? 0, S.max), stab: max(o?.stab ?? 0, S.stab) }; save.put(); this.state = 'win'; this.card = true; this.look = 0; G.inp.reset(); G.audio.music('title'); hud.win(S, save.data.best, fresh); },
+  /** 打门神：镜头拉高钉住，整座场地连门神的头都框进来，人走到哪个角都看得见。屏幕转了、变了才重算 */
+  arenaCam() {
+    const w = innerWidth, h = innerHeight, t = G.inp.mode === 'touch', key = `${w} ${h} ${t}`; if (this.ak === key && this.af) return this.af; const I = W.arena, b = G.boss, ph = h > w * 1.2, keep = [view.want.clone(), view.wantD, view.box];
+    view.pad = ph ? { top: 128, low: t ? 236 : 70 } : { top: h < 480 ? 44 : 88, low: h < 480 ? 12 : 26 }; fitAll({ x0: I.X(1) - C * 0.4, x1: I.X(I.lv.w - 2) + C * 0.4, z0: b.Z, z1: I.Z(I.lv.h - 1) + C * 0.5, tall: [[b.X - 2.2, 6.4, b.Z - 1], [b.X + 2.2, 6.4, b.Z - 1]] });
+    this.ak = key; this.af = { x: view.want.x, z: view.want.z, D: view.wantD }; view.want.copy(keep[0]); view.wantD = keep[1]; view.box = keep[2]; return this.af;
+  },
   // ———— 镜头：跟着人，往剑尖和敌人那边让一点；剑越长退得越远 ————
   cam(dt, now) {
-    const asp = max(0.35, innerWidth / max(1, innerHeight)), tan = Math.tan(PI / 12), long = H.len, need = 16 + long * 0.85, base = clamp(24.5 + long * 0.66, 25, 42); let D = max(base, min(need, 19) / (2 * tan * asp) * 0.92), x = H.x, z = H.z - 1.2, k = 6; if (asp < 1) z -= 1; const v = view;
-    if (this.state === 'title') { const t = G.t * 0.1; x = sin(t) * 3; z = W.path.Z(24) + cos(t * 0.7) * 4; D = asp < 1 ? 74 : 46; k = 2; } else if (this.seq && !this.bossIn && this.quiet && G.boss) { x = 0; z = W.path.Z(1) - 6; D = max(46, 24 / (2 * tan * asp)); k = 3; } else if (this.look === 1) { x = 0; z = G.boss.Z + 4; D = max(30, 15 / (2 * tan * asp)); k = 4; } else if (this.look === 2) { x = G.boss.X; z = G.boss.Z + 7.5; D = max(38 + (H.stretch ?? 0) * 0.5, 17 / (2 * tan * asp)); k = 3.2; }
-    else if (this.bossIn && G.boss) { x = H.x * 0.62; z = (H.z - 1) * 0.56 + (G.boss.Z + 1) * 0.44 - 1.2; D = max(D, 36, 17.5 / (2 * tan * asp)); k = 4.5; } else { const a = H.B.a, q = H.co ? 0.1 : 0.14; x += sin(a) * long * q; z += cos(a) * long * q; }
-    if (H.co && this.look !== 2) D *= 1.1; v.k = k; v.want.set(x, 0, z); v.lead.x = v.lead.z = 0; v.wantD = D; if (now) { v.focus.copy(v.want); v.dist = D; } const hw = Math.ceil((v.dist * tan * asp + 4) / 4) * 4, hd = Math.ceil((v.dist * tan * 1.3 + 4) / 4) * 4, fx = v.focus.x, fz = v.focus.z; v.box = { x0: fx - min(hw, 16), x1: fx + min(hw, 16), z0: fz - hd, z1: fz + hd, tall: [[fx, this.bossIn || G.boss ? 7 : 4, fz]] };
+    const asp = max(0.35, innerWidth / max(1, innerHeight)), tan = Math.tan(PI / 12), long = H.len, need = 16 + long * 0.9, base = clamp(24.5 + long * 0.95, 26, 38); let D = max(base, min(need, 20) / (2 * tan * asp) * 0.92), x = H.x, z = H.z - 1.2, k = 6; if (asp < 1) z -= 1; const v = view;
+    if (this.state === 'title') { const t = G.t * 0.1; x = sin(t) * 3; z = W.path.Z(24) + cos(t * 0.7) * 4; D = asp < 1 ? 74 : 46; k = 2; } else if (this.seq && !this.bossIn && this.quiet && G.boss) { x = 0; z = W.path.Z(1) - 6; D = max(46, 24 / (2 * tan * asp)); k = 3; }
+    else if (this.bossIn && G.boss) { const f = this.arenaCam(); x = f.x; z = f.z; D = f.D; k = 4.5; if (this.look === 1) { z = z * 0.8 + (G.boss.Z + 3) * 0.2; D *= 0.86; } else if (this.look === 2) { D *= 1.12; z -= 1; } }
+    else { const a = H.B.a, q = H.co ? 0.1 : 0.16; x += sin(a) * long * q; z += cos(a) * long * q; }
+    if (H.co && !this.bossIn) D *= 1.08; v.k = k; v.want.set(x, 0, z); v.lead.x = v.lead.z = 0; v.wantD = D; if (now) { v.focus.copy(v.want); v.dist = D; } const hw = Math.ceil((v.dist * tan * asp + 4) / 4) * 4, hd = Math.ceil((v.dist * tan * 1.3 + 4) / 4) * 4, fx = v.focus.x, fz = v.focus.z; v.box = { x0: fx - min(hw, 16), x1: fx + min(hw, 16), z0: fz - hd, z1: fz + hd, tall: [[fx, this.bossIn || G.boss ? 7 : 4, fz]] };
   },
 };
 G.inp = new Input(G, $('cv')); hud.bind(G.inp); G.full = new Full(G); G.guard = new Guard(G);

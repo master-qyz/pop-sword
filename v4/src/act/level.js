@@ -58,17 +58,17 @@ export const ARENA = { biome: 'ruins', mood: 'gold', id: 0, rows: [
   ' ........... ',
   ' ........... ',
   ' ........... ',
-  ' ........... ',
-  ' ........... ',
   '  .........  ',
   '    .....    ',
   '      .      ',
 ] };
-/** 每段：哪几行、几个能同时出手、一波波来谁。wall 是这段尽头的障碍：第几行、剑要多少米 */
+/** 每段：哪几行、几个能同时出手、一波波来谁。wall 是这段尽头的障碍：第几行、剑要多少米；more 是清完了剑还不够长时接着补的 */
 export const ZONES = [
-  { rows: [40, 45], atk: 1, wall: { row: 38, need: 4 }, waves: [{ jelly: 5, calm: 1 }, { jelly: 6 }], more: [{ jelly: 5 }] },
-  { rows: [31, 36], atk: 3, wall: { row: 29, need: 9 }, waves: [{ jelly: 7 }, { jelly: 6, boar: 1 }, { jelly: 8, boar: 2 }], more: [{ jelly: 7, boar: 1 }, { jelly: 8 }] },
-  { rows: [20, 27], atk: 4, wall: { row: 18, need: 14 }, waves: [{ jelly: 8, frog: 1 }, { jelly: 8, fire: 1 }, { jelly: 9, boar: 1, frog: 1 }, { jelly: 9, frog: 1, fire: 1 }], more: [{ jelly: 9, boar: 1 }, { jelly: 9, frog: 1 }, { jelly: 9, fire: 1 }] },
+  { rows: [40, 45], atk: 1, wall: { row: 38, need: 3.2 }, waves: [{ jelly: 5, calm: 1 }, { jelly: 6 }], more: [{ jelly: 5 }] },
+  { rows: [31, 36], atk: 2, wall: { row: 29, need: 5 }, waves: [{ jelly: 7 }, { jelly: 7, boar: 1 }, { jelly: 8, boar: 1 }], more: [{ jelly: 6, boar: 1 }, { jelly: 8 }] },
+  { rows: [20, 27], atk: 3, wall: { row: 18, need: 6.8 }, waves: [{ jelly: 8, frog: 1 }, { jelly: 8, fire: 1 }, { jelly: 9, boar: 1, frog: 1 }], more: [{ jelly: 8, boar: 1 }, { jelly: 8, frog: 1 }, { jelly: 8, fire: 1 }] },
   { rows: [11, 16], atk: 1, line: 9, waves: [] },
-  { rows: [2, 9], atk: 5, gate: 30, waves: [{ jelly: 12, boar: 1 }, { jelly: 11, frog: 1, fire: 1 }, { jelly: 12, boar: 2, fire: 1 }, { jelly: 12, frog: 2 }], more: [{ jelly: 12, boar: 1, fire: 1 }, { jelly: 13, frog: 2 }, { jelly: 12, boar: 2 }] },
+  { rows: [2, 9], atk: 4, gate: 26, waves: [{ jelly: 10, boar: 1 }, { jelly: 9, frog: 1, fire: 1 }, { jelly: 10, boar: 2 }], more: [{ jelly: 10, boar: 1, fire: 1 }, { jelly: 10, frog: 2 }, { jelly: 10, boar: 2 }] },
 ];
+/** 直接从第几段开打时（试玩用），剑已经长了几截 */
+export const GROWN = [0, 2, 6, 10, 11, 13];

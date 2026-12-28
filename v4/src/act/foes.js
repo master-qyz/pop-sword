@@ -5,13 +5,13 @@ import { SH } from '../engine/fx.js';
 import * as MK from '../engine/marks.js';
 import { TINT, MID } from '../models.js';
 const { sin, cos, hypot, atan2, PI } = Math, D2 = new THREE.Matrix4(), PV = new THREE.Vector3(), QT = new THREE.Quaternion(), SV = new THREE.Vector3(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), UP = new THREE.Vector3(0, 1, 0), CL = new THREE.Color();
-/** hp 几下倒，r 多胖，sp 跑多快，s 画多大，low 血剩这么多就晕 */
-export const KIND = { jelly: { hp: 2, r: 0.55, sp: 3.5, s: 0.92, low: 1, small: true }, boar: { hp: 10, r: 0.85, sp: 2.6, s: 1.3, low: 3 }, frog: { hp: 9, r: 0.75, sp: 0, s: 1.3, low: 3 }, fire: { hp: 8, r: 0.65, sp: 2, s: 1.25, low: 2 }, fist: { hp: 99, r: 1.6, sp: 0, s: 1, low: 0 } };
+/** hp 多少血（一刀 2，一刺 5），r 多胖，sp 跑多快，s 画多大，low 血剩这么多一刺就穿 */
+export const KIND = { jelly: { hp: 8, r: 0.55, sp: 3.5, s: 0.92, low: 5, small: true }, boar: { hp: 20, r: 0.85, sp: 2.6, s: 1.3, low: 5 }, frog: { hp: 16, r: 0.75, sp: 0, s: 1.3, low: 5 }, fire: { hp: 14, r: 0.65, sp: 2, s: 1.25, low: 5 }, fist: { hp: 99, r: 1.6, sp: 0, s: 1, low: 0 } };
 export const ICON = { jelly: 'jelly_d', boar: 'boar_d', frog: 'frog_d', fire: 'fire_d', fist: null };
 export const voice = (G, k, d, o = {}) => { if (k !== 'fist') G.audio.play('voice', { k, do: d, ...o }); };
 
 export class Foes {
-  constructor(G) { this.G = G; this.L = []; this.drops = []; this.max = 2; this.kills = 0; const mk = (geo, n, ord, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = ord; m.count = 0; m.setColorAt(0, CL); G.view.scene.add(m); return m; }; this.rings = mk(MK.haloGeo(), 40, 5, MK.haloMat()); this.t = 0; }
+  constructor(G) { this.G = G; this.L = []; this.drops = []; this.max = 2; this.kills = 0; const mk = (geo, n, ord, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = ord; m.count = 0; m.setColorAt(0, CL); G.view.scene.add(m); return m; }; this.rings = mk(MK.haloGeo(), 40, 5, MK.haloMat()); this.bars = mk(MK.barGeo(), 60, 9, MK.barMat()); this.t = 0; }
   clear() { for (const f of this.L) this.drop(f); this.L = []; this.drops = []; }
   /** 出来：从天上掉下来，或者从边上蹦进来 */
   add(k, x, z, o = {}) { const K = KIND[k], f = { k, K, x, z, y: o.y ?? rand(9, 13), vx: 0, vz: 0, vy: 0, a: rand(6), hp: K.hp, st: o.st ?? 'spawn', t: 0, wait: rand(0.4, 1.3), ph: rand(6), sq: 1, fl: 0, burn: 0, dz: 0, calm: o.calm, hop: rand(1), ...o.more }; this.L.push(f); return f; }
@@ -19,13 +19,13 @@ export class Foes {
   drop(f) { if (f.warn) { f.warn.cancelled = true; f.warn = null; } }
   gone(f) { this.drop(f); const i = this.L.indexOf(f); if (i >= 0) this.L.splice(i, 1); }
   /** 现在刺它能不能串上 */
-  ripe(f) { return f.st !== 'spawn' && f.y < 2.4 && (f.K.small || f.st === 'dizzy' || (f.st === 'air' && f.hp <= f.K.low)); }
+  ripe(f) { return f.st !== 'spawn' && f.y < 2.4 && f.hp <= f.K.low; }
   /** 挨一下。ang 往哪边飞，pow 飞多远 */
   hurt(f, dmg, ang, pow, o = {}) {
-    const { G } = this; if (f.st === 'spawn' && f.y > 3) return false; f.fl = 1; f.sq = 0.7; f.calm = false; const was = f.hp; f.hp -= dmg; if (o.fire) f.burn = 2.4;
+    const { G } = this; if (f.st === 'spawn' && f.y > 3) return false; f.fl = 1; f.sq = 0.7; f.calm = false; const was = f.hp; if (was <= f.K.low && o.how === 'slash') dmg *= 0.5; f.hp -= dmg; if (o.how === 'burn') f.hp = Math.max(1, f.hp); if (o.fire) f.burn = 2.4;
     if (o.kill && f.K.small) f.hp = 0; if (o.kill && !f.K.small) f.hp = Math.max(f.st === 'dizzy' && !o.keep ? 0 : 1, Math.min(f.hp, 1));
     if (f.hp <= 0) { this.die(f, ang, o); return true; }
-    if (f.hp <= f.K.low) { const fresh = was > f.K.low; if (fresh || f.st === 'dizzy' || o.kill) { this.drop(f); f.dz = Math.max(f.dz, fresh || o.kill ? (f.K.small ? 2.4 : 3.6) : 1.2); this.fling(f, ang, pow, true); if (fresh) { voice(G, f.k, 'cut'); if (!f.K.small) { G.audio.play('ready', { v: 0.6 }); G.fx.ring(f.x, f.z, 2.4, { color: 0xffe27a, life: 0.4, width: 0.3 }); G.game.tell('dizzy'); } } return true; } }
+    if (f.hp <= f.K.low) { const fresh = was > f.K.low; { this.drop(f); f.dz = Math.max(f.dz, fresh || o.kill ? (f.K.small ? 2.2 : 3.6) : 0.9); this.fling(f, ang, pow, true); if (fresh) { voice(G, f.k, 'cut'); if (!f.K.small) { G.audio.play('ready', { v: 0.6 }); G.fx.ring(f.x, f.z, 2.4, { color: 0xffe27a, life: 0.4, width: 0.3 }); } if (fresh) G.game.tell('dizzy'); } return true; } }
     if (f.K.small) this.fling(f, ang, pow, false); else { f.vx += sin(ang) * 3; f.vz += cos(ang) * 3; } return true;
   }
   fling(f, ang, pow, dizzy) { const T = 0.42; f.st = 'air'; f.t = 0; f.vx = sin(ang) * pow / T; f.vz = cos(ang) * pow / T; f.vy = 5.6 * (f.K.small ? 1 : 0.7); f.dizzy = dizzy; f.y = Math.max(f.y, 0.05); f.spin = rand(-9, 9) * (f.K.small ? 1 : 0.3); }
@@ -48,7 +48,7 @@ export class Foes {
       if (f.st === 'spawn') { f.vy -= 34 * dt; f.y += f.vy * dt; if (f.y <= 0) { f.y = 0; f.vy = 0; f.st = 'go'; f.t = 0; f.sq = 0.55; G.fx.dust(f.x, 0.1, f.z, 3, 0.4); if (!K.small) { G.view.shake(0.12); G.audio.play('thud', { vol: 0.8 }); } } continue; }
       if (f.st === 'air') { f.vy -= 27 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; if (W.clamp(f, K.r * 0.6)) { f.vx *= -0.3; f.vz *= -0.3; } if (f.y <= 0 && f.vy < 0) { f.y = 0; f.sq = 0.6; if (f.dizzy) { f.st = 'dizzy'; f.t = 0; f.vx *= 0.3; f.vz *= 0.3; } else { f.st = 'tired'; f.t = 0; f.rest = 0.25; } } continue; }
       f.x += f.vx * dt; f.z += f.vz * dt; const q = Math.exp(-7 * dt); if (f.st !== 'act') { f.vx *= q; f.vz *= q; }
-      if (f.st === 'dizzy') { f.dz -= dt; if (f.dz <= 0) { f.st = 'go'; f.t = 0; f.hp = Math.max(f.hp, K.low + 1); f.wait = 0.6; } W.clamp(f, K.r * 0.7); continue; }
+      if (f.st === 'dizzy') { f.dz -= dt; if (f.dz <= 0) { f.st = 'go'; f.t = 0; f.wait = 0.5; } W.clamp(f, K.r * 0.7); continue; }
       if (f.st === 'tired') { if (f.t > (f.rest ?? 1)) { f.st = 'go'; f.t = 0; f.wait = rand(0.3, 1); } W.clamp(f, K.r * 0.7); continue; }
       if (H.dead || G.game.quiet) { this.mill(f, dt, d, to); W.clamp(f, K.r * 0.7); continue; }
       const can = act < this.max && !H.busy && f.t > f.wait && !f.calm && this.seen(f, O);
@@ -88,10 +88,12 @@ export class Foes {
   mat(f, k = 1) { const s = f.K.s * k * (f.big ?? 1), w = f.st === 'dizzy' ? sin(this.t * 7 + f.ph) * 0.2 : 0; PV.set(f.x, f.y, f.z); QT.setFromEuler(EU.set(f.st === 'air' ? f.t * (f.spin ?? 0) * 0.4 : w * 0.5, f.a, w)); const b = f.sq + sin(this.t * (f.k === 'jelly' ? 3 : 5) + f.ph) * 0.05; SV.set(s * (1.5 - b * 0.5), s * b, s * (1.5 - b * 0.5)); return D2.compose(PV, QT, SV); }
   /** 画。aim：现在刺下去会串上的那几只，一闪一闪发白 */
   draw(dt, aim) {
-    const { G } = this, A = G.arch, t = this.t; let n = 0; const ring = (x, z, r, c) => { if (n >= 40) return; PV.set(x, 0.07, z); QT.identity(); SV.set(r, 1, r); this.rings.setMatrixAt(n, D2.compose(PV, QT, SV)); this.rings.setColorAt(n++, CL.set(c)); };
+    const { G } = this, A = G.arch, t = this.t; let n = 0, nb = 0; const ring = (x, z, r, c) => { if (n >= 40) return; PV.set(x, 0.07, z); QT.identity(); SV.set(r, 1, r); this.rings.setMatrixAt(n, D2.compose(PV, QT, SV)); this.rings.setColorAt(n++, CL.set(c)); };
     for (const f of this.L) { const lit = aim?.has(f) ? 0.32 + 0.2 * sin(t * 16) : 0, red = f.st === 'wind' ? 0.18 + 0.14 * sin(f.t * 30) : 0; A.get(f.k).dyn.push(this.mat(f), null, Math.max(f.fl * 0.8, lit, red)); if (f.k === 'fire') this.flame(f.x, f.y + 0.55, f.z, f.a, f, dt, f.K.s);
       if (!f.K.small && f.st !== 'spawn' && f.y < 1) ring(f.x, f.z, f.st === 'dizzy' ? 1.75 + 0.12 * sin(t * 9) : 1.45, f.st === 'dizzy' ? 0xffd84a : TINT[f.k]);
       if (f.st === 'dizzy' || (f.st === 'air' && f.dizzy)) this.stars(f.x, f.y + (f.K.small ? 1.25 : 2.1), f.z, f.K.small ? 0.8 : 1.35, f.ph); }
+    // 血条：砍过的才有。左边金的那段是一刺能扎掉的，血退到金段里就刺得穿
+    for (const f of this.L) { if (nb >= 60 || f.st === 'spawn' || f.k === 'fist' || (f.hp >= f.K.hp && f.K.small)) continue; const w = f.K.small ? 1.25 : 2.1; f.show = (f.show ?? f.hp) + (f.hp - (f.show ?? f.hp)) * Math.min(1, dt * 14); PV.set(f.x, f.y + (f.K.small ? 1.62 : 2.75), f.z); QT.identity(); SV.set(w, f.K.small ? 0.26 : 0.32, 1); this.bars.setMatrixAt(nb, D2.compose(PV, QT, SV)); this.bars.setColorAt(nb++, CL.setRGB(Math.max(0, f.show / f.K.hp), f.K.low / f.K.hp, this.ripe(f) ? 1 : 0, THREE.LinearSRGBColorSpace)); } this.bars.count = nb; this.bars.instanceMatrix.needsUpdate = true; if (this.bars.instanceColor) this.bars.instanceColor.needsUpdate = true;
     for (const p of this.drops) { PV.set(p.x, p.y + 0.12 * sin(t * 4), p.z); QT.setFromAxisAngle(UP, t * 2); SV.setScalar(1); A.get('heart').dyn.push(D2.compose(PV, QT, SV), null, 0); }
     this.rings.count = n; this.rings.instanceMatrix.needsUpdate = true; if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
   }
