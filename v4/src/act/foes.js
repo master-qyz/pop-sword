@@ -54,6 +54,8 @@ export class Foes {
       const can = act < this.max && !H.busy && f.t > f.wait && !f.calm && this.seen(f, O);
       if (this[f.k]) this[f.k](f, dt, d, to, can, () => { act++; }); W.clamp(f, K.r * 0.7);
     }
+    // 别叠在勇者身上，看不清人
+    if (!H.st && !H.co && !H.dead) for (const f of L) { if (f.y > 1 || f.st === 'act' || f.st === 'spawn' || f.st === 'air') continue; const dx = f.x - H.x, dz = f.z - H.z, d = hypot(dx, dz), r = f.K.r + 0.42; if (d < r && d > 0.001) { const p = (r - d) / d * Math.min(1, dt * 14); f.x += dx * p; f.z += dz * p; W.clamp(f, f.K.r * 0.6); } }
     // 别挤成一坨
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.y > 1 || b.y > 1) continue; const dx = b.x - a.x, dz = b.z - a.z, r = (a.K.r + b.K.r) * 0.92, d = hypot(dx, dz); if (d < r && d > 0.001) { const p = (r - d) / d * 0.5 * Math.min(1, dt * 12), ka = a.K.small || !b.K.small ? 1 : 0.2, kb = b.K.small || !a.K.small ? 1 : 0.2; a.x -= dx * p * ka; a.z -= dz * p * ka; b.x += dx * p * kb; b.z += dz * p * kb; } }
     for (const p of [...this.drops]) { p.t += dt; p.vy -= 20 * dt; p.y = Math.max(0.35, p.y + p.vy * dt); if (p.y <= 0.35) p.vy = p.vy < -3 ? -p.vy * 0.4 : 0; const dx = H.x - p.x, dz = H.z - p.z, d = hypot(dx, dz); if (p.t > 0.4 && d < 4.5) { p.x += dx / d * dt * 11; p.z += dz / d * dt * 11; } if (d < 0.9 && p.t > 0.3) { this.drops.splice(this.drops.indexOf(p), 1); H.heal(1); } }
