@@ -21,17 +21,20 @@ export class World {
   stage(def, bar) { this.clear(); const { G } = this, lv = parse(def), I = (this.path = new Island(G, lv, { x: 0, z: 0 })); I.s = lv.start.slice(); I.now = I.s; this.isles = [I]; this.none(); if (bar !== undefined) this.bar = I.Z(bar) + C * 0.5; return I; }
   /** 没有岛，只有一块能走的长方形（滑雪：人待在框里，地往后跑） */
   flat(box) { this.clear(); this.none(); this.box = box; }
+  /** 没有岛，场子是什么形状由关卡说了算（冰湖）。a：{ walk(x, z), clamp(o, r) } */
+  rink(a) { this.clear(); this.none(); this.area = a; }
   none() { this.walls = []; this.gate = { open: true, x: 0, z: -9999, hp: 0, max: 1 }; }
-  clear() { this.bar = this.box = undefined; this.pads = null; this.path?.dispose(); this.arena?.dispose(); this.path = this.arena = null; this.isles = []; this.sink = undefined; this.G.boss?.dispose(); this.G.boss = null; }
+  clear() { this.bar = this.box = this.area = undefined; this.pads = null; this.path?.dispose(); this.arena?.dispose(); this.path = this.arena = null; this.isles = []; this.sink = undefined; this.G.boss?.dispose(); this.G.boss = null; }
   zoneRect(k) { const [a, b] = ZONES[k].rows, I = this.path; return { x0: -8 * C, x1: 8 * C, z0: I.Z(a) - C / 2, z1: I.Z(b) + C / 2 }; }
   cell(x, z) { for (const I of this.isles) { if (I.off.z) continue; const cx = Math.round((x - I.X(0)) / C), cy = Math.round((z - I.Z(0)) / C); if (cx < 0 || cy < 0 || cx >= I.lv.w || cy >= I.lv.h) continue; const t = terr(I.lv, I.s, cx, cy); if (t !== T.void) return t; } return T.void; }
-  walk(x, z) { const b = this.box; if (b) return x - (b.mid?.(z) ?? 0) > b.x0 && x - (b.mid?.(z) ?? 0) < b.x1 && z > b.z0 && z < b.z1; if (this.pads && this.pads.some((p) => p.up && Math.hypot(x - p.x, z - p.z) < p.r - 0.15)) return true; return !(z < this.bar) && this.cell(x, z) === T.land; }
+  walk(x, z) { if (this.area) return this.area.walk(x, z); const b = this.box; if (b) return x - (b.mid?.(z) ?? 0) > b.x0 && x - (b.mid?.(z) ?? 0) < b.x1 && z > b.z0 && z < b.z1; if (this.pads && this.pads.some((p) => p.up && Math.hypot(x - p.x, z - p.z) < p.r - 0.15)) return true; return !(z < this.bar) && this.cell(x, z) === T.land; }
   /** 蛙塘：脚下是荷叶或者岸 */
   dry(x, z, m = 0.3) { return this.pads.some((p) => p.up && Math.hypot(x - p.x, z - p.z) < p.r - 0.15) || (this.cell(x - m, z) === T.land && this.cell(x + m, z) === T.land && this.cell(x, z - m) === T.land && this.cell(x, z + m) === T.land); }
   /** 离哪片荷叶、哪段岸最近，就挪到哪儿 */
   shore(o) { let b = null, bd = 1e9; const tr = (x, z) => { const d = Math.hypot(x - o.x, z - o.z); if (d < bd) { bd = d; b = [x, z]; } }; for (const p of this.pads) if (p.up) { const d = Math.hypot(o.x - p.x, o.z - p.z) || 1, k = Math.min(1, (p.r - 0.3) / d); tr(p.x + (o.x - p.x) * k, p.z + (o.z - p.z) * k); } if (o.ox !== undefined) for (const [x, z] of [[o.ox, o.z], [o.x, o.oz], [o.ox, o.oz]]) if (this.dry(x, z)) tr(x, z); return [b, bd]; }
   /** 一个圆别进墙、别掉下去。碰着了回 true */
   clamp(o, r) {
+    if (this.area) return this.area.clamp(o, r);
     if (this.pads) { let hit = false; if (!this.dry(o.x, o.z)) { const [b] = this.shore(o); if (b) { o.x = b[0]; o.z = b[1]; } hit = true; } o.ox = o.x; o.oz = o.z; return hit; }
     if (this.box) { const b = this.box, m = b.mid?.(o.z) ?? 0, x = clamp(o.x, m + b.x0 + r, m + b.x1 - r), far = o === this.G.hero ? 0 : 26, z = clamp(o.z, b.z0 + r - far, b.z1 - r + far * 0.2), hit = x !== o.x; o.x = x; o.z = z; return hit; }
     let hit = false; if (!this.walk(o.x, o.z) && o.ox !== undefined && this.walk(o.ox, o.oz)) { if (this.walk(o.x, o.oz)) o.z = o.oz; else if (this.walk(o.ox, o.z)) o.x = o.ox; else { o.x = o.ox; o.z = o.oz; } hit = true; } // 贴着边滑，别粘住

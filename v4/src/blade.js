@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { outlineMat, toonMesh } from './engine/toon.js';
 import { gfxUniforms, lamps } from './engine/light.js';
 import { cast, at } from './cast.js';
+import { ease } from './engine/util.js';
 const Z0 = 0.3, TIP = 0.62, MAXR = 24;
 /** 模型里剑尖朝上、宝石朝前；游戏里剑躺着，剑尖朝 +z、宝石朝天 */
 const lay = (g) => { for (const k of ['position', 'normal', 'aSmooth']) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++) a.setXYZ(i, -a.getX(i), a.getZ(i), a.getY(i)); } g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
@@ -52,12 +53,15 @@ export class Blade {
       if (this.len && len > this.len + 0.001) { const q = this.mat.uniforms.uNew.value; if (this.time - (this.grew ?? -9) > 0.05) q.x = this.len + 0.36; q.y = 1; this.grew = this.time; } this.len = len; const K = kit(), L = len + 0.42, wk = (0.118 + len * 0.002) / K.W, tip = Math.min(TIP, (L - Z0) * 0.7), zt = L - tip, p = this.pos.array, n = this.nor.array, s = this.smo.array, u = this.uz.array; let o = 0, R = 0;
       const put = (g, z, sz, band) => { const P = g.attributes.position.array, Q = g.attributes.normal.array, S = g.attributes.aSmooth.array; for (let i = 0; i < P.length; i += 3, o += 3) { p[o] = P[i] * wk; p[o + 1] = P[i + 1] * wk; p[o + 2] = z + P[i + 2] * sz; n[o] = Q[i]; n[o + 1] = Q[i + 1]; n[o + 2] = Q[i + 2]; s[o] = S[i]; s[o + 1] = S[i + 1]; s[o + 2] = S[i + 2]; u[o] = band ? P[i] / K.ring.boundingBox.max.x : K.u(P[i]); u[o + 1] = p[o + 2]; u[o + 2] = band; } };
       put(K.seg, Z0, zt - Z0, 0); put(K.tip, zt, tip / K.tip.boundingBox.max.z, 0); for (let k = 1; k + 0.59 < zt && k <= MAXR; k++, R++) put(K.ring, k + 0.5, 1, 1);
-      this.geo.setDrawRange(0, this.nb + R * this.nr); for (const a of [this.pos, this.nor, this.smo, this.uz]) { a.clearUpdateRanges(); a.addUpdateRange(0, o); a.needsUpdate = true; } this.mat.uniforms.uL.value = L; let t = 0; TIER.forEach((q, i) => { if (len >= q[0] - 0.01) t = i; }); if (t !== this.ti) { this.ti = t; this.t = TIER[t]; const m = this.mat.uniforms, q = this.t; m.uE.value.set(q[1]); m.uF.value.set(q[2]); m.uD.value.set(q[3]); m.uG.value.set(q[4]); m.uT.value = t; }
+      this.geo.setDrawRange(0, this.nb + R * this.nr); for (const a of [this.pos, this.nor, this.smo, this.uz]) { a.clearUpdateRanges(); a.addUpdateRange(0, o); a.needsUpdate = true; } this.mat.uniforms.uL.value = L; let t = 0; TIER.forEach((q, i) => { if (len >= q[0] - 0.01) t = i; }); if (t !== this.ti || this.dye) { this.dye = false; this.ti = t; this.t = this.form?.tint ? [0, ...this.form.tint] : TIER[t]; const m = this.mat.uniforms, q = this.t; m.uE.value.set(q[1]); m.uF.value.set(q[2]); m.uD.value.set(q[3]); m.uG.value.set(q[4]); m.uT.value = t; }
       this.hilt.scale.setScalar(1 + (len - 1) * 0.03); }
     this.hilt.position.z = this.C * 0.33 + off;
   }
+  /** 换个样子（见 act/lv/forms.js）。不给就变回来 */
+  wear(f = null) { if (f === this.form) return; if (this.cap) { this.roll.remove(this.cap); this.cap.geometry.dispose(); this.cap = null; } this.form = f; this.dye = true; this.ck = 0; this.cf = 1; if (f?.tip) { this.cap = toonMesh(f.tip()); this.cap.scale.setScalar(0.01); this.roll.add(this.cap); } const l = this.len; this.len = undefined; this.shape(l); }
   update(dt) {
-    this.time += dt;     this.flash = Math.max(0, this.flash - dt * 6); this.pulse += dt * 5.4; this.mat.uniforms.uW.value = this.flash * 0.5; const nw = this.mat.uniforms.uNew.value; nw.y = Math.max(0, nw.y - dt * 4); this.mat.uniforms.uP.value = this.pulse; const a = this.group.rotation.y, p = this.group.position; for (const h of this.hands) h.rotation.y = a;
+    this.time += dt; if (this.cap) { this.ck = Math.min(1, this.ck + dt * 3.4); const k = ease.outBack(this.ck) * (this.cs ?? 1); this.cf += ((this.side ?? 1) - this.cf) * Math.min(1, dt * 22); this.cap.scale.set(k * (this.form.flip ? this.cf : 1), k, k); this.cap.position.z = this.C * (this.len + 0.42); }
+    this.flash = Math.max(0, this.flash - dt * 6); this.pulse += dt * 5.4; this.mat.uniforms.uW.value = this.flash * 0.5; const nw = this.mat.uniforms.uNew.value; nw.y = Math.max(0, nw.y - dt * 4); this.mat.uniforms.uP.value = this.pulse; const a = this.group.rotation.y, p = this.group.position; for (const h of this.hands) h.rotation.y = a;
     const k = Math.max(this.flash * 0.28, this.ti > 1 ? 0.05 * this.ti : 0); if (k > 0.02) { const r = this.len * this.C * 0.6; lamps.push({ x: p.x + Math.sin(a) * r, y: p.y + 0.5, z: p.z + Math.cos(a) * r, color: this.flash > 0.02 ? 0xffe6b0 : this.t[4], r: 3 + this.len * (this.flash > 0.02 ? 1 : 0.35), k }); }
   }
 }

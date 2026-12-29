@@ -4,7 +4,7 @@ import { btn, dot, heart, hilt, ic, key, mini, mon, pad, panel, preload, star } 
 import { C } from '../island.js';
 import { CD, cost, TOP } from './hero.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
-const NAME = { boar: '野猪冲', frog: '弹簧跳', fist: '飞拳', jelly: '剑浪', fire: '带火' };
+const NAME = { boar: '野猪冲', frog: '弹簧跳', fist: '飞拳', jelly: '剑浪', fire: '带火', ice: '带冰' };
 /** 提示里的 <b>斩</b><b>刺</b><b>放</b> 垫上各自按钮的颜色，看字就知道按哪个 */
 const tint = (t) => t.replace(/<b>(斩|刺|放)/g, (_, k) => `<b class="${{ 斩: 'k1', 刺: 'k2', 放: 'k3' }[k]}">${k}`);
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -42,7 +42,7 @@ export class Hud {
   wait() { for (const e of [this.stabEl, this.ks]) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } }
   flash() { this.blink.classList.remove('on'); void this.blink.offsetWidth; this.blink.classList.add('on'); }
   /** 大招横幅：谁几只，一眼看完 */
-  banner(seq, jelly, fire) { const L = seq.map((s) => [s.k, s.n]); if (jelly > 0 || !L.length) L.push(['jelly', jelly]); if (fire) L.push(['fire', fire]); this.ban.innerHTML = L.map(([k, n]) => `<span>${mon(k)}<b>${NAME[k]}</b>${n > 1 ? `<u>×${n}</u>` : ''}</span>`).join('<i></i>'); this.ban.classList.remove('on'); void this.ban.offsetWidth; this.ban.classList.add('on'); this.banT = 1.5; }
+  banner(seq, jelly, fire, cold) { const L = seq.map((s) => [s.k, s.n]); if (jelly > 0 || !L.length) L.push(['jelly', jelly]); if (fire) L.push(['fire', fire]); if (cold) L.push(['ice', cold]); this.ban.innerHTML = L.map(([k, n]) => `<span>${mon(k)}<b>${NAME[k]}</b>${n > 1 ? `<u>×${n}</u>` : ''}</span>`).join('<i></i>'); this.ban.classList.remove('on'); void this.ban.offsetWidth; this.ban.classList.add('on'); this.banT = 1.5; }
   say(t, secs = 3.2) { this.tipEl.innerHTML = `<span class="sl">${tint(t)}</span>`; this.tipEl.classList.add('on'); this.tipT = secs; }
   goal(t) { if (this.gt === t) return; this.gt = t; this.goalEl.innerHTML = t ? `<span class="sl">${tint(t)}</span>` : ''; this.goalEl.classList.toggle('on', !!t); }
   frame(dt) {

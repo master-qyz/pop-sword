@@ -21,11 +21,11 @@ const mouth = (y, z, n, w, d, th = 0.02, c = 0x3a1230) => { const l = pad([0, y,
 const blush = (x, y, z, n, w, c = 0xff7fa8) => [1, -1].map((k) => ({ g: lens(10, 3), c, m: { k: 'skin', ink: 0 }, p: [k * x, y, z], r: face([k * n[0], n[1], n[2]]), s: [w, w * 0.6, w * 0.22] }));
 
 /** 颜色：格子、圈、图标都用它 */
-export const TINT = { jelly: 0x3f9bff, ice: 0x8ff0ff, ghost: 0xb79bff, boar: 0x5a7bf0, fire: 0xff8a2a, frog: 0x4fd05a, limp: 0xff7ab8, blade: 0xffffff };
+export const TINT = { jelly: 0x3f9bff, ice: 0x8ff0ff, iceking: 0x8ff0ff, ghost: 0xb79bff, boar: 0x5a7bf0, fire: 0xff8a2a, frog: 0x4fd05a, limp: 0xff7ab8, blade: 0xffffff };
 export const MID = { jelly: 0.4, ice: 0.42, ghost: 0.52, boar: 0.6, fire: 0.45, frog: 0.42, limp: 0.4 };
 
 export function defineAll(A) {
-  A.define('jelly', jelly, { max: 60, cut: 0xbfe6ff }); A.define('ice', ice, { max: 40, cut: 0xe6fbff }); A.define('ghost', ghost, { max: 40, cut: 0xe8dcff }); A.define('boar', boar, { max: 30, cut: 0xff8fa0 });
+  A.define('jelly', jelly, { max: 60, cut: 0xbfe6ff }); A.define('ice', ice, { max: 40, cut: 0xe6fbff }); A.define('iceking', ice, { max: 6, cut: 0xe6fbff }); A.define('ghost', ghost, { max: 40, cut: 0xe8dcff }); A.define('boar', boar, { max: 30, cut: 0xff8fa0 });
   A.define('fire', fire, { max: 30, cut: 0xffc24a }); A.define('frog', frog, { max: 30, cut: 0xd8ffb0 }); A.define('limp', limp, { max: 20, cut: 0xffd0e6 });
   A.define('flame', () => { const L = (k) => lathe([[0, 0], [0.1 * k, 0.06], [0.3 * k, 0.46], [0.42 * k, 0.86], [0.3 * k, 1.16], [0.1 * k, 1.42], [0, 1.6]], 10); return merge([{ g: L(1), c: 0xff4a12, ct: 0xff8a1a, m: 'glow', r: [H, 0, 0], flat: true }, { g: L(0.66), c: 0xffd23a, ct: 0xfff6b0, m: 'glow', p: [0, 0.2, 0.06], r: [H, 0, 0], s: [1, 0.84, 1], flat: true }]); }, { max: 30, shadow: false, cut: 0xfff06a, light: { color: 0xff9a48, r: 3, k: 0.35, p: [0, 0.6, 0.9] } });
   // —— 场景 ——

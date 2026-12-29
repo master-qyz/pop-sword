@@ -4,11 +4,11 @@ import { clamp, rand, damp, wrapAng, pick } from '../engine/util.js';
 import { SH } from '../engine/fx.js';
 import * as MK from '../engine/marks.js';
 import { TINT, MID } from '../models.js';
-const { sin, cos, hypot, atan2, PI } = Math, D2 = new THREE.Matrix4(), PV = new THREE.Vector3(), QT = new THREE.Quaternion(), SV = new THREE.Vector3(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), UP = new THREE.Vector3(0, 1, 0), CL = new THREE.Color();
+const { sin, cos, hypot, atan2, PI } = Math, D2 = new THREE.Matrix4(), PV = new THREE.Vector3(), QT = new THREE.Quaternion(), SV = new THREE.Vector3(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), UP = new THREE.Vector3(0, 1, 0), CL = new THREE.Color(), TAU_ = PI * 2;
 /** hp 多少血（一刀 2，一刺 5），r 多胖，sp 跑多快，s 画多大，low 血剩这么多一刺就穿 */
-export const KIND = { jelly: { hp: 8, r: 0.55, sp: 3.5, s: 0.92, low: 5, small: true }, boar: { hp: 20, r: 0.85, sp: 2.6, s: 1.3, low: 5 }, frog: { hp: 16, r: 0.75, sp: 0, s: 1.3, low: 5 }, fire: { hp: 14, r: 0.65, sp: 2, s: 1.25, low: 5 }, fist: { hp: 99, r: 1.6, sp: 0, s: 1, low: 0 } };
-export const ICON = { jelly: 'jelly_d', boar: 'boar_d', frog: 'frog_d', fire: 'fire_d', fist: null };
-export const voice = (G, k, d, o = {}) => { if (k !== 'fist') G.audio.play('voice', { k, do: d, ...o }); };
+export const KIND = { jelly: { hp: 8, r: 0.55, sp: 3.5, s: 0.92, low: 5, small: true }, boar: { hp: 20, r: 0.85, sp: 2.6, s: 1.3, low: 5 }, frog: { hp: 16, r: 0.75, sp: 0, s: 1.3, low: 5 }, fire: { hp: 14, r: 0.65, sp: 2, s: 1.25, low: 5 }, ice: { hp: 13, r: 0.68, sp: 2.4, s: 1.3, low: 5 }, iceking: { hp: 99, r: 1.35, sp: 1.7, s: 2.5, low: 0 }, fist: { hp: 99, r: 1.6, sp: 0, s: 1, low: 0 } };
+export const ICON = { jelly: 'jelly_d', boar: 'boar_d', frog: 'frog_d', fire: 'fire_d', ice: 'ice_d', fist: null };
+export const voice = (G, k, d, o = {}) => { if (k !== 'fist') G.audio.play('voice', { k: k === 'iceking' ? 'ice' : k, do: d, ...o }); };
 
 export class Foes {
   constructor(G) { this.G = G; this.L = []; this.drops = []; this.max = 2; this.kills = 0; const mk = (geo, n, ord, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.renderOrder = ord; m.count = 0; m.setColorAt(0, CL); G.view.scene.add(m); return m; }; this.rings = mk(MK.haloGeo(), 40, 5, MK.haloMat()); this.bars = mk(MK.barGeo(), 60, 9, MK.barMat()); this.t = 0; }
@@ -22,7 +22,7 @@ export class Foes {
   ripe(f) { return f.st !== 'spawn' && f.y < 2.4 && f.hp <= f.K.low; }
   /** 挨一下。ang 往哪边飞，pow 飞多远 */
   hurt(f, dmg, ang, pow, o = {}) {
-    const { G } = this; if (f.st === 'spawn' && f.y > 3) return false; f.fl = 1; f.sq = 0.7; f.calm = false; const was = f.hp; if (was <= f.K.low && o.how === 'slash') dmg *= 0.5; f.hp -= dmg; if (o.how === 'burn') f.hp = Math.max(1, f.hp); if (o.fire) f.burn = 2.4;
+    const { G } = this, sm = G.game.mode?.smack?.(f, dmg, ang, pow, o); if (sm !== undefined) return sm; if (f.st === 'spawn' && f.y > 3) return false; if (o.cold) { f.chill = o.how === 'ult' ? 4 : 2.2; if (o.how === 'ult') f.dz = Math.max(f.dz, 3.6); G.fx.frost(f.x, f.z); } f.fl = 1; f.sq = 0.7; f.calm = false; const was = f.hp; if (was <= f.K.low && o.how === 'slash') dmg *= 0.5; f.hp -= dmg; if (o.how === 'burn') f.hp = Math.max(1, f.hp); if (o.fire) f.burn = 2.4;
     if (o.kill && f.K.small) f.hp = 0; if (o.kill && !f.K.small) f.hp = Math.max(f.st === 'dizzy' && !o.keep ? 0 : 1, Math.min(f.hp, 1));
     if (f.hp <= 0) { this.die(f, ang, o); return true; }
     if (f.hp <= f.K.low) { const fresh = was > f.K.low; { this.drop(f); f.dz = Math.max(f.dz, fresh || o.kill ? (f.K.small ? 2.2 : 3.6) : 0.9); this.fling(f, ang, pow, true); if (fresh) { voice(G, f.k, 'cut'); if (!f.K.small) { G.audio.play('ready', { v: 0.6 }); G.fx.ring(f.x, f.z, 2.4, { color: 0xffe27a, life: 0.4, width: 0.3 }); } if (fresh) G.game.tell('dizzy'); } return true; } }
@@ -35,19 +35,20 @@ export class Foes {
     if (o.how === 'slash') { this.due = (this.due ?? 0) + (f.K.small ? 1 : 3); if (this.due >= (G.game.mode?.stingy ?? 6) && G.hero.hp < G.hero.max && this.drops.length < 2) { this.due = 0; this.drops.push({ x: f.x, z: f.z, y: 1, vy: 6, t: 0 }); } }
   }
   /** 一圈里的都挨。inner 里头的直接打碎，外头的掀飞、晕着落地 */
-  blast(x, z, r, inner, o = {}) { let n = 0; for (const f of [...this.L]) { const dx = f.x - x, dz = f.z - z, d = hypot(dx, dz); if (d > r + f.K.r || (f.st === 'spawn' && f.y > 3) || o.seen?.has(f)) continue; o.seen?.add(f); n++; const a = d > 0.05 ? atan2(dx, dz) : rand(6); if (d < inner + f.K.r) this.hurt(f, 4, a, 3, { ...o, kill: true, how: 'ult' }); else this.hurt(f, f.hp > f.K.low ? f.hp - f.K.low : 0, a, 2.4, { ...o, how: 'ult' }); } return n; }
+  blast(x, z, r, inner, o = {}) { let n = 0; if (this.G.hero.uc) o = { ...o, cold: this.G.hero.uc }; for (const f of [...this.L]) { const dx = f.x - x, dz = f.z - z, d = hypot(dx, dz); if (d > r + f.K.r || (f.st === 'spawn' && f.y > 3) || o.seen?.has(f)) continue; o.seen?.add(f); n++; const a = d > 0.05 ? atan2(dx, dz) : rand(6); if (d < inner + f.K.r) this.hurt(f, 4, a, 3, { ...o, kill: true, how: 'ult' }); else this.hurt(f, f.hp > f.K.low ? f.hp - f.K.low : 0, a, 2.4, { ...o, how: 'ult' }); } return n; }
   /** 门碎了、老大倒了：剩下的一起化掉 */
   rout() { for (const f of [...this.L]) { this.gone(f); this.G.fx.pop(f.x, f.y + 0.6, f.z, TINT[f.k], 1); } }
   get acting() { let n = 0; for (const f of this.L) if (f.st === 'wind' || f.st === 'act') n++; return n; }
 
-  update(dt) {
-    this.t += dt; const { G } = this, H = G.hero, W = G.world, t = this.t, L = this.L; let act = this.acting; const O = {};
+  update(D) {
+    const dt = D; this.t += dt; const { G } = this, H = G.hero, W = G.world, t = this.t, L = this.L; let act = this.acting; const O = {};
     for (const f of [...L]) {
-      const { K } = f; f.t += dt; f.fl = Math.max(0, f.fl - dt * 6); f.sq = damp(f.sq, 1, 10, dt); const pr = G.game.mode?.prey?.(f) ?? null, U = pr ?? H, dx = U.x - f.x, dz = U.z - f.z, d = hypot(dx, dz) || 1, to = atan2(dx, dz); f.d = d; f.pr = pr;
+      const { K } = f, dt = f.chill > 0 ? D * 0.45 : D; if (f.chill > 0) { f.chill -= D; if (Math.random() < D * 5) G.fx.burst(f.x, f.y + 0.7, f.z, { n: 1, colors: [0xffffff, 0xbdf4ff], r: 0.5, speed: [0.1, 0.5], up: [-0.3, 0.5], size: [0.3, 0.6], life: [0.4, 0.7], shape: SH.puff, g: 0.4, grow: true, a: 0.8 }); } f.t += dt; f.fl = Math.max(0, f.fl - dt * 6); f.sq = damp(f.sq, 1, 10, dt); const pr = G.game.mode?.prey?.(f) ?? null, U = pr ?? H, dx = U.x - f.x, dz = U.z - f.z, d = hypot(dx, dz) || 1, to = atan2(dx, dz); f.d = d; f.pr = pr;
       if (f.burn > 0) { f.burn -= dt; if (Math.random() < dt * 9) G.fx.burst(f.x, f.y + 0.6, f.z, { n: 1, colors: [0xff7a1f, 0xffd23a], r: 0.4, speed: [0.2, 1], up: [2, 4], size: [0.3, 0.55], life: [0.3, 0.5], shape: SH.fire, g: -3, grow: true }); f.bt = (f.bt ?? 0) + dt; if (f.bt > 0.8 && f.st !== 'air') { f.bt = 0; this.hurt(f, 1, to + PI, 0.6, { how: 'burn' }); if (!L.includes(f)) continue; } }
       if (f.st === 'spawn') { f.vy -= 34 * dt; f.y += f.vy * dt; if (f.y <= 0) { f.y = 0; f.vy = 0; f.st = 'go'; f.t = 0; f.sq = 0.55; G.fx.dust(f.x, 0.1, f.z, 3, 0.4); if (!K.small) { G.view.shake(0.12); G.audio.play('thud', { vol: 0.8 }); } } continue; }
+      if (G.game.mode?.drift?.(f, dt)) continue;
       if (f.st === 'air') { f.vy -= 27 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; if (!W.pads && W.clamp(f, K.r * 0.6)) { f.vx *= -0.3; f.vz *= -0.3; } if (f.y <= 0 && f.vy < 0) { if (W.pads && !W.dry(f.x, f.z)) { if (W.shore(f)[1] > 1.7 && f.K.small) { G.game.mode.drown(f); continue; } W.clamp(f, 0.4); } f.y = 0; f.sq = 0.6; if (f.dizzy) { f.st = 'dizzy'; f.t = 0; f.vx *= 0.3; f.vz *= 0.3; } else { f.st = 'tired'; f.t = 0; f.rest = 0.25; } } continue; }
-      f.x += f.vx * dt; f.z += f.vz * dt; const q = Math.exp(-7 * dt); if (f.st !== 'act') { f.vx *= q; f.vz *= q; }
+      f.x += f.vx * dt; f.z += f.vz * dt; const q = Math.exp(-(G.game.mode?.rub ?? 7) * dt); if (f.st !== 'act') { f.vx *= q; f.vz *= q; }
       if (f.st === 'dizzy') { f.dz -= dt; if (f.dz <= 0) { f.st = 'go'; f.t = 0; f.wait = 0.5; } W.clamp(f, K.r * 0.7); continue; }
       if (f.st === 'tired') { if (f.t > (f.rest ?? 1)) { f.st = 'go'; f.t = 0; f.wait = rand(0.3, 1) / f.quick; } W.clamp(f, K.r * 0.7); continue; }
       if (H.dead || G.game.quiet) { this.mill(f, dt, d, to); W.clamp(f, K.r * 0.7); continue; }
@@ -74,6 +75,12 @@ export class Foes {
     const { G } = this; if (f.st === 'go') { const want = d > 8 ? to : d < 5 ? to + PI : to + (f.ph > 3 ? PI / 2 : -PI / 2); this.step(f, dt, want, f.K.sp); if (can && d < 11 && f.t > f.wait) { f.st = 'wind'; f.t = 0; f.dir = to; take(); f.warn = G.fx.warn('line', f.x, f.z, { len: 10.5, half: 0.95, ang: to, life: 0.95 }); G.audio.play('charge', { v: 0.6 }); } return; }
     if (f.st === 'wind') { f.a = f.dir; f.sq = 0.9 + 0.06 * sin(f.t * 34); if (Math.random() < dt * 14) G.fx.dust(f.x - sin(f.dir) * 0.8, 0.1, f.z - cos(f.dir) * 0.8, 1, 0.3); if (f.t > 0.95) { f.st = 'act'; f.t = 0; f.warn = null; voice(G, 'boar', 'use'); } return; }
     if (f.st === 'act') { const x = f.x, z = f.z; f.vx = sin(f.dir) * 17; f.vz = cos(f.dir) * 17; if (f.pr) { if (d < 2.6) { G.game.mode.nip(f); return; } if (hypot(G.hero.x - f.x, G.hero.z - f.z) < 1.5) G.hero.hit(f.dir, f); } else if (d < 1.5) G.hero.hit(f.dir, f); if (G.world.clamp(f, 0.6)) { f.vx = f.vz = 0; G.view.shake(0.3); G.audio.play('thud', { vol: 1 }); f.hp = Math.min(f.hp, f.K.low); f.dz = 3; this.fling(f, f.dir + PI, 1, true); G.fx.stars(f.x, 1.4, f.z, 6); return; } if (Math.random() < dt * 40) G.fx.dust(x, 0.1, z, 1, 0.3); if (f.t > 0.6) { f.vx *= 0.3; f.vz *= 0.3; f.st = 'tired'; f.t = 0; f.rest = 1.1; } }
+  }
+  /** 冰块：一屁股坐下，顺着一条直线滑过来，撞了墙弹回去 */
+  ice(f, dt, d, to, can, take) {
+    const { G } = this; if (f.st === 'go') { f.hop += dt * 1.9; const up = Math.max(0, sin((f.hop % 1) * TAU_)); f.y = up * 0.22; this.step(f, dt, d > 7 ? to : d < 4 ? to + PI : to + (f.ph > 3 ? PI / 2 : -PI / 2), f.K.sp * (0.4 + up)); if (can && d < 10) { f.st = 'wind'; f.t = 0; f.y = 0; f.dir = to; take(); f.warn = G.fx.warn('line', f.x, f.z, { len: 9.5, half: 0.85, ang: to, life: 0.8 }); voice(G, 'ice', 'poke'); } return; }
+    if (f.st === 'wind') { f.a = f.dir; f.sq = 0.72 + 0.05 * sin(f.t * 36); if (f.t > 0.8) { f.st = 'act'; f.t = 0; f.warn = null; voice(G, 'ice', 'use'); G.audio.play('dash'); } return; }
+    if (f.st === 'act') { f.vx = sin(f.dir) * 14; f.vz = cos(f.dir) * 14; f.a += dt * 9; if (d < f.K.r + 0.5) G.hero.hit(f.dir, f); if (G.world.clamp(f, 0.6)) { f.dir += PI + rand(-0.5, 0.5); f.t += 0.25; G.audio.play('thud', { vol: 0.7 }); G.view.shake(0.12); } if (Math.random() < dt * 40) G.fx.dust(f.x, 0.1, f.z, 1, 0.3, 0xffffff); if (f.t > 0.7) { f.st = 'tired'; f.t = 0; f.rest = 1.2; } }
   }
   /** 弹簧蛙：蹲一下，跳到你头顶砸下来 */
   frog(f, dt, d, to, can, take) {

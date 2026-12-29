@@ -41,7 +41,7 @@ const game = G.game = {
   state: 'title', lv: FULL, mode: null, quiet: true, zone: 0, wave: -1, next: 0, card: true, told: new Set(), seq: null, bossIn: false,
   // ———— 一局 ————
   begin(from = 0, lv = FULL) {
-    this.lv = lv; this.mode?.leave?.(); this.mode = null; this.look = 0; H.board = false; this.q = []; G.hs = G.st = 0; hud.mash(false); hud.tipT = 0.01;
+    this.lv = lv; this.mode?.leave?.(); this.mode = null; this.look = 0; H.board = false; H.wear(null); this.q = []; G.hs = G.st = 0; hud.mash(false); hud.tipT = 0.01;
     F.clear(); G.debris.clear?.(); G.fx.clear(); if (lv.mode) { this.mode = new lv.mode(G); this.mode.load(); } else W.load(from); document.documentElement.dataset.lv = lv.id; this.told = new Set(); G.stat = { time: 0, max: 0, stab: 0, cut: 0, ult: 0, ults: 0, skewer: 0, hurt: 0 }; H.reset(this.mode ? this.mode.grown ?? 0 : GROWN[from] ?? 0); this.zone = from; this.wave = -1; this.next = 0; this.bossIn = false; this.quiet = false; this.seq = null; this.done = new Set(); G.play.swing = null; this.put(); this.see(); this.state = 'play'; this.card = false; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? 'meadow'); save.data.runs++; save.put(); this.cam(0, true); if (this.mode) this.mode.start?.(); else { if (from >= ZONES.length) this.meet(); view.mood('day', 0.01); }
   },
   play(id) { const l = LEVELS.find((q) => q.id === id && !q.soon); if (l) { G.full.again(); this.begin(l.from ?? 0, l); } },

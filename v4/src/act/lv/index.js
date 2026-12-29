@@ -6,6 +6,7 @@ import { Egg } from './egg.js';
 import { Pond } from './pond.js';
 import { Race } from './race.js';
 import { Wheat } from './wheat.js';
+import { Ice } from './ice.js';
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const LONG = (S) => [S.max.toFixed(1), '米', '剑最长'], ULT = (S) => [S.ult, '只', '一次放最多'], ALL = (S) => [S.skewer, '只', '一共串了'];
 export const LEVELS = [
@@ -17,6 +18,7 @@ export const LEVELS = [
   { id: 'egg', no: '1-6', name: '守蛋', pic: 'egg', win: '小龙出壳了', mode: Egg, line: '别让它们碰到蛋', goals: (S) => [[S.egg >= 8, '蛋还剩八格血', `${S.egg} 格`], [S.burn >= 40, '火墙烧着四十只', `${S.burn} 只`], [S.hurt <= 6, '挨打不超过六下', `${S.hurt} 下`]], nums: (S) => [LONG(S), ULT(S), ALL(S)], recs: [['egg', '蛋剩的血最多', 1], ['burn', '火墙烧得最多', 1]] },
   { id: 'gate', no: '1-7', name: '门神', pic: 'head', win: '门神劈开了', from: 2, line: '轰开石门，把老大的岛拽过来', goals: (S) => [[S.time <= 330, '五分半以内打完', mmss(S.time)], [S.stab >= 6, '一剑串六只', `${S.stab} 只`], [S.hurt <= 8, '挨打不超过八下', `${S.hurt} 下`]], nums: (S) => [LONG(S), ULT(S), ALL(S)], recs: [['time', '最快', -1], ['max', '剑最长', 1], ['stab', '一剑串最多', 1]] },
   { id: 'ski', no: '2-1', name: '滑雪', pic: 'man', win: '滑到底了', mode: Ski, line: '弯里按住，出弯松手', goals: (S) => [[S.crash <= 3, '撞墙不超过三次', `${S.crash} 次`], [S.drift >= 30, '甩过三十个弯', `${S.drift} 个`], [S.line >= 7, '一口气串七只', `${S.line} 只`]], nums: (S) => [LONG(S), [S.air?.toFixed(1) ?? 0, '秒', '飞最久'], ALL(S)], recs: [['line', '一口气串最多', 1], ['time', '最快', -1]] },
+  { id: 'ice', no: '2-2', name: '冰湖', pic: 'ice', win: '全漏进洞里了', mode: Ice, line: '往洞里打，撞着谁带走谁', goals: (S) => [[S.time <= 180, '三分钟以内打完', mmss(S.time)], [S.shot >= 6, '一杆进洞六只', `${S.shot} 只`], [S.hurt <= 8, '挨打不超过八下', `${S.hurt} 下`]], nums: (S) => [[S.sunk ?? 0, '只', '打进洞里'], [S.shot ?? 0, '只', '一杆最多'], LONG(S)], recs: [['shot', '一杆进洞最多', 1], ['time', '最快', -1]] },
 ];
 /** 从头打到尾，测试用（网址带 ?z=几） */
 export const FULL = { ...LEVELS.find((l) => l.id === 'gate'), id: 'full', from: 0 };

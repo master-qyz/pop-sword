@@ -39,7 +39,7 @@ export const o = (t, cls = '') => `<b class="o ${cls}" data-t="${t}">${t}</b>`;
 /** 怪的贴纸头像 */
 export const mon = (k, d) => `<img class="mon" src="./assets/mon/${k}.webp" alt="" draggable="false"${d ? ` style="--d:${d}px"` : ''}>`;
 /** 先下好，弹出来不闪空 */
-const keep = []; export const preload = () => { for (const k of ['jelly', 'boar', 'frog', 'fire', 'fist', 'head', 'cat', 'bear', 'bunny', 'man', 'wheat', 'coin']) { const i = new Image(); i.src = `./assets/mon/${k}.webp`; keep.push(i); } };
+const keep = []; export const preload = () => { for (const k of ['jelly', 'boar', 'frog', 'fire', 'ice', 'fist', 'head', 'cat', 'bear', 'bunny', 'man', 'wheat', 'coin']) { const i = new Image(); i.src = `./assets/mon/${k}.webp`; keep.push(i); } };
 /** 长按钮：go 是橙底白字，soft 是白底深蓝字；a 是按下去干什么 */
 export const btn = (text, { a, icon, kind = 'soft', cls = '', off = false } = {}) => `<button class="btn sl ${kind} ${cls}${off ? ' off' : ''}" data-a="${a}">${icon ? ic(icon, kind === 'go') : ''}${kind === 'go' ? o(text) : `<b>${text}</b>`}</button>`;
 /** 右上的小方钮 */
