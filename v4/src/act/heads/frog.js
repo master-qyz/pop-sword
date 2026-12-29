@@ -23,6 +23,20 @@ export class Frog extends Head {
   /** 会粘住谁。方向上有花先认花，小怪绝不抢；没花才认怪，已经刺得穿的不认（该去刺了）。推着摇杆朝摇杆挑，鼠标朝光标挑，都没有就朝脸、再朝前方。hold：按着不放只管接着飞花，不粘小怪（免得原地打转），也不碰老大（那得自己看准了点） */
   pick(inp, hold = false) {
     const { G, H } = this, R = this.reach, b = G.boss, L = [], add = (t, x, z, near) => { const d = hypot(x - H.x, z - H.z); if (d <= R && d > near) L.push({ t, x, z, d, a: atan2(x - H.x, z - H.z) }); }, A = G.game.mode.anchors(); this.far = null;
+    // 举起来的东西离人很高，落点却可能就在脚底。没给方向就接最近的一只。
+    const grabs = G.game.mode.grabs?.();
+    if (!hold && grabs?.length) {
+      const dir = inp.skA ?? inp.aim ?? (hypot(inp.x, inp.z) > 0.25 ? atan2(inp.x, inp.z) : null);
+      let pick = null, score = Infinity;
+      for (const g of grabs) {
+        if (!g.on) continue;
+        const dx = g.X - H.x, dz = g.Z - H.z, d = hypot(dx, dz), off = dir == null ? 0 : abs(wrapAng(atan2(dx, dz) - dir));
+        const pointed = inp.skA == null && inp.aim != null && inp.at && hypot(g.X - inp.at.x, g.Z - inp.at.z) < 3.8;
+        if (d > R + 6 || (!pointed && off > 0.92 && d > 2.3)) continue;
+        const v = pointed ? -5 : off * 2 + d * 0.1; if (v < score) { score = v; pick = g; }
+      }
+      if (pick) return { k: 'boss', b: pick, grab: true };
+    }
     for (const p of A) if (p.up) add({ k: 'flower', p }, p.x, p.z, p.r * 0.75);
     if (!hold && b?.on && b.hp > 0 && !b.gone) add({ k: 'boss', b }, b.X, b.Z, 1);
     for (const f of G.foes.L) if (f.st !== 'spawn' && f.st !== 'bag' && !G.foes.ripe(f) && !(hold && f.K.small)) add({ k: 'foe', f, big: !f.K.small }, f.x, f.z, 0.9);
@@ -68,9 +82,9 @@ export class Frog extends Head {
   /** 到了：花就踩上去，怪就砸一下弹开 */
   hit(t, p) {
     const { G, H } = this, a = H.a, m = G.game.mode, o = t.p ?? t.f ?? t.b; if (!this.past.includes(o)) this.chain++; this.past = [o, ...this.past].slice(0, 3); G.stat.chain = max(G.stat.chain ?? 0, this.chain); this.tip = null; this.sq = 0.5; H.sq = 0.7; const pad = t.k === 'flower' && !t.p.jet; if (pad) { H.x = p.x; H.z = p.z; } const got = this.slam(p.x, p.z, a, t); if (H.co || G.game.quiet) return; if (H.cd > 0.02) H.cd = max(0.02, H.cd - 0.45 - got * 0.3);
-    if (this.chain && this.chain % 5 === 0 && this.said !== this.chain) { this.said = this.chain; G.fx.text(H.x, 3.4, H.z, `连飞 ${this.chain}`, { color: this.chain > 5 ? '#ffd84a' : '#ffffff', size: 24 + min(12, this.chain), life: 0.9 }); } G.audio.play('blip', { n: min(16, 3 + this.chain) });
+    if (!m.noText && this.chain && this.chain % 5 === 0 && this.said !== this.chain) { this.said = this.chain; G.fx.text(H.x, 3.4, H.z, `连飞 ${this.chain}`, { color: this.chain > 5 ? '#ffd84a' : '#ffffff', size: 24 + min(12, this.chain), life: 0.9 }); } G.audio.play('blip', { n: min(16, 3 + this.chain) });
     if (pad) { H.y = 0; H.fly = false; H.ox = H.x; H.oz = H.z; m.touch(t.p, this); this.spill(a); this.st = 'idle'; this.t = 0; this.rest = 0; this.cool = this.hot > 0 ? 0 : 0.03 + H.w * 0.014; this.from = t; G.audio.play('thud', { vol: 0.6 }); }
-    else { if (t.p) m.touch(t.p, this); const r = t.k === 'boss' ? -3.4 : 1.3, q = m.land(p.x + sin(a) * r, p.z + cos(a) * r), far = t.k !== 'boss' && hypot(q[0] - H.x, q[1] - H.z) > 4.5; /* 砸完怪接着往前弹，砸完老大往后弹 */ if (far) { this.spring(H.x + sin(a) * 1.4, H.z + cos(a) * 1.4, 3); this.T = 0.95; this.wet = true; } else this.spring(q[0], q[1], t.k === 'boss' ? 2.6 : 1.9); this.spill(a); }
+    else { if (t.p) m.touch(t.p, this); const r = t.k === 'boss' ? -3.4 : 1.3, q = m.rebound?.(t) ?? m.land(p.x + sin(a) * r, p.z + cos(a) * r), far = t.k !== 'boss' && hypot(q[0] - H.x, q[1] - H.z) > 4.5; /* 砸完怪接着往前弹，砸完老大往后弹 */ if (far) { this.spring(H.x + sin(a) * 1.4, H.z + cos(a) * 1.4, 3); this.T = 0.95; this.wet = true; } else this.spring(q[0], q[1], t.grab ? 0.9 : t.k === 'boss' ? 2.6 : 1.9); if (t.grab) this.T = min(this.T, 0.56); this.spill(a); }
   }
   /** 弹起来，落到 (x, z)。在半空里随时能接下一口；底下是水又没接上（wet），就掉进去 */
   spring(x, z, h) { const { H } = this; Object.assign(this, { st: 'hop', t: 0, x0: H.x, z0: H.z, hy: H.y, x1: x, z1: z, hh: h, wet: false, T: 0.42 + hypot(x - H.x, z - H.z) * 0.035 }); H.fly = true; }

@@ -28,7 +28,7 @@ export class Fire extends Head {
   get cd() { return clamp(1 - this.oil / this.tank, 0, 1); }
   get dim() { return this.dry || !this.on && this.oil < 0.18; }
   stop() { if (!this.on) return; this.H.B.tilt = 0; this.on = false; this.line = null; this.wind = 0; }
-  quit() { this.stop(); this.rest = 0.21; this.lines.length = this.fills.length = 0; }
+  quit(why) { this.stop(); this.rest = 0.21; if (why === 'hit' && this.G.game.mode?.keepFire) return; this.lines.length = this.fills.length = 0; }
   lost() { this.stop(); }
   clear() { this.stop(); this.lines.length = this.fills.length = 0; this.wall = null; if (this.paint) this.paint.mesh.visible = false; }
   dispose() { this.clear(); this.paint?.dispose(); this.paint = null; }
@@ -60,7 +60,7 @@ export class Fire extends Head {
     const { G, H } = this; if (!G.game.mode?.heads?.includes('fire')) return;
     if (H.dead) { this.clear(); return; }
     // 一剑能穿过八只以上。串满后多穿的也算命中，剑尖仍留在最后一个位置。
-    if (H.st && H.front) H.st.full = false;
+    if (H.st && H.front && !G.game.mode.reserve) H.st.full = false;
     if (H.pax.length > H.cap) {
       H.pax.splice(H.cap - (H.front ? 1 : 0), H.pax.length - H.cap);
       G.stat.max = (H.want + 0.42) * 1.7; G.hud.sword();
@@ -134,7 +134,7 @@ export class Fire extends Head {
     G.fx.ring(x, z, R + 1 + power, { life: 0.45, width: 0.13, color: 0xfffcde });
     G.fx.burst(x, 0.48, z, { n: (10 + power * 24) * (low ? 0.5 : 1), r: R * 0.63, colors: SUN, speed: [1, 5], up: [4, 10], size: [0.1, 0.24], life: [0.32, 0.6], shape: SH.shard, g: 19 });
     G.fx.burst(x, 0.23, z, { n: (6 + power * 14) * (low ? 0.5 : 1), colors: SUN, r: R * 0.85, speed: [0.5, 2], up: [2, 5], size: [0.35, 0.72], life: [0.18, 0.37], shape: SH.fire, g: -2, grow: true });
-    if (n >= 3) {
+    if (n >= 3 && !G.game.mode.noText) {
       const top = z < (G.view.focus?.z ?? 0) - 3;
       G.fx.text(x, top ? 2.6 : 3.5, z, `一锅 ${n} 只`, { color: '#ffe264', size: 21 + min(n, 10), pop: 1.24, vy: top ? 0.8 : 2, life: 0.65 });
     }
@@ -160,7 +160,7 @@ export class Fire extends Head {
         if (hit) break;
       }
       if (!hit) continue;
-      f.hot = t + 0.9; f.fl = 0.7; f.sq = 0.66;
+      a = G.game.mode.bounce?.(f) ?? a; f.hot = t + 0.9; f.fl = 0.7; f.sq = 0.66;
       const rush = f.k === 'boar' && f.st === 'act';
       f.hp = max(1, f.hp - (wall ? 6 : rush ? 5 : 2.4));
       // 冲起来的野猪只减速，不把它送进普通的击飞状态。

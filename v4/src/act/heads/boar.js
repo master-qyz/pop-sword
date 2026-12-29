@@ -36,6 +36,8 @@ export class Boar extends Head {
   }
   /** 没给方向时优先接冲锋，其次找一面既捞得多又能砸中大王的扇子 */
   dir(i) {
+    const intercept = this.G.game.mode.intercept?.(this.H.x, this.H.z);
+    if (intercept != null) return intercept;
     if (i.skA != null) return i.skA;
     if (i.aim != null) return i.aim;
     if (hypot(i.x, i.z) > 0.22) return atan2(i.x, i.z);
@@ -88,7 +90,7 @@ export class Boar extends Head {
       G.audio.play('swing', { len: H.len });
     }
     this.t += dt; const t = this.t;
-    if (!this.sent && i.skA != null) this.a = i.skA;
+    if (!this.sent && i.skA != null) this.a = m.intercept?.(this.x, this.z) ?? i.skA;
     // 触屏拖过按钮边缘往往已经出手了。刚离剑的一小段还能改落点，不再捞第二把。
     if (this.shot && t < 0.2 && i.skA != null && i.skA !== this.shot.a) {
       this.aim(i.skA, this.x, this.z, i);
