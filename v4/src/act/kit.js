@@ -9,6 +9,8 @@ const P = {
   again: '<path d="M18.400 15.800A7.300 7.300 0 1 1 16.800 7.200" fill="none" stroke="currentColor" stroke-width="3.800" stroke-linecap="round"/><path d="M20 3.600 20.800 11.200 13.400 10.200Z" fill="currentColor" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/>',
   music: '<path d="M9 17.500V6.500L19 4.500V15.500" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.600" cy="17.500" r="3.400" fill="currentColor"/><circle cx="16.600" cy="15.500" r="3.400" fill="currentColor"/>',
   sound: '<path d="M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4Z" fill="currentColor" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/><path d="M16 8.800A4.600 4.600 0 0 1 16 15.200M18.800 6A8.600 8.600 0 0 1 18.800 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  map: '<path d="M4 7.500 9.500 5 14.500 7.500 20 5V16.500L14.500 19 9.500 16.500 4 19ZM9.500 5V16.500M14.500 7.500V19" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linejoin="round"/>',
+  next: '<path d="M4.500 12H18M12 5.500 18.800 12 12 18.500" fill="none" stroke="currentColor" stroke-width="4.200" stroke-linecap="round" stroke-linejoin="round"/>',
   ok: '<path d="M4.500 12.800 9.800 18 19.800 6.600" fill="none" stroke="currentColor" stroke-width="4.800" stroke-linecap="round" stroke-linejoin="round"/>',
   no: '<path d="M6.500 6.500 17.500 17.500M17.500 6.500 6.500 17.500" stroke="currentColor" stroke-width="4.800" stroke-linecap="round"/>',
 };
@@ -38,7 +40,7 @@ export const o = (t, cls = '') => `<b class="o ${cls}" data-t="${t}">${t}</b>`;
 /** 怪的贴纸头像 */
 export const mon = (k, d) => `<img class="mon" src="./assets/mon/${k}.webp" alt="" draggable="false"${d ? ` style="--d:${d}px"` : ''}>`;
 /** 先下好，弹出来不闪空 */
-const keep = []; export const preload = () => { for (const k of ['jelly', 'boar', 'frog', 'fire', 'fist', 'head']) { const i = new Image(); i.src = `./assets/mon/${k}.webp`; keep.push(i); } };
+const keep = []; export const preload = () => { for (const k of ['jelly', 'boar', 'frog', 'fire', 'fist', 'head', 'cat', 'bear', 'bunny', 'man', 'wheat', 'coin']) { const i = new Image(); i.src = `./assets/mon/${k}.webp`; keep.push(i); } };
 /** 长按钮：go 是橙底白字，soft 是白底深蓝字；a 是按下去干什么 */
 export const btn = (text, { a, icon, kind = 'soft', cls = '', off = false } = {}) => `<button class="btn sl ${kind} ${cls}${off ? ' off' : ''}" data-a="${a}">${icon ? ic(icon, kind === 'go') : ''}${kind === 'go' ? o(text) : `<b>${text}</b>`}</button>`;
 /** 右上的小方钮 */
@@ -51,4 +53,4 @@ export const key = (icon, text, k, cls) => `<span class="pad ${cls}">${face(icon
 /** 说明里的小圆钮 */
 export const mini = (icon, cls) => `<span class="pad mini ${cls}"><span class="face"><i class="gl"></i>${act(icon)}</span></span>`;
 /** 一张卡：标题牌歪一点压在上沿，按钮压在下沿 */
-export const panel = ({ title, body, foot, top = '' }) => `<section class="panel" role="dialog" aria-label="${title}"><div class="name sl"><h2>${title}</h2></div>${top}<div class="body">${body}</div><div class="foot">${foot}</div></section>`;
+export const panel = ({ title, body, foot, top = '' }) => `<section class="panel" role="dialog" aria-label="${title}"><div class="name sl"><h2>${title}</h2></div>${top}<div class="body scroll">${body}</div><div class="foot">${foot}</div></section>`;

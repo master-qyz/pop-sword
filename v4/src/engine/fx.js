@@ -389,12 +389,12 @@ export class FX {
     this.burst(x, 0.5, z, { n: 14, color: 0xcfc2dc, ang, spread: 1.5, speed: [1.5, 7], up: [0.3, 2.4], size: [0.6, 1.25], life: [0.5, 1], shape: SH.puff, g: -0.6, drag: 2.8, grow: true, a: 0.9 }); this.stars(x, 1.4, z, 7, 0xffd84a);
   }
   /** 岛撞岛：接缝上一道尘墙往两边翻，土块崩上天，草叶飞起来。dx, dz 是撞过来的方向，half 接缝半长几格 */
-  crash(x, z, dx, dz, half = 3) {
+  crash(x, z, dx, dz, half = 3, snow = false) {
     const px = -dz, pz = dx; this.stamp(SH.slash, x, 0.25, z, { size: half * 1.7 + 0.8, w: 0.12, life: 0.24, dir: [px, 0, pz], color: 0xffe6b0 }); this.light(x, 1.4, z, 0xffd8a0, 9, 0.8, 0.35); this.ring(x, z, half * 2.1, { color: 0xfff2d8, life: 0.55, width: 0.3 }); this.ring(x, z, half * 1.2, { color: 0xffffff, life: 0.36, width: 0.42 });
     for (let k = -half; k <= half; k++) {
       const X = x + px * k * 1.7, Z = z + pz * k * 1.7, d = Math.abs(k) * 0.025; if (k && ![0.9, -0.9, 2.4, -2.4].some((q) => this.floor(X + dx * q, Z + dz * q) > -1)) continue; // 两边都是云的地方不起尘
-      for (const s of [-1, 1]) this.burst(X, 0.25, Z, { n: 3, colors: [0xe6d6b4, 0xd2bd98], r: 0.7, ang: Math.atan2(dx * s, dz * s), spread: 0.7, speed: [2, 6.5], up: [0.6, 2.8], size: [0.55, 1.15], life: [0.5, 1.05], shape: SH.puff, g: -0.5, drag: 2.6, grow: true, delay: d, a: 0.92 });
-      this.burst(X, 0.2, Z, { n: 3, colors: [0xa8683c, 0x7c4a34, 0xc98a5a], speed: [2, 6], up: [6, 13], size: [0.13, 0.32], life: [0.6, 1.15], shape: SH.shard, g: 24, drag: 0.6, delay: d }); this.burst(X, 0.4, Z, { n: 2, colors: [0x8be05a, 0x5cbf4a, 0xd8ff8a], speed: [1, 4], up: [4, 8], size: [0.12, 0.22], life: [0.8, 1.4], shape: SH.leaf, g: 5, drag: 2, delay: d });
+      for (const s of [-1, 1]) this.burst(X, 0.25, Z, { n: 3, colors: snow ? [0xffffff, 0xdfeaff] : [0xe6d6b4, 0xd2bd98], r: 0.7, ang: Math.atan2(dx * s, dz * s), spread: 0.7, speed: [2, 6.5], up: [0.6, 2.8], size: [0.55, 1.15], life: [0.5, 1.05], shape: SH.puff, g: -0.5, drag: 2.6, grow: true, delay: d, a: 0.92 });
+      this.burst(X, 0.2, Z, { n: 3, colors: snow ? [0xffffff, 0xcfe0ff, 0xe8f2ff] : [0xa8683c, 0x7c4a34, 0xc98a5a], speed: [2, 6], up: [6, 13], size: [0.13, 0.32], life: [0.6, 1.15], shape: SH.shard, g: 24, drag: 0.6, delay: d }); if (!snow) this.burst(X, 0.4, Z, { n: 2, colors: [0x8be05a, 0x5cbf4a, 0xd8ff8a], speed: [1, 4], up: [4, 8], size: [0.12, 0.22], life: [0.8, 1.4], shape: SH.leaf, g: 5, drag: 2, delay: d });
     }
     this.burst(x, 0.5, z, { n: 12, colors: [0xffe6a8, 0xffffff], speed: [6, 15], up: [3, 9], size: [0.12, 0.26], life: [0.2, 0.5], shape: SH.streak, g: 14, drag: 2 });
   }

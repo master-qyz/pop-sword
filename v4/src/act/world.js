@@ -17,22 +17,29 @@ export class World {
     this.gate = { x: isle.X(lv.door[0]), z: isle.Z(lv.door[1]), hp: ZONES.at(-1).gate, max: ZONES.at(-1).gate, open: false, shake: 0 }; if (from >= ZONES.length) { this.gate.open = true; isle.slab.visible = false; this.build(true); }
     G.audio.place('meadow'); return isle;
   }
-  clear() { this.path?.dispose(); this.arena?.dispose(); this.path = this.arena = null; this.isles = []; this.sink = undefined; this.G.boss?.dispose(); this.G.boss = null; }
+  /** 自带玩法的关：只摆一座岛，没有障碍和石门。bar：柜台那条线，谁都过不去 */
+  stage(def, bar) { this.clear(); const { G } = this, lv = parse(def), I = (this.path = new Island(G, lv, { x: 0, z: 0 })); I.s = lv.start.slice(); I.now = I.s; this.isles = [I]; this.none(); if (bar !== undefined) this.bar = I.Z(bar) + C * 0.5; return I; }
+  /** 没有岛，只有一块能走的长方形（滑雪：人待在框里，地往后跑） */
+  flat(box) { this.clear(); this.none(); this.box = box; }
+  none() { this.walls = []; this.gate = { open: true, x: 0, z: -9999, hp: 0, max: 1 }; }
+  clear() { this.bar = this.box = undefined; this.path?.dispose(); this.arena?.dispose(); this.path = this.arena = null; this.isles = []; this.sink = undefined; this.G.boss?.dispose(); this.G.boss = null; }
   zoneRect(k) { const [a, b] = ZONES[k].rows, I = this.path; return { x0: -8 * C, x1: 8 * C, z0: I.Z(a) - C / 2, z1: I.Z(b) + C / 2 }; }
   cell(x, z) { for (const I of this.isles) { if (I.off.z) continue; const cx = Math.round((x - I.X(0)) / C), cy = Math.round((z - I.Z(0)) / C); if (cx < 0 || cy < 0 || cx >= I.lv.w || cy >= I.lv.h) continue; const t = terr(I.lv, I.s, cx, cy); if (t !== T.void) return t; } return T.void; }
-  walk(x, z) { return this.cell(x, z) === T.land; }
+  walk(x, z) { const b = this.box; if (b) return x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; return !(z < this.bar) && this.cell(x, z) === T.land; }
   /** 一个圆别进墙、别掉下去。碰着了回 true */
   clamp(o, r) {
+    if (this.box) { const b = this.box, x = clamp(o.x, b.x0 + r, b.x1 - r), far = o === this.G.hero ? 0 : 26, z = clamp(o.z, b.z0 + r - far, b.z1 - r + far * 0.2), hit = x !== o.x; o.x = x; o.z = z; return hit; }
     let hit = false; if (!this.walk(o.x, o.z) && o.ox !== undefined && this.walk(o.ox, o.oz)) { if (this.walk(o.x, o.oz)) o.z = o.oz; else if (this.walk(o.ox, o.z)) o.x = o.ox; else { o.x = o.ox; o.z = o.oz; } hit = true; } // 贴着边滑，别粘住
     const I = this.isles[0], ax = I.X(0), az = I.Z(0); // 格子中心从岛算，别从世界原点算：行数是双数的岛差半格
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = (Math.round((o.x - ax) / C) + i) * C + ax, Z = (Math.round((o.z - az) / C) + j) * C + az, t = this.cell(X, Z); if (t === T.land) continue; const h = C / 2 - (t === T.void ? 0.34 : t === T.water ? 0.2 : -0.02), nx = clamp(o.x, X - h, X + h), nz = clamp(o.z, Z - h, Z + h), dx = o.x - nx, dz = o.z - nz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { o.x = nx + dx / d * r; o.z = nz + dz / d * r; hit = true; } }
-    if (this.walk(o.x, o.z)) { o.ox = o.x; o.oz = o.z; } return hit;
+    if (o.z < this.bar + r) { o.z = this.bar + r; hit = true; } if (this.walk(o.x, o.z)) { o.ox = o.x; o.oz = o.z; } return hit;
   }
   /** 段里随便挑一块空地，离勇者远点 */
   spot(R, far = 4.5) { const H = this.G.hero; for (let k = 0; k < 40; k++) { const x = rand(R.x0, R.x1), z = rand(R.z0, R.z1); if (this.walk(x, z) && this.walk(x + 0.8, z) && this.walk(x - 0.8, z) && this.walk(x, z + 0.8) && this.walk(x, z - 0.8) && Math.hypot(x - H.x, z - H.z) > far * (1 - k / 60)) return { x, z }; } return { x: 0, z: (R.z0 + R.z1) / 2 }; }
   // ———— 障碍 ————
   /** 剑从 a0 扫到 a1，扫着障碍没有 */
   slash(hx, hz, a0, a1, len) {
+    this.G.game.mode?.slash?.(hx, hz, Math.min(a0, a1), Math.max(a0, a1), len);
     for (const w of this.walls) { if (w.open) continue; for (const b of w.L) { const d = Math.hypot(b.X - hx, b.Z - hz); if (d > len + 0.9) continue; const a = Math.atan2(b.X - hx, b.Z - hz), lo = Math.min(a0, a1) - 0.15, hi = Math.max(a0, a1) + 0.15; let q = a; while (q < lo) q += Math.PI * 2; if (q > hi) continue; return { w, b, a }; } } return null;
   }
   open(w, now = false) {

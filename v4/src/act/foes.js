@@ -32,7 +32,7 @@ export class Foes {
   die(f, ang, o = {}) {
     const { G } = this, A = G.arch.get(f.k); this.gone(f); this.kills++; voice(G, f.k, 'cut'); const n = o.flat ? { x: rand(-0.3, 0.3), y: 1, z: rand(-0.3, 0.3) } : { x: rand(-0.5, 0.5), y: 1, z: rand(-0.5, 0.5) }; G.debris.cut(A, this.mat(f).clone(), { x: f.x, y: f.y + f.K.r * 0.8, z: f.z }, n, { dir: ang, power: f.K.small ? 1.2 : 1.6, life: rand(0.6, 1) }); G.fx.pop(f.x, f.y + 0.6, f.z, TINT[f.k], f.K.small ? 0.8 : 1.5);
     // 砍死的掉血瓶，剑不长。满血就少掉
-    if (o.how === 'slash') { this.due = (this.due ?? 0) + (f.K.small ? 1 : 3); if (this.due >= 6 && G.hero.hp < G.hero.max && this.drops.length < 2) { this.due = 0; this.drops.push({ x: f.x, z: f.z, y: 1, vy: 6, t: 0 }); } }
+    if (o.how === 'slash') { this.due = (this.due ?? 0) + (f.K.small ? 1 : 3); if (this.due >= (G.game.mode?.stingy ?? 6) && G.hero.hp < G.hero.max && this.drops.length < 2) { this.due = 0; this.drops.push({ x: f.x, z: f.z, y: 1, vy: 6, t: 0 }); } }
   }
   /** 一圈里的都挨。inner 里头的直接打碎，外头的掀飞、晕着落地 */
   blast(x, z, r, inner, o = {}) { let n = 0; for (const f of [...this.L]) { const dx = f.x - x, dz = f.z - z, d = hypot(dx, dz); if (d > r + f.K.r || (f.st === 'spawn' && f.y > 3) || o.seen?.has(f)) continue; o.seen?.add(f); n++; const a = d > 0.05 ? atan2(dx, dz) : rand(6); if (d < inner + f.K.r) this.hurt(f, 4, a, 3, { ...o, kill: true, how: 'ult' }); else this.hurt(f, f.hp > f.K.low ? f.hp - f.K.low : 0, a, 2.4, { ...o, how: 'ult' }); } return n; }
