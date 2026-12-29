@@ -125,4 +125,4 @@ kbd{position:relative;display:inline-grid;place-items:center;height:29px;min-wid
 [data-lv=grill] .tl{top:auto;bottom:calc(var(--b) - 4px);left:50%;transform:translateX(-62%) scale(.9);transform-origin:50% 100%}[data-lv=grill] .tl .xp{display:none}[data-lv=grill][data-mode=touch] .tips{bottom:calc(var(--b) + 92px)}[data-lv=grill] .boss{left:calc(var(--l) + 0px);right:auto;top:var(--t)}}
 /* 滑雪竖着拿：人靠下，提示挪到上头，别挡着人 */
 @media (orientation:portrait){:is([data-lv=ski],[data-lv=pond]) .tips{bottom:auto!important;top:calc(var(--t) + 246px)}}
-[data-lv=pond] .tl .xp{display:none}
+:is([data-lv=pond],[data-lv=egg],[data-lv=race]) .tl .xp{display:none}
