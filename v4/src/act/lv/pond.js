@@ -1,4 +1,4 @@
-// 蛙塘。蛙坐在剑尖上，"斩"是它的舌头：粘住远处的花，把自己弹过去，一朵接一朵，脚不沾水。
+// 蛙塘。蛙坐在剑尖上，技能键是它的舌头：粘住远处的花，把自己弹过去，一朵接一朵，脚不沾水。
 // 串得越多舌头够得越远，踹得也越疼。三朵金莲花：一朵要多串两只才够得着，一朵要从跳蛙背上拐出去，一朵在蛙大王身后。
 // 尽头是蛙大王：它蹲下发红的时候粘它会被顶飞，跳到半空的时候粘上去踹，最疼。
 // 没有蛙也过得去：小叶子一片片蹦，踩上就沉；很快会有蛙扑过来，让它扑空，翻了肚皮就能刺。
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { clamp, damp, rand, ease, pick, wrapAng } from '../../engine/util.js';
 import { SH } from '../../engine/fx.js';
 import { Chief } from './chief.js';
-import { MORE } from '../heads.js';
+import { MORE } from '../heads/frog.js';
 const { sin, cos, hypot, atan2, PI, min, max, abs, ceil } = Math, M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), GOLD = new THREE.Color(1.25, 1.5, 0.16), GOLD2 = new THREE.Color(1.15, 1.25, 0.35), RED = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1), HOT = new THREE.Color(3.2, 0.42, 0.7);
 const rows = (n, s) => Array(n).fill(s), W_ = ' ~~~~~~~~~~~~~~~~~~~ ';
 const BANK = ' ................... ', MAP = { biome: 'meadow', mood: 'day', id: 3, rows: ['    ~~~~~~~~~~~~~    ', '  ~~~~~~~~~~~~~~~~~  ', ...rows(14, W_), BANK, '  .................  ', BANK, ...rows(13, W_), BANK, '  .................  ', BANK, ...rows(10, W_), ...rows(4, BANK), ...rows(16, W_), '  .................  ', '  .................  ', '   ...............   ', '    .............    ', '      .........      '] };
@@ -27,7 +27,7 @@ const WAVES = [[99, 'jelly', -0.9, 45.4], [99, 'jelly', 0.9, 45.4], [99, 'jelly'
   [25, 'jelly', -7, 13.8], [25, 'jelly', -7.6, 12], [25, 'jelly', 8.2, 13.8], [25, 'jelly', 8.8, 12.2], [22, 'jelly', 10.4, 6.4], [18, 'jelly', -9.4, 6.6], [18, 'jelly', 0.6, 7.6], [18, 'frog', 0.6, 6.2], [15, 'frog', 4.5, -2.4], [15, 'jelly', 2.6, -1.8], [15, 'jelly', 3.4, -3.2], [6, 'jelly', 10.1, -16.9], [6, 'jelly', 11.1, -15.9]];
 const HOLD = 3.4, QUICK = 0.55, DOWN = 3.2, HP = 460, SPOT = [[0, 55.6], [-1, 20.8], [-1.4, -2.4], [-0.4, -29.4]], LINE = [23.4, -0.4, -27.6], BY = [0, 20.4, -2.6, -30];
 export class Pond {
-  constructor(G) { this.G = G; this.heads = true; this.grown = 2; this.song = 'forest'; this.dead = '从刚才上岸的地方接着飞，蛙还在剑尖上。'; this.how = '剑尖上有蛙：粘住花，弹过去'; this.mute = new Set(['snap', 'full', 'ult', 'grow', 'dizzy', 'cd', 'hard']); this.t = 0; this.sec = 0; this.stingy = 7; this.sup = 0; this.next = 2; this.waves = WAVES.slice(); this.mum = 0; }
+  constructor(G) { this.G = G; this.heads = ['frog']; this.grown = 2; this.song = 'forest'; this.dead = '从刚才上岸的地方接着飞，蛙还在剑尖上。'; this.mute = new Set(['snap', 'full', 'ult', 'grow', 'dizzy', 'cd', 'hard']); this.t = 0; this.sec = 0; this.stingy = 7; this.sup = 0; this.next = 2; this.waves = WAVES.slice(); this.mum = 0; }
   say(s, t) { this.G.hud.say(s, t); this.mum = this.t + t; }
   /** 开场那只：头一下总是跳短，摔在你跟前 */
   first() { const f = (this.giver = this.G.foes.add('frog', 0, 51.4, { st: 'go', y: 0 })); f.wait = 1.1; f.a = 0; f.short = 2.4; }
@@ -37,7 +37,7 @@ export class Pond {
   }
   start() {
     const { G } = this; Object.assign(G.stat, { sunk: 0, hops: 0, flies: 0, chain: 0, gold: 0 }); G.view.mood('day', 0.01); const b = (this.boss = G.boss = new Chief(G, { r: 1.9, hp: HP, X: 0, Z: -45.1, y: 20 }));
-    b.hurt = (n, big) => { G.audio.play('voice', { k: 'frog', do: big ? 'cut' : 'poke' }); if (b.hp <= 0) this.finale(); else if (b.hp < HP / 2 && !b.phase) { b.phase = 1; G.audio.play('boss_growl', { i: 3 }); for (const p of this.pads) if (p.x === 0 && p.z === -45.1) { p.gone = true; this.sink(p); } this.say('它急了，会连着跳', 2.2); } }; b.near = (H, R) => (b.open && !H.front ? Chief.prototype.near.call(b, H, R) : null); b.flash = () => b.st === 'aim' || (b.st === 'lick' && b.t < 0.8); this.first();
+    b.hurt = (n, big) => { G.audio.play('voice', { k: 'frog', do: big ? 'cut' : 'poke' }); if (b.hp <= 0) this.finale(); else if (b.hp < HP / 2 && !b.phase) { b.phase = 1; G.audio.play('boss_growl', { i: 3 }); for (const p of this.pads) if (p.x === 0 && p.z === -45.1) { p.gone = true; this.sink(p); } this.say('它急了，会连着跳', 2.2); } }; b.flash = () => b.st === 'aim' || (b.st === 'lick' && b.t < 0.8); this.first();
   }
   leave() { const { G } = this; G.world.pads = null; G.hero.fly = false; G.hero.hd.reset(); }
   /** 倒下了从上一段岸上接着来，剑尖上给一只蛙 */
@@ -79,7 +79,7 @@ export class Pond {
   safe(x, z) { let b = null, bd = 1e9; const tr = (X, Z) => { const d = hypot(X - x, Z - z); if (d < bd) { bd = d; b = [X, Z]; } }; for (const p of this.pads) if (p.up && !p.bank && !(p.doom > 0) && p.r > 1.7) tr(p.x, p.z); for (const [a, c] of [[51.6, 57], [17.6, 23.2], [-4.4, -0.6], [-31.6, -27.8]]) tr(clamp(x, -13, 13), clamp(z, a, c)); return b; }
   // ———— 每帧 ————
   update(dt) {
-    const { G } = this, H = G.hero, F = G.foes, b = this.boss; F.max = b.on ? 1 : min(2, 1 + this.sec); if (!H.fly && this.sec < 3 && H.z < LINE[this.sec]) { this.sec++; this.next = 0.4; if (this.sec === 2) this.say('没有花了，<b>斩</b>跳起来的蛙，踩着它们过去', 3.4); if (this.sec === 3) this.arrive(); }
+    const { G } = this, H = G.hero, F = G.foes, b = this.boss; F.max = b.on ? 1 : min(2, 1 + this.sec); if (!H.fly && this.sec < 3 && H.z < LINE[this.sec]) { this.sec++; this.next = 0.4; if (this.sec === 2) this.say('没有花了，对着跳起来的蛙<b>弹</b>，踩着它们过去', 3.4); if (this.sec === 3) this.arrive(); }
     this.waves = this.waves.filter(([at, k, x, z]) => { if (H.z > at || b.on) return true; F.add(k, x, z, { y: rand(6, 9), hard: 1.1, calm: k === 'jelly' ? 1 : 0 }); return false; });
     for (const f of [...F.L]) { if (f.flop && f.st !== 'spawn') { f.flop = false; this.whiff(f); } if (f.calm && f.d > 6) f.t = min(f.t, 1); if (f.z > H.z + 17 && f.st !== 'spawn' && f.st !== 'bag') F.gone(f); }
     // 剑尖空着：过一会儿就有蛙扑过来
@@ -89,7 +89,7 @@ export class Pond {
     const n = F.L.reduce((a, f) => a + (f.K.small ? 1 : 0), 0); if ((this.sec || alone) && H.pax.length < H.cap && n < (b.on ? 5 : 3) && (this.next -= dt) <= 0) { this.next = b.on ? 1.5 : 1.8; const L = b.on ? this.pads.filter((p) => p.up && !p.bank && p.z < LAKE && hypot(p.x - H.x, p.z - H.z) < 13 && hypot(p.x - b.X, p.z - b.Z) > 4) : [], p = L.length ? pick(L) : alone ? on : { x: clamp(H.x + rand(-6, 6), -12, 12), z: BY[this.sec], r: 1.6 }; if (b.on || abs(H.z - p.z) < 4) for (let i = 0; i < 2; i++) F.add('jelly', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6), { y: rand(7, 10), hard: 1.1 }); }
     if (b.on) this.king(dt);
   }
-  arrive() { const { G } = this, b = this.boss; b.on = true; this.song = 'boss'; b.st = 'fall'; b.t = 0; b.X = 0; b.Z = -45.1; b.y = 26; b.k = 0; G.audio.music('boss'); G.audio.play('boss_growl', { i: 2 }); G.view.mood('gold', 6); G.fx.warn('circle', b.X, b.Z, { r: 3.3, life: 1.2 }); this.say(G.hero.front ? '蛙大王！发红别碰，跳起来再<b>斩</b>' : '蛙大王来了，它砸哪片，哪片就沉', 4.5); }
+  arrive() { const { G } = this, b = this.boss; b.on = true; this.song = 'boss'; b.st = 'fall'; b.t = 0; b.X = 0; b.Z = -45.1; b.y = 26; b.k = 0; G.audio.music('boss'); G.audio.play('boss_growl', { i: 2 }); G.view.mood('gold', 6); G.fx.warn('circle', b.X, b.Z, { r: 3.3, life: 1.2 }); this.say(G.hero.front ? '蛙大王！落地砍它，跳起来再<b>弹</b>上去踹' : '蛙大王来了，它砸哪片，哪片就沉', 4.5); }
   king(dt) {
     const { G } = this, H = G.hero, b = this.boss; b.t += dt; const go = (st) => { b.st = st; b.t = 0; }, land = () => { b.y = 0; b.sq = 0.45; G.view.shake(0.8); G.audio.play('boss_fist', { i: 1 }); G.audio.play('thud', { vol: 1 }); this.splash(b.X, b.Z, 2.2); G.fx.ring(b.X, b.Z, 5, { color: 0xd8ffb0, life: 0.4 }); if (hypot(H.x - b.X, H.z - b.Z) < 3.3 && H.y < 1.2) H.hit(atan2(H.x - b.X, H.z - b.Z), null); const p = this.pads.find((p) => p.up && !p.bank && hypot(p.x - b.X, p.z - b.Z) < p.r + 0.4); if (p) p.doom = b.st === 'plunge' ? 2.6 : 1.5; };
     if (b.st === 'fall') { b.y = max(0, 26 - b.t * b.t * 26); if (b.y <= 0) { land(); go('rest'); b.hits = 0; b.air = false; b.rest = 1.4; } }
@@ -133,7 +133,7 @@ export class Pond {
   meter() { const b = this.boss, g = `${this.G.stat.gold}/3`; if (b && this.sec > 2) return { k: max(0, b.hp) / b.max, n: '蛙大王', img: 'frog', red: true, coin: g, ci: 'lotus' }; return { k: clamp((56 - this.G.hero.z) / 84, 0, 1), n: '过塘', img: 'frog', coin: g, ci: 'lotus' }; }
   goal(t) {
     const { G } = this, H = G.hero, F = G.foes, n = G.stat.flies; if (this.t < this.mum) return ''; if (!H.front) { const f = F.L.find((f) => f.k === 'frog' && f.st !== 'spawn'); if (!f) return ''; if (F.ripe(f)) return t ? '蛙翻肚皮了，点<b>刺</b>，让它坐上剑尖' : '蛙翻肚皮了，按空格<b>刺</b>，让它坐上剑尖'; return f.st === 'spawn' ? '' : '蛙要扑过来了，躲开，让它扑空'; }
-    if (H.hd.tar || n) this.seen = this.t; if (!n && !H.hd.tar) return this.t - this.seen > 0.7 ? '往花那边走两步' : ''; if (!n) return t ? '点<b>斩</b>：舌头粘住花，把自己弹过去' : '指着花点左键<b>斩</b>：舌头粘住，把自己弹过去'; if (n < 5) return t ? '往哪边推，就粘哪边的花。按住<b>斩</b>能一路飞' : '光标指着哪朵就飞哪朵。按住左键能一路飞'; return '';
+    if (H.hd.tar || n) this.seen = this.t; if (!n && !H.hd.tar) return this.t - this.seen > 0.7 ? '往花那边走两步' : ''; if (!n) return t ? '点<b>弹</b>：舌头粘住花，把自己弹过去' : '光标指着花，按 Q <b>弹</b>过去'; if (n < 5) return t ? '往哪边推，就粘哪边的花。按住<b>弹</b>能一路飞' : '光标指着哪朵就飞哪朵。按住 Q 能一路飞'; return '';
   }
   /** 金莲花够不着：还差几只 */
   target() { const { G } = this, H = G.hero; if (!H.front || H.hd.busy || this.boss?.on) return null; let b = null, bd = 17; for (const p of this.pads) if (p.gold && !p.open && p.up && p.z < H.z + 1) { const d = hypot(p.x - H.x, p.z - H.z); if (d < bd) { bd = d; b = p; } } if (!b || bd <= H.hd.reach) return null; const n = ceil((bd - H.hd.reach) / MORE); return n > H.cap - H.pax.length ? null : { x: b.x, y: 2.6, z: b.z, k: H.hd.reach / bd, html: `再串 <b>${n}</b> 只就够得着` }; }
@@ -156,10 +156,10 @@ export class Pond {
   ready() { return false; }
   // ———— 自动试玩 ————
   bot(act, skill) {
-    const { G } = this, H = G.hero, F = G.foes, hd = H.hd, b = this.boss; this.bt = (this.bt ?? 0) + 1; if (!H.front) { act.slash = false; const f = F.L.find((f) => f.k === 'frog' && f.st !== 'spawn'); if (f && F.ripe(f) && f.st !== 'air') { const d = hypot(f.x - H.x, f.z - H.z); if (H.cd <= 0 && d < H.len + 4) { act.stab = G.inp.stab = this.bt % 9 === 0; act.aim = atan2(f.x - H.x, f.z - H.z); } if (d > 3) { act.x = (f.x - H.x) / d; act.z = (f.z - H.z) / d; } } return; }
-    act.slash = false; const rp = F.L.filter((f) => f.K.small && F.ripe(f) && f.st !== 'bag' && hypot(f.x - H.x, f.z - H.z) < H.len + 3.4); if (skill && !hd.busy && H.pax.length < H.cap && rp.length && H.cd < 0.8) { if (H.cd <= 0) G.inp.stab = this.bt % 7 === 0; if (!act.dg) act.x = act.z = 0; return; }
+    act.skill = false; const { G } = this, H = G.hero, F = G.foes, hd = H.hd, b = this.boss; this.bt = (this.bt ?? 0) + 1; if (!H.front) { act.slash = false; const f = F.L.find((f) => f.k === 'frog' && f.st !== 'spawn'); if (f && F.ripe(f) && f.st !== 'air') { const d = hypot(f.x - H.x, f.z - H.z); if (H.cd <= 0 && d < H.len + 4) { act.stab = G.inp.stab = this.bt % 9 === 0; act.aim = atan2(f.x - H.x, f.z - H.z); } if (d > 3) { act.x = (f.x - H.x) / d; act.z = (f.z - H.z) / d; } } return; }
+    act.slash = F.L.some((f) => f.st !== 'spawn' && !F.ripe(f) && hypot(f.x - H.x, f.z - H.z) < H.len + 1) || b.near(H, H.len + 0.5) !== null; const rp = F.L.filter((f) => f.K.small && F.ripe(f) && f.st !== 'bag' && hypot(f.x - H.x, f.z - H.z) < H.len + 3.4); if (skill && !hd.busy && H.pax.length < H.cap && rp.length && H.cd < 0.8) { if (H.cd <= 0) G.inp.stab = this.bt % 7 === 0; if (!act.dg) act.x = act.z = 0; return; }
     let g = null; if (b.on) { if (b.st === 'rest' || b.st === 'plunge' || (skill && b.st === 'leap')) g = [b.X, b.Z]; else if (b.st === 'aim' && hypot(b.tx - H.x, b.tz - H.z) < 4.5) { const p = this.anchors().filter((p) => p.up && hypot(p.x - H.x, p.z - H.z) < hd.reach && hypot(p.x - b.tx, p.z - b.tz) > 5).sort((p, q) => hypot(p.x - b.X, p.z - b.Z) - hypot(q.x - b.X, q.z - b.Z))[0]; if (p) g = [p.x, p.z]; } else return; }
     else { const L = this.anchors().filter((p) => p.up && hypot(p.x - H.x, p.z - H.z) < hd.reach && hypot(p.x - H.x, p.z - H.z) > 2.5), gold = L.find((p) => p.gold && !p.open), nx = L.filter((p) => p.z < H.z - 1 && p.z > LAKE).sort((p, q) => p.z - q.z)[0]; const p = (skill && gold) || nx; if (p) g = [p.x, p.z]; else { act.x = clamp(-H.x * 0.1, -0.4, 0.4); act.z = -1; return; } }
-    if (!g) return; const d = hypot(g[0] - H.x, g[1] - H.z) || 1; act.x = (g[0] - H.x) / d; act.z = (g[1] - H.z) / d; act.aim = atan2(act.x, act.z); act.slash = skill > 1 ? this.bt % 4 < 2 : this.bt % 24 < 3; if (G.inp.mode === 'mouse') G.inp.at = { x: g[0], z: g[1] };
+    if (!g) return; const d = hypot(g[0] - H.x, g[1] - H.z) || 1; act.x = (g[0] - H.x) / d; act.z = (g[1] - H.z) / d; act.aim = atan2(act.x, act.z); act.skill = skill > 1 ? this.bt % 4 < 2 : this.bt % 24 < 3; if (G.inp.mode === 'mouse') G.inp.at = { x: g[0], z: g[1] };
   }
 }

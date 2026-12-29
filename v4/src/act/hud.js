@@ -3,10 +3,12 @@
 import { btn, dot, heart, hilt, ic, key, mini, mon, pad, panel, preload, star } from './kit.js';
 import { C } from '../island.js';
 import { CD, cost, TOP } from './hero.js';
+import { HEADS } from './heads.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const NAME = { boar: '野猪冲', frog: '弹簧跳', fist: '飞拳', jelly: '剑浪', fire: '带火', ice: '带冰' };
-/** 提示里的 <b>斩</b><b>刺</b><b>放</b> 垫上各自按钮的颜色，看字就知道按哪个 */
-const tint = (t) => t.replace(/<b>(斩|刺|放)/g, (_, k) => `<b class="${{ 斩: 'k1', 刺: 'k2', 放: 'k3' }[k]}">${k}`);
+/** 提示里的 <b>斩</b><b>刺</b><b>放</b> 和技能键上的字，垫上各自按钮的颜色，看字就知道按哪个 */
+const KEY = { 斩: 'k1', 刺: 'k2', 放: 'k3' }; for (const k in HEADS) KEY[HEADS[k].tag] = 'k4';
+const tint = (t) => t.replace(/<b>(.)/g, (_, k) => (KEY[k] ? `<b class="${KEY[k]}">${k}` : _));
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export class Hud {
@@ -15,15 +17,15 @@ export class Hud {
 <div class="boss"><img class="bf" src="./assets/mon/head.webp" alt=""><span class="nm sl">门神</span><div class="bar sl"><i class="lag"></i><i class="hp"></i></div><b class="cn sl"></b></div><div class="ords"></div>
 <div class="tr">${dot('full', '全屏', 'full', 'fs')}${dot('pause', '暂停', 'pause', 'ps')}</div>
 <div class="wall sl"><p></p><div class="bar"><i></i></div></div><div class="ban sl"></div><div class="tips"><div class="tip2"></div><div class="goal"></div></div>
-<div class="joy"><i></i></div><div class="pads">${pad('burst', '放', 'b-ult k3', '大招')}${pad('stab', '刺', 'b-stab k2')}${pad('slash', '斩', 'b-slash k1')}</div>
-<div class="keys">${key('burst', '放', 'E', 'ku k3')}${key('stab', '刺', '空格', 'ks k2')}${key('slash', '斩', '左键', 'k1')}</div>
+<div class="joy"><i></i></div><div class="pads">${pad('burst', '放', 'b-ult k3', '大招')}${pad('stab', '刺', 'b-stab k2')}${pad('slash', '斩', 'b-slash k1')}${pad('burst', '技', 'b-skill k4', '技能')}</div>
+<div class="keys">${key('burst', '放', 'E', 'ku k3')}${key('burst', '技', 'Q', 'kk k4')}${key('stab', '刺', '空格', 'ks k2')}${key('slash', '斩', '左键', 'k1')}</div>
 <svg class="cross" viewBox="-40 -40 80 80"><g class="o"><circle r="17"/><path d="M0 -27V-15M0 27V15M-27 0H-15M27 0H15"/></g><g class="i"><circle r="17"/><path d="M0 -27V-15M0 27V15M-27 0H-15M27 0H15"/></g><circle class="d" r="3.600"/><circle class="w0" r="31"/><circle class="w" r="31" pathLength="100" transform="rotate(-90)"/></svg>
 <div class="edge"></div><div class="blink"></div><div class="over"></div>`;
     const q = (s) => el.querySelector(s); Object.assign(this, { hs: q('.hearts'), sw: q('.sw'), cells: q('.cells'), lenEl: q('.len'), bossEl: q('.boss'), bfEl: q('.boss .bf'), nmEl: q('.boss .nm'), cnEl: q('.boss .cn'), ords: q('.ords'), wallEl: q('.wall'), goalEl: q('.goal'), ban: q('.ban'), tipEl: q('.tip2'), joy: q('.joy'), cross: q('.cross'), over: q('.over'), ult: q('.b-ult'), ku: q('.ku'), edge: q('.edge'), blink: q('.blink'), fsb: q('.fs') });
-    for (const b of [this.ult, this.ku]) b.insertAdjacentHTML('beforeend', '<span class="uk"></span>'); this.stabEl = q('.b-stab'); this.ks = q('.ks'); this.cools = [this.stabEl, this.ks].map((b) => b.querySelector('.cool')); this.cw = q('.cross .w'); this.xp = q('.xp i'); this.uk = [this.ult, this.ku].map((b) => b.querySelector('.uk')); this.hk = ['.b-slash', '.keys .k1'].map((k) => { const b = q(k), s = document.createElement('span'); s.className = 'uk hk'; b.append(s); return s; }); this.tipT = 0; this.banT = 0; this.swR = 340; this.nud = 0; this.lag = 1; this.o = {};
+    for (const b of [this.ult, this.ku]) b.insertAdjacentHTML('beforeend', '<span class="uk"></span>'); this.stabEl = q('.b-stab'); this.ks = q('.ks'); this.cools = [this.stabEl, this.ks].map((b) => b.querySelector('.cool')); this.cw = q('.cross .w'); this.xp = q('.xp i'); this.uk = [this.ult, this.ku].map((b) => b.querySelector('.uk')); this.sk = ['.b-skill', '.kk'].map(q); for (const b of this.sk) b.querySelector('.act').outerHTML = '<span class="sf"></span>'; this.scool = this.sk.map((b) => b.querySelector('.cool')); this.tipT = 0; this.banT = 0; this.swR = 340; this.nud = 0; this.lag = 1; this.o = {};
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; G.audio.unlock(); G.audio.play(b.classList.contains('go') ? 'tap_go' : 'tap'); G.game.press(b.dataset.a); b.blur(); }); for (const b of el.querySelectorAll('.tr button')) b.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
-  bind(inp) { inp.pads(this.el.querySelector('.b-slash'), this.el.querySelector('.b-stab'), this.ult); this.mode(inp.mode); if (inp.tablet && matchMedia('(display-mode: standalone)').matches) this.fsb.style.display = 'none'; }
+  bind(inp) { inp.pads(this.el.querySelector('.b-slash'), this.el.querySelector('.b-stab'), this.ult, this.sk[0]); this.mode(inp.mode); if (inp.tablet && matchMedia('(display-mode: standalone)').matches) this.fsb.style.display = 'none'; }
   mode(m) { document.documentElement.dataset.mode = m; }
   full(on) { this.fsb.innerHTML = ic(on ? 'shrink' : 'full'); }
   stick(s) { const on = s.id !== null; this.joy.classList.toggle('on', on); if (on) { this.joy.style.transform = `translate(${s.ox}px,${s.oy}px)`; this.joy.firstElementChild.style.transform = `translate(${s.x * 54}px,${s.y * 54}px)`; } }
@@ -31,7 +33,7 @@ export class Hud {
   hurt() { this.hearts(); this.edge.classList.remove('on'); void this.edge.offsetWidth; this.edge.classList.add('on'); }
   /** 剑条：手柄在左，怪一只挨一只往右排，空位是还能串几只 */
   sword(pop, lost) {
-    const H = this.G.hero, L = H.pax, n = L.length, cap = Math.max(H.cap, n), at = L.reduce((a, p, i) => (p.born >= (L[a]?.born ?? -1) ? i : a), 0), hd = H.front?.k ?? ''; if (hd !== this.hd) { this.hd = hd; for (const e of this.hk) { e.innerHTML = hd ? `<b>${mon(hd)}</b>` : ''; e.classList.toggle('on', !!hd); } } this.cells.innerHTML = Array.from({ length: cap }, (_, i) => (i < n ? `<span class="c ${pop && i === at ? 'pop' : ''}${L[i].head ? ' hd' : ''}">${mon(L[i].k)}</span>` : '<span class="c e"></span>')).join(''); this.sw.classList.toggle('full', n >= H.cap); this.sw.classList.toggle('tight', cap > 9); this.sw.classList.toggle('dense', cap > 14); if (lost) { this.sw.classList.remove('lost'); void this.sw.offsetWidth; this.sw.classList.add('lost'); }
+    const H = this.G.hero, L = H.pax, n = L.length, cap = Math.max(H.cap, n), at = L.reduce((a, p, i) => (p.born >= (L[a]?.born ?? -1) ? i : a), 0), hd = H.front?.k ?? ''; if (hd !== this.hd) { this.hd = hd; for (const b of this.sk) { b.classList.toggle('on', !!hd); b.classList.remove('held'); if (!hd) continue; const o = b.querySelector('.o'); o.dataset.t = o.textContent = HEADS[hd].tag; b.querySelector('.sf').innerHTML = mon(hd); } if (!hd) { this.G.inp.skb = false; this.G.inp.skA = null; } } this.cells.innerHTML = Array.from({ length: cap }, (_, i) => (i < n ? `<span class="c ${pop && i === at ? 'pop' : ''}${L[i].head ? ' hd' : ''}">${mon(L[i].k)}</span>` : '<span class="c e"></span>')).join(''); this.sw.classList.toggle('full', n >= H.cap); this.sw.classList.toggle('tight', cap > 9); this.sw.classList.toggle('dense', cap > 14); if (lost) { this.sw.classList.remove('lost'); void this.sw.offsetWidth; this.sw.classList.add('lost'); }
     this.swR = this.sw.getBoundingClientRect().right; const kinds = [...new Set(L.map((p) => p.k))].filter((k) => k !== 'jelly'), show = kinds.length ? kinds.slice(0, 3) : n ? ['jelly'] : []; const h = show.map((k) => { const c = L.filter((p) => p.k === k).length; return `<b>${mon(k)}${c > 1 ? `<u>${c}</u>` : ''}</b>`; }).join(''); for (const u of this.uk) u.innerHTML = h; const full = n >= H.cap; for (const b of [this.ult, this.ku]) { b.classList.toggle('dim', !n); b.classList.toggle('glow', full); }
   }
   /** 障碍上头的牌子：剑长几米 / 要几米 */
@@ -47,6 +49,7 @@ export class Hud {
   goal(t) { if (this.gt === t) return; this.gt = t; this.goalEl.innerHTML = t ? `<span class="sl">${tint(t)}</span>` : ''; this.goalEl.classList.toggle('on', !!t); }
   frame(dt) {
     const { G } = this, H = G.hero, o = this.o; if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.tipEl.classList.remove('on'); if (this.banT > 0 && (this.banT -= dt) <= 0) this.ban.classList.remove('on'); const m = H.len.toFixed(1); if (m !== this.lm) { this.lm = m; this.lenEl.innerHTML = `${m}<small>米</small>`; }
+    if (H.front) { const k = Math.ceil(H.hd.cd * 40) / 40, dm = H.hd.dim; if (k !== this.skk) { if (!k && this.skk) for (const b of this.sk) { b.classList.remove('rdy'); void b.offsetWidth; b.classList.add('rdy'); } this.skk = k; for (const c of this.scool) c.style.setProperty('--k', k); } if (dm !== this.skd) { this.skd = dm; for (const b of this.sk) b.classList.toggle('dim', dm); } }
     const cd = Math.ceil(H.cd / CD * 60) / 60; if (cd !== this.cdk) { this.cdk = cd; for (const c of this.cools) c.style.setProperty('--k', cd); this.cross.classList.toggle('cooling', cd > 0); this.cw.style.strokeDasharray = `${(1 - cd) * 100} 200`; this.ks.classList.toggle('cooling', cd > 0); this.stabEl.classList.toggle('cooling', cd > 0); } const xp = H.grown >= TOP ? 1 : H.xp / cost(H.grown); if (xp !== this.xk) { this.xk = xp; this.xp.style.width = xp * 100 + '%'; }
     const sig = G.game.state === 'play' && G.inp.mode === 'mouse' && !G.inp.blind; if (sig) this.cross.style.transform = `translate(${G.inp.mx}px,${G.inp.my}px)`; if (sig !== this.cs) { this.cs = sig; this.cross.style.display = sig ? '' : 'none'; document.documentElement.classList.toggle('aim', sig); } this.cross.classList.toggle('hot', !!G.aimHit);
     // 牌子
@@ -78,7 +81,7 @@ export class Hud {
     this.card('map', panel({ title: '选关', body: `<div class="lvs">${L.map((l) => { const q = sv[l.id], n = q?.star ?? 0; return `<button class="lv${l.soon ? ' soon' : ''}${l.id === next ? ' nx' : ''}" ${l.soon ? 'disabled' : `data-a="lv:${l.id}"`}><u class="sl">${l.no}</u>${mon(l.pic)}<b>${l.name}</b>${l.soon ? '<em>还在做</em>' : `<span>${[0, 1, 2].map((i) => star(i < n)).join('')}</span>`}</button>`; }).join('')}</div>`, foot: btn(this.G.game.state === 'title' ? '返回' : this.wasWin ? '再来这关' : '接着打', { a: this.G.game.state === 'title' ? 'home' : this.wasWin ? 'again' : 'resume', icon: this.G.game.state === 'title' ? 'again' : 'play' }) }));
   }
   pause(note, s) {
-    const T = this.G.inp.mode === 'touch', L = T ? [['拖左边', '走'], ['按住斩', '砍到血条变金'], ['点刺', '自动对准，按住往外拖自己瞄'], ['点放', '剑上的一次全放']] : [['WASD', '走'], ['左键', '按住砍，砍到血条变金'], ['空格', '往光标那边刺穿'], ['E', '剑上的一次全放']], how = this.G.game.mode?.how; if (how) L[1] = [L[1][0].replace('按住', ''), how];
+    const T = this.G.inp.mode === 'touch', L = T ? [['拖左边', '走'], ['按住斩', '砍到血条变金'], ['点刺', '自动对准，按住往外拖自己瞄'], ['点放', '剑上的一次全放']] : [['WASD', '走'], ['左键', '按住砍，砍到血条变金'], ['空格', '往光标那边刺穿'], ['E', '剑上的一次全放']], hs = this.G.game.mode?.heads; if (hs) L.splice(3, 0, ...hs.filter((k) => HEADS[k]).map((k) => [T ? `点${HEADS[k].tag}` : 'Q', HEADS[k].say]));
     this.card('pause', panel({ title: '歇会儿', body: `${note ? `<p class="note">${note}</p>` : ''}<div class="sheet">${L.map(([a, b]) => `<kbd>${a}</kbd><span>${b}</span>`).join('')}</div><div class="row">${btn(s.music ? '音乐开' : '音乐关', { a: 'music', icon: 'music', cls: 'sm', off: !s.music })}${btn(s.sfx ? '音效开' : '音效关', { a: 'sfx', icon: 'sound', cls: 'sm', off: !s.sfx })}</div>`, foot: btn('选关', { a: 'map', icon: 'map' }) + btn('重来', { a: 'again', icon: 'again' }) + btn('接着打', { a: 'resume', kind: 'go', icon: 'play' }) }));
   }
   dead(note) { this.card('dead', panel({ title: '倒下了', body: `<p class="note">${note ?? '剑多长还是多长，从这一段接着打。'}</p>`, foot: btn('选关', { a: 'map', icon: 'map' }) + btn(note ? '再来一次' : '接着打', { a: 'retry', kind: 'go', icon: note ? 'again' : 'play' }) })); }
