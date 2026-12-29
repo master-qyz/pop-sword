@@ -63,7 +63,7 @@ const game = G.game = {
   retry() { if (this.mode && !this.mode.retry) { this.begin(0, this.lv); return; } const g = H.grown; this.look = 0; G.hs = G.st = 0; F.clear(); G.fx.clear(); if (G.boss && this.bossIn) G.boss.again(); H.reset(g); this.wave = -1; this.next = 0; this.mode?.retry(); this.put(); this.state = 'play'; this.card = false; this.quiet = false; this.seq = null; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? (this.bossIn ? 'boss' : 'meadow')); this.cam(0, true); },
   fall() { G.slow(0.25, 0.9); G.audio.play('death'); G.audio.play('snap'); H.sw = H.st = null; this.seq = (function* () { let t = 0; while (t < 1.1) { t += yield; H.lie = min(1, t * 2.4); } G.audio.duck(true); game.state = 'dead'; game.card = true; G.inp.reset(); hud.dead(game.mode?.dead); })(); },
   // ———— 提示：头一回碰上才说一句 ————
-  tell(k) { if ((k === 'full' && this.zone < 3) || (k === 'dizzy' && !this.done?.has('skewer'))) return; if (this.told.has(k) || !TIPS[k]) return; this.told.add(k); this.q ??= []; this.q.push(TIPS[k]); },
+  tell(k) { if ((k === 'full' && this.zone < 3) || (k === 'dizzy' && !this.done?.has('skewer'))) return; if (this.told.has(k) || !TIPS[k] || this.mode?.mute?.has(k)) return; this.told.add(k); this.q ??= []; this.q.push(TIPS[k]); },
   did(k) { this.done?.add(k); },
   /** 底下那行"现在该干嘛"，只在头一段和关口出现 */
   goal() {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { merge } from '../../engine/geo.js';
 import { clamp, damp, rand, ease, wrapAng } from '../../engine/util.js';
 import { SH } from '../../engine/fx.js';
-import { Ski, ss, LEN } from './ski.js';
+import { Run, ss, LEN } from './run.js';
 import { Chief, chop } from './chief.js';
 const { sin, cos, hypot, atan2, PI, min, max, abs, floor } = Math, FAR = 130;
 /** 三回合。lead 一开头差多远，slip 走路时一秒差出去多少，hp 这一回合要砍掉多少 */
@@ -20,7 +20,7 @@ function meadow() {
   for (let j = 0; j < nz; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; ix.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nn), 3)); g.setIndex(ix);
   const road = new THREE.Color(0xf0cf96), road2 = new THREE.Color(0xddb476), g1 = new THREE.Color(0x8fdc5a), g2 = new THREE.Color(0x6cc84a); return merge([{ g, c: 0xffffff, m: { k: 'grass', ink: 0 }, paint: (x, y, z, c) => { const w = z / LEN * PI * 2, a = abs(x), t = 0.5 + 0.5 * sin(x * 0.9 + sin(w) * 2) * sin(w * 3 + x * 0.4), e = 7.4 + sin(w * 2 + (x > 0 ? 1 : 3)) * 0.9; c.copy(road).lerp(road2, 0.65 * ss(0.9, 0.1, abs(abs(x - sin(w)) - 1.7)) + 0.25 * t).lerp(g1, ss(e - 0.6, e + 0.6, a)).lerp(g2, ss(e + 1, 20, a) * (0.5 + 0.5 * t)); } }]);
 }
-export class Race extends Ski {
+export class Race extends Run {
   constructor(G) { super(G); this.S = LAP; this.END = Infinity; this.grown = 2; this.song = 'forest'; this.dead = '没追上。从这一圈接着追。'; this.gap = LAP[0].lead; this.mt = 0; this.mtop = 1; this.near = 0; this.puff = [0xf4e2b8, 0xffffff]; this.stingy = 9; this.seen = new Set(); this.st = 0; }
   ground() { return (GEO ??= meadow()); }
   side() { return Array.from({ length: 22 }, (_, i) => { const x = (i & 1 ? -1 : 1) * (i < 10 ? rand(9.6, 13) : rand(12, 29)), z = -rand(LEN), r = Math.random(); return { x, z, y: height(x, z) - 0.1, s: r < 0.6 ? rand(1, 1.6) : r < 0.85 ? rand(1.1, 1.5) : 1.1, a: r < 0.85 ? rand(6) : (x > 0 ? 0.3 : -0.3), k: r < 0.6 ? 'bush' : r < 0.85 ? 'stone_' : 'bale' }; }).map((q) => (q.k === 'stone_' ? { ...q, k: 'bush' } : q)); }

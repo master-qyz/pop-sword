@@ -31,9 +31,8 @@ export const heart = (on, cls = '') => `<svg class="hrt ${cls}" viewBox="-3 -1 5
 const SP = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 19 : 38; return [50 + Math.cos(a) * r, 54 + Math.sin(a) * r].map((v) => v.toFixed(1)).join(' '); });
 export const star = (on, cls = '', style = '') => { const d = `M${SP.join('L')}Z`, half = `M50 54L${SP[2]}L${SP[3]}L${SP[4]}L${SP[5]}L${SP[6]}Z`; return `<svg class="star ${cls}" style="${style}" viewBox="0 0 100 104" aria-hidden="true"><g stroke-linejoin="round"><path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="26" transform="translate(0 4)"/><path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="26"/><path d="${d}" fill="${on ? '#ffe01a' : '#d9d4f7'}" stroke="${on ? '#ffe01a' : '#d9d4f7'}" stroke-width="10"/><path d="${half}" fill="${on ? '#ffc40a' : '#c9c2ef'}" stroke="${on ? '#ffc40a' : '#c9c2ef'}" stroke-width="7"/><path d="M50 22 56 38 40 41Z" fill="${on ? '#fff7b8' : '#eeebfd'}" stroke="${on ? '#fff7b8' : '#eeebfd'}" stroke-width="5"/></g></svg>`; };
 
-/** 剑柄：橙色缠绳，黄护手 */
-const HG = '<rect x="58" y="5" width="17" height="54" rx="8.500" transform="rotate(7 66 32)"/>', HR = '<rect x="10" y="20" width="56" height="24" rx="12"/>';
-export const hilt = () => `<svg class="hilt" viewBox="0 0 84 64" aria-hidden="true"><g fill="#fff" stroke="#fff" stroke-width="18">${HR}${HG}</g><g fill="${INK}" stroke="${INK}" stroke-width="10">${HR}${HG}</g><g fill="#ff7043">${HR}</g><path d="M24 21 20 43M37 20 33 44M50 20 46 44" stroke="${INK}" stroke-width="4"/><g fill="#ffc40a">${HG}</g><rect x="61" y="9" width="6" height="42" rx="3" transform="rotate(7 66 32)" fill="#fff3a0"/></svg>`;
+/** 剑柄：带翅膀的那把，跟标题字上是同一把 */
+export const hilt = () => '<img class="hilt" src="./assets/ui/hilt.webp" alt="" draggable="false">';
 
 /** 白字深蓝边：边是垫在底下的同一句 */
 export const o = (t, cls = '') => `<b class="o ${cls}" data-t="${t}">${t}</b>`;

@@ -7,7 +7,7 @@ import { cast, at } from './cast.js';
 const Z0 = 0.3, TIP = 0.62, MAXR = 24;
 /** 模型里剑尖朝上、宝石朝前；游戏里剑躺着，剑尖朝 +z、宝石朝天 */
 const lay = (g) => { for (const k of ['position', 'normal', 'aSmooth']) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++) a.setXYZ(i, -a.getX(i), a.getZ(i), a.getY(i)); } g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
-const hiltGeo = () => { const g = lay(cast('sword.Hilt', { map: { gem: { k: '', rough: 0.45, coat: 0.05, emi: 0.12, d: 1.1 } } })), k = 0.8 / (g.boundingBox.max.x - g.boundingBox.min.x); g.scale(k, k, k); return g; }; // 护手比剑身宽一圈就够，太大了显得剑粗
+const hiltGeo = () => { const g = lay(cast('hilt2.Hilt', { map: { gem: { k: '', rough: 0.45, coat: 0.05, emi: 0.12, d: 1.1 } } })), k = 0.98 / (g.boundingBox.max.x - g.boundingBox.min.x); g.scale(k, k, k); return g; }; // 跟标题字上是同一把：带翅膀的护手
 let KIT = null; const kit = () => (KIT ??= (() => { const seg = lay(cast('sword.Segment', { ao: 0 })), tip = lay(cast('sword.Tip', { ao: 0 })), ring = lay(cast('sword.Ring', { ao: 0 })), P = seg.attributes.position, W = seg.boundingBox.max.x, H = Math.max(seg.boundingBox.max.y, 1e-4);
   // 量一量这把剑的血槽多宽、斜刃从哪儿起，纹样跟着落在该在的地方：[|x|/半宽, 高/半厚]
   const X = [...new Set(Array.from({ length: P.count }, (_, i) => Math.round(Math.abs(P.getX(i)) / W * 200) / 200))].sort((p, q) => p - q), top = (x) => { let m = 0; for (let i = 0; i < P.count; i++) if (Math.abs(Math.abs(P.getX(i)) / W - x) < 0.004) m = Math.max(m, P.getY(i) / H); return m; }, flat = X.filter((x) => top(x) > 0.8), ful = X.length > 3 && flat.length ? flat[0] : 0.25, bev = flat.length > 1 ? flat.at(-1) : 0.6;

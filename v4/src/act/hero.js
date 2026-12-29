@@ -17,7 +17,7 @@ export class Hero {
   constructor(G) {
     this.G = G; const S = G.view.scene; this.skin = toonMat(); this.g = new THREE.Group(); const part = (geo) => toonMesh(geo, { mat: this.skin }); this.body = part(heroBody()); this.head = part(heroHead()); this.fl = part(footGeo(-1)); this.fr = part(footGeo()); this.hl = part(handGeo(-1)); this.hr = part(handGeo()); this.head.position.y = NECK; this.g.add(this.body, this.head, this.fl, this.fr); S.add(this.g, this.hl, this.hr); this.blade = new Blade(S, C); this.trail = new ArcTrail(S, { life: 0.2, max: 90 }); this.B = { a: 0, L: BASE, y: HY, tilt: 0, roll: 0, push: 0 }; this.max = 5; this.reset();
   }
-  reset(grown = 0) { Object.assign(this, { x: 0, z: 0, y: 0, vx: 0, vz: 0, a: PI, hp: this.max, pax: [], grown, xp: 0, cd: 0, sw: null, st: null, co: null, busy: false, dead: false, inv: 0, combo: 0, comboT: 0, cool: 0, sq: 1, run: 0, lean: 0, vL: 0, extra: [], buf: 0, ubuf: 0, held: 0, ox: undefined, lie: 0, stretch: 0, ow: 0, flash: 0 }); this.trail.life = 0.2; this.B.L = this.want; this.B.a = PI; this.B.tilt = this.B.roll = this.B.push = 0; this.B.y = HY; this.trail.clear(); }
+  reset(grown = 0) { Object.assign(this, { x: 0, z: 0, y: 0, vx: 0, vz: 0, a: PI, hp: this.max, pax: [], grown, xp: 0, cd: 0, sw: null, st: null, co: null, busy: false, dead: false, inv: 0, combo: 0, comboT: 0, cool: 0, sq: 1, run: 0, lean: 0, vL: 0, extra: [], buf: 0, ubuf: 0, held: 0, grip: undefined, ox: undefined, lie: 0, stretch: 0, ow: 0, flash: 0 }); this.trail.life = 0.2; this.B.L = this.want; this.B.a = PI; this.B.tilt = this.B.roll = this.B.push = 0; this.B.y = HY; this.trail.clear(); }
   /** 现在该多长、能串几只 */
   get base() { return BASE + this.grown * STEP_; }
   get cap() { return min(12, 4 + Math.floor(this.grown * 0.35)); }
@@ -38,12 +38,12 @@ export class Hero {
     this.cx = damp(this.cx ?? 0, this.vx, 6, dt); this.cz = damp(this.cz ?? 0, this.vz, 6, dt);
   }
   act(dt, inp) {
-    const { G, B } = this, W = G.world; let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = this.sw ? max(3.6, 5.4 - this.w * 0.35) : 6.8;
-    if (!this.st) { this.vx = damp(this.vx, mx * sp, 16, dt); this.vz = damp(this.vz, mz * sp, 16, dt); this.x += this.vx * dt; this.z += this.vz * dt; W.clamp(this, 0.42); if (ml > 0.15 && !this.sw) this.a += wrapAng(atan2(mx, mz) - this.a) * min(1, dt * 14); this.run += hypot(this.vx, this.vz) * dt; if (this.run > 2.1) { this.run = 0; if (!this.board) G.audio.play('grass', { v: 0.55 }); } }
+    const { G, B } = this, W = G.world, dr = G.game.mode?.drive?.(dt, inp, this); let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = this.sw ? max(3.6, 5.4 - this.w * 0.35) : 6.8;
+    if (!this.st && !dr) { this.vx = damp(this.vx, mx * sp, 16, dt); this.vz = damp(this.vz, mz * sp, 16, dt); this.x += this.vx * dt; this.z += this.vz * dt; W.clamp(this, 0.42); if (ml > 0.15 && !this.sw) this.a += wrapAng(atan2(mx, mz) - this.a) * min(1, dt * 14); this.run += hypot(this.vx, this.vz) * dt; if (this.run > 2.1) { this.run = 0; if (!this.board) G.audio.play('grass', { v: 0.55 }); } }
     if (this.st) this.stabbing(dt); else if (this.ubuf > 0 && this.pax.length) { this.ubuf = 0; if (!G.game.mode?.ult?.()) this.release(); return; } else if (this.buf > 0 && this.cool <= 0 && this.cd <= 0) { this.buf = 0; this.stab(this.bufA, inp); }
-    else if (this.sw) this.swinging(dt); else if (inp.slash && this.cool <= 0) this.swing(inp);
+    else if (this.sw) this.swinging(dt); else if (inp.slash && !dr && this.cool <= 0) this.swing(inp);
     if (inp.ult && !this.pax.length) { G.audio.play('deny'); G.fx.text(this.x, 2.4, this.z, '剑上还没有怪', { color: '#ffffff', size: 20, life: 0.8 }); this.ubuf = 0; }
-    if (!this.sw && !this.st) { const lag = 15 - min(8, B.L * 0.6), idle = this.a + 0.42; B.a += wrapAng(idle - B.a) * (1 - Math.exp(-lag * dt)); B.push = damp(B.push, 0, 14, dt); }
+    if (!this.sw && !this.st) { const lag = this.grip !== undefined ? 20 : 15 - min(8, B.L * 0.6), idle = this.grip ?? this.a + 0.42; /* grip：滑雪时剑插在哪边 */ B.a += wrapAng(idle - B.a) * (1 - Math.exp(-lag * dt)); B.push = damp(B.push, 0, 14, dt); }
   }
   // ———— 砍 ————
   /** 剑越长越沉：一刀总是那么宽，挥得慢，砍得更疼、推得更远。w 是比起手长了几米 */
