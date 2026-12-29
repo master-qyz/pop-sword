@@ -16,8 +16,6 @@ export const FORMS = {
   club: { tint: [0xd9a878, 0xb87848, 0x8a5230, 0xffc890], tip: head('props_tipsa.club', 0x9a6238), inset: 0.95, feel: { dur: 1.35, dmg: 1.8, pow: 2, cool: 1.3, reach: 0.9, room: 0.35, bat: 6 } },
   /** 烤串摊：烤红了。凉下来还是原来的颜色 */
   hot: { feel: {} },
-  /** 蛙塘：一条长舌头 */
-  tongue: { tint: [0xffd0da, 0xff98ac, 0xf2708c, 0xffb8c8], tip: head('props_tipsa.tongue', 0xff8aa0), inset: 0.95, big: 1.4, feel: { dur: 1.3, reach: 0.6, room: 0.3, yank: true, whip: 0.9 } },
   /** 守蛋：剑尖拖着火 */
   tail: { tint: [0xfff2c0, 0xffc890, 0xff8a4a, 0xffb040], feel: { dur: 0.78, arc: 1.12, mv: 1.12 } },
   /** 门神：石拳头套上来，成了大锤 */
