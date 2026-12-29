@@ -43,10 +43,10 @@ export class Foes {
   update(dt) {
     this.t += dt; const { G } = this, H = G.hero, W = G.world, t = this.t, L = this.L; let act = this.acting; const O = {};
     for (const f of [...L]) {
-      const { K } = f; f.t += dt; f.fl = Math.max(0, f.fl - dt * 6); f.sq = damp(f.sq, 1, 10, dt); const dx = H.x - f.x, dz = H.z - f.z, d = hypot(dx, dz) || 1, to = atan2(dx, dz); f.d = d;
+      const { K } = f; f.t += dt; f.fl = Math.max(0, f.fl - dt * 6); f.sq = damp(f.sq, 1, 10, dt); const pr = G.game.mode?.prey?.(f) ?? null, U = pr ?? H, dx = U.x - f.x, dz = U.z - f.z, d = hypot(dx, dz) || 1, to = atan2(dx, dz); f.d = d; f.pr = pr;
       if (f.burn > 0) { f.burn -= dt; if (Math.random() < dt * 9) G.fx.burst(f.x, f.y + 0.6, f.z, { n: 1, colors: [0xff7a1f, 0xffd23a], r: 0.4, speed: [0.2, 1], up: [2, 4], size: [0.3, 0.55], life: [0.3, 0.5], shape: SH.fire, g: -3, grow: true }); f.bt = (f.bt ?? 0) + dt; if (f.bt > 0.8 && f.st !== 'air') { f.bt = 0; this.hurt(f, 1, to + PI, 0.6, { how: 'burn' }); if (!L.includes(f)) continue; } }
       if (f.st === 'spawn') { f.vy -= 34 * dt; f.y += f.vy * dt; if (f.y <= 0) { f.y = 0; f.vy = 0; f.st = 'go'; f.t = 0; f.sq = 0.55; G.fx.dust(f.x, 0.1, f.z, 3, 0.4); if (!K.small) { G.view.shake(0.12); G.audio.play('thud', { vol: 0.8 }); } } continue; }
-      if (f.st === 'air') { f.vy -= 27 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; if (W.clamp(f, K.r * 0.6)) { f.vx *= -0.3; f.vz *= -0.3; } if (f.y <= 0 && f.vy < 0) { f.y = 0; f.sq = 0.6; if (f.dizzy) { f.st = 'dizzy'; f.t = 0; f.vx *= 0.3; f.vz *= 0.3; } else { f.st = 'tired'; f.t = 0; f.rest = 0.25; } } continue; }
+      if (f.st === 'air') { f.vy -= 27 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; if (!W.pads && W.clamp(f, K.r * 0.6)) { f.vx *= -0.3; f.vz *= -0.3; } if (f.y <= 0 && f.vy < 0) { if (W.pads && !W.dry(f.x, f.z)) { if (W.shore(f)[1] > 1.7 && f.K.small) { G.game.mode.drown(f); continue; } W.clamp(f, 0.4); } f.y = 0; f.sq = 0.6; if (f.dizzy) { f.st = 'dizzy'; f.t = 0; f.vx *= 0.3; f.vz *= 0.3; } else { f.st = 'tired'; f.t = 0; f.rest = 0.25; } } continue; }
       f.x += f.vx * dt; f.z += f.vz * dt; const q = Math.exp(-7 * dt); if (f.st !== 'act') { f.vx *= q; f.vz *= q; }
       if (f.st === 'dizzy') { f.dz -= dt; if (f.dz <= 0) { f.st = 'go'; f.t = 0; f.wait = 0.5; } W.clamp(f, K.r * 0.7); continue; }
       if (f.st === 'tired') { if (f.t > (f.rest ?? 1)) { f.st = 'go'; f.t = 0; f.wait = rand(0.3, 1) / f.quick; } W.clamp(f, K.r * 0.7); continue; }
@@ -67,13 +67,13 @@ export class Foes {
   jelly(f, dt, d, to, can, take) {
     if (f.st === 'go') { if (f.calm) { this.mill(f, dt, d, to); if (d < 5 || f.t > 9) f.calm = false; return; } f.hop += dt * 2.4; const k = f.hop % 1, up = k < 0.55 ? sin(k / 0.55 * PI) : 0; f.y = up * 0.5; if (up > 0 && d > 1.5) this.step(f, dt, d < 3 && !can ? to + (f.ph > 3 ? 1.5 : -1.5) : to, f.K.sp * 1.7); else f.a += wrapAng(to - f.a) * Math.min(1, dt * 6); if (d < 3 && can) { f.st = 'wind'; f.t = 0; f.y = 0; f.dir = to; take(); f.warn = this.G.fx.warn('circle', f.x + sin(to) * 2.1, f.z + cos(to) * 2.1, { r: 1, life: 0.55 }); } return; }
     if (f.st === 'wind') { f.sq = 0.62 + 0.05 * sin(f.t * 40); f.a = f.dir; if (f.t > 0.4) { f.st = 'act'; f.t = 0; f.warn = null; } return; }
-    if (f.st === 'act') { const k = f.t / 0.26; f.x += sin(f.dir) * 9 * dt; f.z += cos(f.dir) * 9 * dt; f.y = sin(Math.min(1, k) * PI) * 0.8; if (d < 1.05) this.G.hero.hit(f.dir, f); if (k >= 1) { f.y = 0; f.st = 'tired'; f.t = 0; f.rest = 0.55; f.sq = 0.7; } }
+    if (f.st === 'act') { const k = f.t / 0.26; f.x += sin(f.dir) * 9 * dt; f.z += cos(f.dir) * 9 * dt; f.y = sin(Math.min(1, k) * PI) * 0.8; if (f.pr) { if (d < 2.3) this.G.game.mode.nip(f); } else if (d < 1.05) this.G.hero.hit(f.dir, f); if (k >= 1) { f.y = 0; f.st = 'tired'; f.t = 0; f.rest = 0.55; f.sq = 0.7; } }
   }
   /** 野猪：刨两下地，一条直线冲过来，撞上石头自己晕 */
   boar(f, dt, d, to, can, take) {
     const { G } = this; if (f.st === 'go') { const want = d > 8 ? to : d < 5 ? to + PI : to + (f.ph > 3 ? PI / 2 : -PI / 2); this.step(f, dt, want, f.K.sp); if (can && d < 11 && f.t > f.wait) { f.st = 'wind'; f.t = 0; f.dir = to; take(); f.warn = G.fx.warn('line', f.x, f.z, { len: 10.5, half: 0.95, ang: to, life: 0.95 }); G.audio.play('charge', { v: 0.6 }); } return; }
     if (f.st === 'wind') { f.a = f.dir; f.sq = 0.9 + 0.06 * sin(f.t * 34); if (Math.random() < dt * 14) G.fx.dust(f.x - sin(f.dir) * 0.8, 0.1, f.z - cos(f.dir) * 0.8, 1, 0.3); if (f.t > 0.95) { f.st = 'act'; f.t = 0; f.warn = null; voice(G, 'boar', 'use'); } return; }
-    if (f.st === 'act') { const x = f.x, z = f.z; f.vx = sin(f.dir) * 17; f.vz = cos(f.dir) * 17; if (d < 1.5) G.hero.hit(f.dir, f); if (G.world.clamp(f, 0.6)) { f.vx = f.vz = 0; G.view.shake(0.3); G.audio.play('thud', { vol: 1 }); f.hp = Math.min(f.hp, f.K.low); f.dz = 3; this.fling(f, f.dir + PI, 1, true); G.fx.stars(f.x, 1.4, f.z, 6); return; } if (Math.random() < dt * 40) G.fx.dust(x, 0.1, z, 1, 0.3); if (f.t > 0.6) { f.vx *= 0.3; f.vz *= 0.3; f.st = 'tired'; f.t = 0; f.rest = 1.1; } }
+    if (f.st === 'act') { const x = f.x, z = f.z; f.vx = sin(f.dir) * 17; f.vz = cos(f.dir) * 17; if (f.pr) { if (d < 2.6) { G.game.mode.nip(f); return; } if (hypot(G.hero.x - f.x, G.hero.z - f.z) < 1.5) G.hero.hit(f.dir, f); } else if (d < 1.5) G.hero.hit(f.dir, f); if (G.world.clamp(f, 0.6)) { f.vx = f.vz = 0; G.view.shake(0.3); G.audio.play('thud', { vol: 1 }); f.hp = Math.min(f.hp, f.K.low); f.dz = 3; this.fling(f, f.dir + PI, 1, true); G.fx.stars(f.x, 1.4, f.z, 6); return; } if (Math.random() < dt * 40) G.fx.dust(x, 0.1, z, 1, 0.3); if (f.t > 0.6) { f.vx *= 0.3; f.vz *= 0.3; f.st = 'tired'; f.t = 0; f.rest = 1.1; } }
   }
   /** 弹簧蛙：蹲一下，跳到你头顶砸下来 */
   frog(f, dt, d, to, can, take) {

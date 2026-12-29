@@ -27,7 +27,7 @@ void main() {
   float fo = texture(uFrost, p / 1.5 + rp * 0.03).g * 0.5 + b.r * 0.6, w1 = smoothstep(0.17, 0.05, sh + (b.r - 0.5) * 0.14), ph = fract(uTime * 0.16 + a.r * 0.6), w2 = smoothstep(0.05, 0.0, abs(sh - 0.16 - ph * 0.4)) * (1.0 - ph) * smoothstep(0.35, 0.65, b.r); float foam = clamp(w1 * (0.55 + 0.6 * fo) + w2 * 0.75, 0.0, 1.0); foam = max(foam, smoothstep(0.22, 0.02, rim + (b.r - 0.5) * 0.2) * 0.75);
   c = mix(c, vec3(0.93, 0.98, 1.0) * (uSunCol * (0.25 + 0.6 * sun) + amb * 0.9), foam);
   /* 格子线：隔着几格水得数得清。一道淡淡的亮线，随水纹轻轻晃 */
-  vec2 gq = abs(fract((p + rp * 0.03) / 1.7) - 0.5); float gd = (0.5 - max(gq.x, gq.y)) * 1.7, gw = fwidth(gd); c = mix(c, uWetA * (uSunCol * (0.35 + 0.6 * sun) + amb) * 1.15 + 0.03, smoothstep(0.034 + gw, 0.012, gd) * (1.0 - foam) * 0.5);
+  /* 益智版画过格子线，这版不要 */
   float fk = gfxFogK(vW); c = mix(c, gfxFogC(vW), fk); c = mix(c, uPale.rgb, uPale.w); gl_FragColor = vec4(c, 0.55 * (1.0 - fk) * (1.0 - uPale.w));
   #include <gfx_out>
 }`;

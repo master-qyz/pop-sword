@@ -22,11 +22,12 @@ function snow() {
 }
 let GEO = null;
 export class Ski {
-  constructor(G) { this.G = G; this.grown = 4; this.song = 'ice'; this.dead = '雪崩可不等人。从这一段接着滑。'; this.d = 0; this.v = 8; this.ob = []; this.at = 34; this.ft = 5; this.t = 0; this.av = 22; this.sec = 0; this.saved = 0; this.boost = 0; this.near = 0; }
+  constructor(G) { this.G = G; this.S = SEC; this.END = END; this.grown = 4; this.song = 'ice'; this.dead = '雪崩可不等人。从这一段接着滑。'; this.d = 0; this.v = 8; this.ob = []; this.at = 34; this.ft = 5; this.t = 0; this.av = 22; this.sec = 0; this.saved = 0; this.boost = 0; this.near = 0; }
   load() {
-    const { G } = this; G.world.flat({ x0: -LANE, x1: LANE, z0: -10.5, z1: 6 }); this.grp = new THREE.Group(); G.view.scene.add(this.grp); this.mat = toonMat(); GEO ??= snow(); this.ch = Array.from({ length: NC }, (_, i) => { const m = toonMesh(GEO, { mat: this.mat, outline: false, shadow: false }); m.receiveShadow = true; m.frustumCulled = false; this.grp.add(m); return { m, i, L: this.side() }; });
+    const { G } = this; G.world.flat({ x0: -LANE, x1: LANE, z0: -10.5, z1: 6 }); this.grp = new THREE.Group(); G.view.scene.add(this.grp); this.mat = toonMat(); const geo = this.ground(); this.ch = Array.from({ length: NC }, (_, i) => { const m = toonMesh(geo, { mat: this.mat, outline: false, shadow: false }); m.receiveShadow = true; m.frustumCulled = false; this.grp.add(m); return { m, i, L: this.side() }; });
     for (let i = 0; i < 3; i++) this.put1(-36 - i * 10);
   }
+  ground() { return (GEO ??= snow()); }
   start() { const { G } = this; Object.assign(G.stat, { trees: 0, gates: 0, crash: 0, air: 0 }); G.view.mood('day', 0.01); G.hero.board = true; G.hud.say('树能<b>斩</b>，石头只能躲，或者从跳台飞过去', 4.5); }
   leave() { const { G } = this; G.view.scene.remove(this.grp); this.mat.dispose(); G.hero.board = false; G.hero.fly = false; G.hero.twist = 0; }
   retry() { const { G } = this; this.d = this.saved; this.ob = []; this.v = 9; this.av = 24; this.boost = 0; this.at = 26; this.ft = 3; this.air = null; G.hero.fly = false; G.hero.board = true; for (let i = 0; i < 3; i++) this.put1(-28 - i * 10); }
@@ -34,9 +35,9 @@ export class Ski {
   /** 两边坡上的树，跟着各自那块地走 */
   side() { return Array.from({ length: 24 }, (_, i) => { const x = (i & 1 ? -1 : 1) * (i < 12 ? rand(10.6, 14) : rand(13, 29)), z = -rand(LEN); return { x, z, y: height(x, z) - 0.15, s: rand(1, 1.75), a: rand(6), k: Math.random() < 0.86 ? 'fir' : 'stone' }; }); }
   // ———— 摆东西 ————
-  add(k, x, z, o = {}) { const R = { fir: 0.62, stone: 0.95, man: 0.7, flag: 0.2, ramp: 0 }, s = o.s ?? 1; this.ob.push({ k, x, z, s, r: R[k] * s, a: o.a ?? (k === 'man' ? 0 : rand(6)), ...o }); }
+  add(k, x, z, o = {}) { const R = { fir: 0.62, stone: 0.95, man: 0.7, flag: 0.2, ramp: 0, fence: 0.85, bale: 0.85, bush: 0.75 }, s = o.s ?? 1; this.ob.push({ k, x, z, s, r: R[k] * s, a: o.a ?? (k === 'man' ? 0 : rand(6)), ...o }); }
   put1(z = AHEAD) {
-    const s = SEC[this.sec], L = Object.entries(s.mix); let r = rand(L.reduce((a, q) => a + q[1], 0)), k = L[0][0]; for (const [n, w] of L) { if ((r -= w) <= 0) { k = n; break; } } if (k === this.lastk && (k === 'ramp' || k === 'rocks')) k = 'trees'; this.lastk = k; const X = () => rand(-7.4, 7.4);
+    const s = this.S[this.sec], L = Object.entries(s.mix); let r = rand(L.reduce((a, q) => a + q[1], 0)), k = L[0][0]; for (const [n, w] of L) { if ((r -= w) <= 0) { k = n; break; } } if (k === this.lastk && (k === 'ramp' || k === 'rocks')) k = 'trees'; this.lastk = k; const X = () => rand(-7.4, 7.4);
     if (k === 'trees') { for (let i = 0, n = 5 + this.sec; i < n; i++) this.add('fir', X(), z - rand(7), { s: rand(0.95, 1.25) }); }
     else if (k === 'wall') { const rows = this.sec > 2 ? 2 : 1; for (let j = 0; j < rows; j++) for (let x = -8.2; x <= 8.3; x += 1.62) this.add('fir', x + rand(-0.2, 0.2), z - j * 1.7 + rand(-0.25, 0.25), { s: rand(1, 1.2) }); }
     else if (k === 'men') { const x = X() * 0.7, sg = x > 0 ? -1 : 1; for (let i = 0; i < 6; i++) this.add('man', clamp(x + sg * i * 0.9, -8, 8), z - i * 1.5, { s: 1 }); }
@@ -44,44 +45,53 @@ export class Ski {
     else if (k === 'rocks') { const hole = rand(-6, 6); for (let x = -8.2; x <= 8.3; x += 2) if (abs(x - hole) > 2.2) this.add('stone', x + rand(-0.3, 0.3), z + rand(-0.4, 0.4), { s: rand(1, 1.25) }); }
     else { const x = rand(-5.4, 5.4); this.add('ramp', x, z, { a: 0 }); const n = 2; for (let j = 0; j < n; j++) for (let q = -8.2; q <= 8.3; q += 2.05) if (j || abs(q - x) > 2.6 || this.sec > 1) this.add('stone', q + rand(-0.2, 0.2), z - 5 - j * 1.9, { s: 1.15 }); this.gapN = 5; }
   }
-  foes() { const { G } = this, F = G.foes, s = SEC[this.sec]; if (F.alive > 9) return; const w = pick(s.foe), x0 = rand(-6, 6); for (const k in w) for (let i = 0; i < w[k]; i++) { const f = F.add(k, clamp(x0 + rand(-3, 3), -8, 8), rand(-24, -19) - i * 0.5, { st: 'go', y: 0, hard: 1 + this.sec * 0.12 }); f.a = 0; } }
+  foes() { const { G } = this, F = G.foes, s = this.S[this.sec]; if (F.alive > 9) return; const w = pick(s.foe), x0 = rand(-6, 6); for (const k in w) for (let i = 0; i < w[k]; i++) { const f = F.add(k, clamp(x0 + rand(-3, 3), -8, 8), rand(-24, -19) - i * 0.5, { st: 'go', y: 0, hard: 1 + this.sec * 0.12 }); f.a = 0; } }
   // ———— 每帧 ————
   update(dt) {
-    const { G } = this, H = G.hero, F = G.foes, s = SEC[this.sec]; F.max = s.atk; if (this.d >= s.to) { if (this.sec < SEC.length - 1) { this.sec++; this.saved = s.to; this.saveG = H.grown; G.hud.say(['', '进林子了，一排树就一刀<b>斩</b>开', '从旗门中间钻过去，会加速', '雪崩来了，别被追上'][this.sec], 3.4); G.audio.play('pick'); if (SEC[this.sec].slide) { G.audio.play('dock', { i: 0 }); G.audio.music('boss'); G.view.mood('dawn', 5); G.view.shake(0.8); this.av = 15; } } else { this.finale(); return; } }
-    this.at -= this.v * dt; if (this.at <= 0 && this.d < END - 60) { this.put1(); this.at = rand(...s.gap) + (this.gapN ?? 0); this.gapN = 0; } if (!H.co) this.ft -= dt; if (this.ft <= 0 && this.d < END - 90) { this.ft = s.ft; this.foes(); }
+    const { G } = this, H = G.hero, F = G.foes, s = this.S[this.sec]; F.max = s.atk; if (this.d >= s.to) { if (this.sec < this.S.length - 1) { this.sec++; this.saved = s.to; this.saveG = H.grown; G.hud.say(['', '进林子了，一排树就一刀<b>斩</b>开', '从旗门中间钻过去，会加速', '雪崩来了，别被追上'][this.sec], 3.4); G.audio.play('pick'); if (this.S[this.sec].slide) { G.audio.play('dock', { i: 0 }); G.audio.music('boss'); G.view.mood('dawn', 5); G.view.shake(0.8); this.av = 15; } } else { this.finale(); return; } }
+    this.at -= this.v * dt; if (this.at <= 0 && this.d < this.END - 60) { this.put1(); this.at = rand(...s.gap) + (this.gapN ?? 0); this.gapN = 0; } if (!H.co) this.ft -= dt; if (this.ft <= 0 && this.d < this.END - 90) { this.ft = s.ft; this.foes(); }
     // 雪崩：撞一次近一截，滑得顺就甩开
     const rest = s.slide ? 9.2 : 20; this.av = this.av < rest ? min(rest, this.av + dt * 0.75) : max(rest, this.av - dt * 2.4); if (this.av < H.z + 1.6 && !H.co && !this.air) { if (H.hit(PI, null, 1)) { H.vz = -13; G.fx.dust(H.x, 0.4, H.z + 1, 8, 1.2, 0xffffff); } this.av = max(this.av, H.z + 4.5); }
   }
   tick(dt) {
-    const { G } = this, H = G.hero, F = G.foes, s = SEC[this.sec], live = G.game.state === 'play' || G.game.seq; this.t += dt; this.boost = max(0, this.boost - dt); const want = this.stop ? 0 : live ? s.v + (this.boost > 0 ? 4.5 : 0) - (H.dead ? 9 : 0) : 5; this.v = damp(this.v, want, this.stop ? 2.2 : 1.6, dt); const dz = this.v * dt; this.d += dz; this.dz = dz;
+    const { G } = this, H = G.hero, F = G.foes, s = this.S[this.sec], live = G.game.state === 'play' || G.game.seq; this.t += dt; this.boost = max(0, this.boost - dt); const want = this.stop ? 0 : live ? s.v + (this.boost > 0 ? 4.5 : 0) - (H.dead ? 9 : 0) : 5; this.v = damp(this.v, want, this.stop ? 2.2 : 1.6, dt); const dz = this.v * dt; this.d += dz; this.dz = dz;
     for (const q of G.fx.parts.p) if (!q.wave && q.t >= 0 && !q.still) q.z += dz * 0.8; else if (q.shape === SH.crack || q.shape === SH.spot) q.z += dz; for (const q of G.debris.list) q.pos.z += dz; for (const q of F.drops) q.z += dz * 0.15;
     for (const f of F.L) if (f.z > 15) F.gone(f);
     // 起跳、在空中、落地
     const A = this.air; if (A) { A.t += dt; const k = A.t / A.T; H.fly = true; H.y = A.y0 * (1 - k) + 4 * A.h * k * (1 - k); H.inv = max(H.inv, 0.12); H.twist = -PI * 2 * A.turn * smooth(clamp((k - 0.12) / 0.7, 0, 1)); if (k >= 1) this.land(); } else if (!H.co) { let up = 0; for (const o of this.ob) if (o.k === 'ramp' && abs(H.x - o.x) < 2.1) { const t = (o.z + 1.9 - H.z) / 3.8; if (t > 0 && t < 1) up = 0.1 + 1.5 * t * t; if (t >= 1 && t - dz / 3.8 < 1) { this.jump(1.55); break; } } H.fly = up > 0; if (up) H.y = up; }
-    if (this.G.game.look !== 2 && H.y <= 0.05 && !H.co && live) { const k = abs(H.vx) * 0.12; if (Math.random() < dt * (16 + k * 30)) G.fx.burst(H.x - H.vx * 0.05, 0.1, H.z + 0.7, { n: 1 + (k > 0.5 ? 1 : 0), colors: [0xffffff, 0xe4f0ff], r: 0.4, ang: 0, spread: 0.8, speed: [2, 6], up: [1, 2.5 + k * 2], size: [0.25, 0.5 + k * 0.3], life: [0.3, 0.6], shape: SH.puff, g: 3, drag: 1.5, grow: true }); }
-    if (Math.random() < dt * this.v * 2.2) { const x = rand(-13, 13); G.fx.parts.add({ x, y: rand(0.6, 3), z: rand(-20, -8), vx: 0, vy: 0, vz: this.v * 2.1, g: 0, drag: 0, size: rand(0.16, 0.26), life: rand(0.5, 0.9), t: 0, r: 1, gg: 1, b: 1, a: 0.8, shape: SH.streak, rot: 0, spin: 0, stretch: 0.2 }); }
+    this.spray(dt, live);
     // 撞、钻旗门、怪撞树
-    const pig = H.co && H.extra.some((e) => e.k === 'boar'), st = H.st; for (const o of [...this.ob]) {
-      o.z += dz; if (o.z > 20) { this.ob.splice(this.ob.indexOf(o), 1); continue; } if (o.k === 'ramp') continue; const dx = o.x - H.x, ez = o.z - H.z, d = hypot(dx, ez);
+    this.hits(dt, dz, live); this.wall(dt, live);
+  }
+  /** 脚下扬的雪、迎面的风 */
+  spray(dt, live) {
+    const { G } = this, H = G.hero; if (G.game.look !== 2 && H.y <= 0.05 && !H.co && live) { const k = abs(H.vx) * 0.12; if (Math.random() < dt * (16 + k * 30)) G.fx.burst(H.x - H.vx * 0.05, 0.1, H.z + 0.7, { n: 1 + (k > 0.5 ? 1 : 0), colors: [0xffffff, 0xe4f0ff], r: 0.4, ang: 0, spread: 0.8, speed: [2, 6], up: [1, 2.5 + k * 2], size: [0.25, 0.5 + k * 0.3], life: [0.3, 0.6], shape: SH.puff, g: 3, drag: 1.5, grow: true }); }
+    if (Math.random() < dt * this.v * 2.2) { const x = rand(-13, 13); G.fx.parts.add({ x, y: rand(0.6, 3), z: rand(-20, -8), vx: 0, vy: 0, vz: this.v * 2.1, g: 0, drag: 0, size: rand(0.16, 0.26), life: rand(0.5, 0.9), t: 0, r: 1, gg: 1, b: 1, a: 0.8, shape: SH.streak, rot: 0, spin: 0, stretch: 0.2 }); }
+  }
+  hits(dt, dz, live) {
+    const { G } = this, H = G.hero, F = G.foes, pig = this.mt > 0 || (H.co && H.extra.some((e) => e.k === 'boar')), st = H.st; for (const o of [...this.ob]) {
+      o.z += dz + (o.v ?? 0) * dt; if (o.v) o.roll = (o.roll ?? 0) + (o.v + this.v) * dt; if (o.z > 20) { this.ob.splice(this.ob.indexOf(o), 1); continue; } if (o.k === 'ramp') continue; const dx = o.x - H.x, ez = o.z - H.z, d = hypot(dx, ez);
       if (o.k === 'pass') { if (!o.done && o.z > H.z - dz * 0.5) { o.done = true; if (abs(dx) < 2.5 && live) { G.stat.gates++; this.boost = 1.1; G.audio.play('blip', { n: min(14, (this.run = (this.run ?? 0) + 1) + 2) }); G.fx.text(H.x, 2.8, H.z, this.run > 2 ? `连过 ${this.run} 道` : '过门', { color: '#8ff0ff', size: 20 + min(12, this.run * 2), life: 0.8 }); G.fx.ring(H.x, H.z, 2.6, { color: 0x8ff0ff, life: 0.35 }); if (this.run % 5 === 0) H.heal(1); } else this.run = 0; } continue; }
       if (pig && d < 3.4) { this.break_(o, atan2(dx, ez), true); continue; } if (H.co && H.y < 2 && H.extra.length === 0 && d < 1.6 && o.k !== 'stone') { this.break_(o, atan2(dx, ez)); continue; }
       if (st && o.k !== 'stone' && o.k !== 'flag') { const s1 = sin(st.ang), c1 = cos(st.ang), al = dx * s1 + ez * c1; if (al > -0.6 && al < H.len && abs(dx * c1 - ez * s1) < o.r + 0.5) { this.break_(o, st.ang); continue; } }
       if (d < o.r + 0.42 && H.y < 0.9 && !H.co && live && !H.dead) { const was = H.inv <= 0; if (o.k !== 'stone') this.break_(o, PI, false, true); else if (was) { G.fx.spark(o.x, 0.8, o.z, 0, 0xffffff, 10); o.r = 0; } if (o.k === 'flag') continue; if (H.hit(0, null)) { G.stat.crash++; this.run = 0; this.av -= 2.6; this.v *= 0.55; G.audio.play('thud', { vol: 1 }); G.view.shake(0.5); if (o.k === 'stone') { H.vx = (dx > 0 ? -1 : 1) * 9; } } continue; }
       if (o.k === 'flag') continue; for (const f of F.L) if (f.y < 1 && f.st !== 'spawn' && hypot(f.x - o.x, f.z - o.z) < o.r + f.K.r * 0.7) { if (o.k !== 'stone') this.break_(o, 0, false, true); f.hp = min(f.hp, f.K.low); f.dz = 3; F.drop(f); F.fling(f, rand(-0.8, 0.8), 1.4, true); G.fx.stars(f.x, 1.2, f.z, 4); G.audio.play('thud', { vol: 0.6 }); break; }
     }
-    // 雪崩那道墙
-    if (this.av < 17 && live && Math.random() < dt * 26) { const x = rand(-12, 12); G.fx.burst(x, rand(0.4, 2.4), this.av + 0.6, { n: 1, colors: [0xffffff, 0xdfeaff], r: 1, ang: PI, spread: 0.6, speed: [1, 4], up: [1, 4], size: [0.9, 1.7], life: [0.4, 0.8], shape: SH.puff, g: 2, drag: 1, grow: true, a: 0.9 }); G.view.trauma = max(G.view.trauma, 0.12 + 0.18 * clamp((12 - this.av) / 6, 0, 1)); }
+  }
+  /** 雪崩那道墙 */
+  wall(dt, live) {
+    const { G } = this; if (this.av < 17 && live && Math.random() < dt * 26) { const x = rand(-12, 12); G.fx.burst(x, rand(0.4, 2.4), this.av + 0.6, { n: 1, colors: [0xffffff, 0xdfeaff], r: 1, ang: PI, spread: 0.6, speed: [1, 4], up: [1, 4], size: [0.9, 1.7], life: [0.4, 0.8], shape: SH.puff, g: 2, drag: 1, grow: true, a: 0.9 }); G.view.trauma = max(G.view.trauma, 0.12 + 0.18 * clamp((12 - this.av) / 6, 0, 1)); }
   }
   jump(h, turn = 1) { const { G } = this, H = G.hero; this.air = { t: 0, T: 0.95 + this.v * 0.018, h: 2.6 + this.v * 0.09, y0: h, turn }; H.fly = true; G.stat.air = max(G.stat.air, this.air.T); G.audio.play('leap', { dur: 0.6 }); G.audio.play('hero_yay'); G.view.zoomPunch(-0.05); G.fx.ring(H.x, H.z, 3, { color: 0xffffff }); G.fx.dust(H.x, 0.3, H.z, 6, 0.8, 0xffffff); }
   land() { const { G } = this, H = G.hero; this.air = null; H.fly = false; H.y = 0; H.twist = 0; H.inv = max(H.inv, 0.5); G.fx.ring(H.x, H.z, 5.5, { color: 0xffffff, life: 0.45, width: 0.35 }); G.fx.dust(H.x, 0.2, H.z, 14, 1.4, 0xffffff); G.view.shake(0.55); G.view.zoomPunch(0.05); G.audio.play('dock', { i: 1 }); G.foes.blast(H.x, H.z, 4.6, 0.6, { flat: true }); for (const o of [...this.ob]) if (o.k === 'fir' || o.k === 'man') if (hypot(o.x - H.x, o.z - H.z) < 3.6) this.break_(o, atan2(o.x - H.x, o.z - H.z)); H.sq = 0.7; }
   /** 一刀扫过去，够得着的树和雪人全倒 */
   slash(hx, hz, a0, a1, len) {
-    let n = 0; const s = this.G.hero.sw; for (const o of [...this.ob]) { if (o.k !== 'fir' && o.k !== 'man' && o.k !== 'flag') continue; const d = hypot(o.x - hx, o.z - hz); if (d - o.r > len + 0.35) continue; let q = atan2(o.x - hx, o.z - hz); const pad = atan2(o.r, max(d, 0.4)); while (q < a0 - pad) q += PI * 2; if (q > a1 + pad) continue; this.break_(o, q); n++; }
+    let n = 0; const s = this.G.hero.sw; for (const o of [...this.ob]) { if (o.k === 'stone' || o.k === 'pass' || o.k === 'ramp') continue; const d = hypot(o.x - hx, o.z - hz); if (d - o.r > len + 0.35) continue; let q = atan2(o.x - hx, o.z - hz); const pad = atan2(o.r, max(d, 0.4)); while (q < a0 - pad) q += PI * 2; if (q > a1 + pad) continue; this.break_(o, q); n++; }
     if (n) { const { G } = this; G.view.shake(0.08 + min(0.25, n * 0.05)); G.hold(0.02); if (s) { s.wood = (s.wood ?? 0) + n; if (s.wood >= 4 && !s.said) { s.said = true; G.fx.text(hx, 3, hz, '砍出一条路', { color: '#ffd84a', size: 26, life: 0.9 }); G.audio.play('hero_yay'); } } }
   }
   break_(o, dir, hard = false, bump = false) {
-    const i = this.ob.indexOf(o); if (i < 0) return; this.ob.splice(i, 1); const { G } = this, A = G.arch.get(o.k), m = this.m(o.x, 0, o.z, o.s, o.a).clone(); if (o.k === 'fir' && !bump) G.stat.trees++; const top = { fir: 0.55, man: 0.9, flag: 0.6, stone: 0.4 }[o.k] * o.s; G.debris.cut(A, m, { x: o.x, y: top, z: o.z }, { x: sin(dir) * 0.3, y: 1, z: cos(dir) * 0.3 }, { dir, power: hard ? 1.7 : 1.15, life: rand(0.8, 1.2), keepBase: o.k === 'fir' && !hard });
-    G.fx.burst(o.x, 1.1, o.z, { n: 7, colors: [0xffffff, 0xe0ecff], r: 0.6, speed: [1, 5], up: [2, 6], size: [0.25, 0.6], life: [0.35, 0.7], shape: SH.puff, g: 4, drag: 1.4, grow: true }); if (o.k === 'fir') { G.fx.leaves(o.x, 1.4, o.z, 5, [0x5cc27a, 0x3aa05c, 0xffffff]); G.audio.play('cutwood', { v: 0.7 }); } else G.audio.play('plop', { n: 2 });
+    const i = this.ob.indexOf(o); if (i < 0) return; this.ob.splice(i, 1); const { G } = this, A = G.arch.get(o.k), m = this.m(o.x, 0, o.z, o.s, o.a).clone(); if (o.k === 'fir' && !bump) G.stat.trees++; this.broke?.(o, hard); const top = { fir: 0.55, man: 0.9, flag: 0.6, stone: 0.4, fence: 0.5, bale: 0.65, bush: 0.6 }[o.k] * o.s, white = this.puff ?? [0xffffff, 0xe0ecff]; G.debris.cut(A, m, { x: o.x, y: top, z: o.z }, { x: sin(dir) * 0.3, y: 1, z: cos(dir) * 0.3 }, { dir, power: hard ? 1.7 : 1.15, life: rand(0.8, 1.2), keepBase: o.k === 'fir' && !hard });
+    G.fx.burst(o.x, 1.1, o.z, { n: 7, colors: white, r: 0.6, speed: [1, 5], up: [2, 6], size: [0.25, 0.6], life: [0.35, 0.7], shape: SH.puff, g: 4, drag: 1.4, grow: true }); if (o.k === 'fir') { G.fx.leaves(o.x, 1.4, o.z, 5, [0x5cc27a, 0x3aa05c, 0xffffff]); G.audio.play('cutwood', { v: 0.7 }); } else if (o.k === 'fence') G.audio.play('cutwood', { v: 0.8 }); else if (o.k === 'bale' || o.k === 'bush') { G.fx.leaves(o.x, 1, o.z, 7, o.k === 'bale' ? [0xffd75e, 0xf0b83a, 0xffe9a0] : [0x6cc24a, 0xff8fb8, 0x9be06a]); G.audio.play('grass', { v: 0.9 }); } else G.audio.play('plop', { n: 2 });
     if (o.k === 'man' && !bump) { this.men = (this.men ?? 0) + 1; if (this.men % 6 === 0) { const H = G.hero; if (H.hp < H.max) G.foes.drops.push({ x: o.x, z: o.z, y: 1, vy: 6, t: 0 }); } }
   }
   // ———— 到底了：大跳台飞出去，剑刃朝下，把巨型雪人一劈两半 ————
@@ -98,14 +108,17 @@ export class Ski {
   // ———— 镜头、界面 ————
   cam(asp, tan) { const H = this.G.hero, D0 = asp < 1 ? max(31, 12.5 / (2 * tan * asp)) : 32 + H.len * 0.4, f = this.big ? 1.32 : this.air ? 1.06 : 1; return { x: H.x * (asp < 1 ? 0.72 : 0.34), z: asp < 1 ? -4.5 : -4.2, D: D0 * f, k: 4, pitch: asp < 1 ? 0.78 : 0.66 }; }
   box() { return { x0: -21, x1: 21, z0: -36, z1: 13, tall: [[0, 9, -14]] }; }
-  meter() { return { k: clamp(this.d / END, 0, 1), n: SEC[this.sec].n, img: 'man', coin: this.G.stat.trees, ci: 'fir' }; }
+  meter() { return { k: clamp(this.d / this.END, 0, 1), n: this.S[this.sec].n, img: 'man', coin: this.G.stat.trees, ci: 'fir' }; }
   goal() { return ''; }
   target() { return null; }
   m(x, y, z, s, a = 0, sq = 1, rx = 0, rz = 0) { return M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, a, rz)), S.set(s * (1.5 - sq * 0.5), s * sq, s * (1.5 - sq * 0.5))); }
   draw() {
     const { G } = this, A = G.arch, H = G.hero, t = this.t, off = this.d % (LEN * NC), put = (k, ...q) => A.get(k).dyn.push(this.m(...q), null, 0); for (const c of this.ch) { let z = off - c.i * LEN; while (z > 26 + LEN) z -= LEN * NC; while (z < 26 + LEN - LEN * NC) z += LEN * NC; if (c.z !== undefined && z < c.z - 20) c.L = this.side(); c.z = z; c.m.position.z = z; for (const q of c.L) if (z + q.z < 20 && z + q.z > -84) put(q.k, q.x, q.y, z + q.z, q.s, q.a); }
-    for (const o of this.ob) { if (o.k === 'pass' || o.z > 19) continue; const up = min(1, (o.z - AHEAD + 10) / 5); put(o.k, o.x, 0, o.z, o.s * max(0.05, up), o.a, 1, 0, o.k === 'flag' ? sin(t * 5 + o.x) * 0.05 : 0); }
-    // 脚下那块门板
+    for (const o of this.ob) { if (o.k === 'pass' || o.z > 19) continue; const up = min(1, (o.z - AHEAD + 10) / 5); put(o.k, o.x, o.roll ? 0.0 : 0, o.z, o.s * max(0.05, up), o.a, 1, 0, o.k === 'flag' ? sin(t * 5 + o.x) * 0.05 : 0); }
+    this.under(t);
+  }
+  under(t) {
+    const { G } = this, A = G.arch, H = G.hero, put = (k, ...q) => A.get(k).dyn.push(this.m(...q), null, 0); // 脚下那块门板
     if (H.board && G.game.state !== 'title') { const lean = clamp(-H.vx * 0.045, -0.4, 0.4), yaw = PI + clamp(-H.vx * 0.05, -0.5, 0.5) + (H.twist ?? 0); M.compose(P.set(H.x, H.y + 0.2, H.z + 0.15), Q.setFromEuler(E.set(-PI / 2, yaw, lean, 'YXZ')), S.set(0.62, 0.92, 0.62)); M.multiply(OFF); A.get('slab').dyn.push(M, null, 0); }
     if (this.av < 19) for (let i = 0; i < 26; i++) { const x = -13 + (i % 13) * 2.17 + (i > 12 ? 1 : 0), r = i > 12 ? 1.9 : 1.35, w = sin(t * 3 + i * 1.7) * 0.4; put('ball', x, r * 0.6 + (i > 12 ? 1.5 : 0) + abs(w) * 0.5, this.av + (i > 12 ? 2.1 : 0.9) + w, r, i, 1, -t * 6 + i); }
     if (this.big) { const b = this.big; put('man', 0, 0, b.z, b.s, 0, 1 + sin(t * 4) * 0.02); }
@@ -117,4 +130,4 @@ export class Ski {
   botCut() { const H = this.G.hero; return this.ob.some((o) => (o.k === 'fir' || o.k === 'man') && hypot(o.x - H.x, o.z - H.z) < H.len + 2.4 && o.z < H.z + 1); }
 }
 const OFF = new THREE.Matrix4().makeTranslation(0, -1.1, 0);
-export { ss };
+export { ss, snow, LANE, LEN };

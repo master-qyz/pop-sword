@@ -94,7 +94,7 @@ export class Hero {
     G.fx.stamp(SH.slash, this.x + sin(ang) * (len * 0.6 + dist), 0.85, this.z + cos(ang) * (len * 0.6 + dist), { size: len + dist, w: 0.07, life: 0.16, dir: [sin(ang), 0, cos(ang)], color: this.fiery ? 0xff9a3a : 0xdff4ff });
   }
   stabbing(dt) {
-    const { G, st, B } = this, F = G.foes, s = sin(st.ang), c = cos(st.ang); st.t += dt; if (st.left > 0) { const d = min(st.left, st.sp * dt), n = Math.ceil(d / 0.4); for (let i = 0; i < n; i++) { this.x += s * d / n; this.z += c * d / n; if (G.world.clamp(this, 0.42)) { st.left = 0; break; } } st.left -= d; this.vx = s * 5; this.vz = c * 5; } else st.tail -= dt;
+    const { G, st, B } = this, F = G.foes, s = sin(st.ang), c = cos(st.ang); st.t += dt; if (st.left > 0) { const d = min(st.left, st.sp * dt), n = Math.ceil(d / 0.4); for (let i = 0; i < n; i++) { this.x += s * d / n; this.z += c * d / n; if (!G.world.pads && G.world.clamp(this, 0.42)) { st.left = 0; break; } } st.left -= d; if (st.left <= 0 && G.world.pads && !G.world.dry(this.x, this.z)) { st.more = (st.more ?? 4) - 0.5; if (st.more > 0 && !st.stop) st.left = 0.5; else G.world.clamp(this, 0.42); } this.vx = s * 5; this.vz = c * 5; } else st.tail -= dt;
     const len = this.len + 0.35, L = []; for (const f of F.L) { if (st.hit.has(f) || f.st === 'spawn' || f.y > 2.6) continue; const dx = f.x - this.x, dz = f.z - this.z, al = dx * s + dz * c, sd = abs(dx * c - dz * s); if (al > -0.5 && al < len + f.K.r * 0.6 && sd < f.K.r + 0.42) L.push([al, f]); } L.sort((a, b) => a[0] - b[0]);
     if (!st.stop) for (const [al, f] of L) {
       st.hit.add(f); if (F.ripe(f)) { this.skewer(f, al, st); continue; }
@@ -115,7 +115,7 @@ export class Hero {
   }
   // ———— 挨打 ————
   hit(ang, src, n = 1) {
-    const { G } = this; if (this.inv > 0 || this.co || this.dead || G.game.quiet) return false; this.inv = 1.25; G.view.shake(0.45); G.hold(0.07); this.flash = 1; this.ow = 1.25; this.vx = sin(ang) * 11; this.vz = cos(ang) * 11; this.sw = null; this.st = null; G.play.swing = null; this.cool = 0.16; G.stat.hurt++;
+    const { G } = this; if (this.inv > 0 || this.co || this.dead || G.game.quiet) return false; if (G.game.mode?.guard?.(ang, src)) { this.inv = 0.7; return false; } this.inv = 1.25; G.view.shake(0.45); G.hold(0.07); this.flash = 1; this.ow = 1.25; this.vx = sin(ang) * 11; this.vz = cos(ang) * 11; this.sw = null; this.st = null; G.play.swing = null; this.cool = 0.16; G.stat.hurt++;
     if (this.pax.length) { const p = this.pax.pop(); G.audio.play('snap'); const sx = sin(this.B.a), sz = cos(this.B.a), x = this.x + sx * p.u * C, z = this.z + sz * p.u * C; G.fx.burst(x, 0.9, z, { n: 12, colors: [0xffffff, 0xbfd4ea, 0x8fe9ff], shape: SH.shard, speed: [3, 9], up: [3, 8], size: [0.1, 0.26], life: [0.4, 0.8] }); if (p.k !== 'fist') { const f = G.foes.add(p.k, x, z, { y: 0.8 }); f.hp = 4; f.dz = 4; G.foes.fling(f, this.B.a + rand(-0.8, 0.8), 2.2, true); G.world.clamp(f, 0.5); } G.hud.sword(false, true); G.game.tell('snap'); }
     else { this.hp -= n; G.audio.play('hurt'); G.hud.hurt(); if (this.hp <= 0) { this.dead = true; G.game.fall(); } } return true;
   }
@@ -124,7 +124,7 @@ export class Hero {
   // ———— 大招：一次全放 ————
   release() {
     const { G } = this, L = this.pax, n = L.length, full = n >= this.cap, fire = L.filter((p) => p.k === 'fire').length, seq = []; for (const p of L) if (ACT.has(p.k)) { const q = seq.find((s) => s.k === p.k); if (q) q.n++; else seq.push({ k: p.k, n: 1 }); }
-    this.sw = this.st = null; G.play.swing = null; this.busy = true; this.vx = this.vz = 0; G.stat.ult = max(G.stat.ult, n); G.stat.ults++; G.hud.banner(seq, n - seq.reduce((a, q) => a + q.n, 0) - fire, fire); this.co = this.ult(seq, n, full, fire); G.game.did('ult');
+    this.sw = this.st = null; G.play.swing = null; this.busy = true; this.vx = this.vz = 0; G.stat.ult = max(G.stat.ult, n); G.stat.ults++; G.hud.banner(seq, n - seq.reduce((a, q) => a + q.n, 0) - fire, fire); this.co = this.ult(seq, n, full, fire); G.game.did('ult'); G.game.mode?.burst?.(seq, n, fire);
   }
   *wait(sec, f) { let t = 0; while (t < sec) { t += yield; f?.(min(1, t / sec)); } }
   *ult(seq, n, full, fire) {
@@ -168,7 +168,7 @@ export class Hero {
   // ———— 画 ————
   mx(e) { const s = e.s * (KIND[e.k]?.s ? 1 : 1); M.p.set(e.x, e.y, e.z); M.q.setFromEuler(M.e.set(e.rx ?? 0, e.a ?? 0, e.rz ?? 0)); const q = e.sq ?? 1; M.s.set(s * (1.5 - q * 0.5), s * q, s * (1.5 - q * 0.5)); return M.m.compose(M.p, M.q, M.s).clone(); }
   draw(dt) {
-    const { G, B } = this, t = G.t, A = G.arch; this.sq = damp(this.sq, 1, 12, dt); this.flash = max(0, (this.flash ?? 0) - dt * 4); this.ow = max(0, (this.ow ?? 0) - dt); const blink = this.ow > 0 && !this.co && !this.dead && sin(t * 45) > 0.3 ? 0.4 : 0; this.skin.userData.flash.value = max(this.flash, blink); const v = hypot(this.vx, this.vz), go = !this.co && !this.st && v > 0.6 && !this.dead && !this.board, ph = (this.step = (this.step ?? 0) + (go ? v * dt * 2.4 : 0)), bob = go ? abs(sin(ph)) * 0.1 : sin(t * 3) * 0.02, k = 1.12, y = this.y + (this.lie ? 0.25 : 0);
+    const { G, B } = this, t = G.t, A = G.arch; this.sq = damp(this.sq, 1, 12, dt); this.flash = max(0, (this.flash ?? 0) - dt * 4); this.ow = max(0, (this.ow ?? 0) - dt); const blink = this.ow > 0 && !this.co && !this.dead && sin(t * 45) > 0.3 ? 0.4 : 0; this.skin.userData.flash.value = max(this.flash, blink); const v = max(hypot(this.vx, this.vz), this.trek && !this.board ? 7 : 0), go = !this.co && !this.st && (v > 0.6 || this.trek) && !this.dead && !this.board, ph = (this.step = (this.step ?? 0) + (go ? v * dt * 2.4 : 0)), bob = go ? abs(sin(ph)) * 0.1 : sin(t * 3) * 0.02, k = 1.12, y = this.y + (this.lie ? 0.25 : 0);
     this.g.position.set(this.x, y + bob, this.z); this.g.rotation.set(this.lie ? -1.45 * this.lie : 0, this.a + (this.board ? this.twist ?? 0 : 0), 0); if (this.board) this.g.position.y += 0.22; this.g.scale.set(k * (2 - this.sq), k * this.sq, k * (2 - this.sq)); this.lean = damp(this.lean, (go ? 0.16 : 0) + (this.st ? 0.45 : 0) + (this.sw ? 0.12 : 0), 18, dt); this.body.rotation.x = this.lean; this.head.rotation.x = this.lean * 0.4; this.head.position.z = this.lean * 0.4; this.body.rotation.z = damp(this.body.rotation.z, this.sw ? this.sw.sg * 0.22 : 0, 18, dt); const f = go ? sin(ph) : 0; this.fl.position.set(-STEP, go ? max(0, cos(ph)) * 0.16 : 0, f * 0.26); this.fr.position.set(STEP, go ? max(0, -cos(ph)) * 0.16 : 0, -f * 0.26);
     const sx = sin(B.a), sz = cos(B.a), by = B.y + y + bob + (this.board ? 0.22 : 0); this.hr.position.set(this.x + sx * (0.4 + B.push), by, this.z + sz * (0.4 + B.push)); this.hl.position.set(this.x + sx * (0.2 + B.push) - sz * 0.06, by, this.z + sz * (0.2 + B.push) + sx * 0.06); this.hr.scale.setScalar(1.15); this.hl.scale.setScalar(1.15);
     this.blade.off = 0; this.blade.shape(B.L); this.blade.update(dt); const g = this.blade.group; g.position.set(this.x + sx * B.push, by, this.z + sz * B.push); g.rotation.set(B.tilt, B.a, 0); this.blade.roll.rotation.z = B.roll; this.trail.update(dt);
