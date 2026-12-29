@@ -8,7 +8,7 @@ export class Chief {
   near(H, R) { if (!this.open) return null; const dx = this.X - H.x, dz = this.Z - H.z; return hypot(dx, dz) - this.r < R ? atan2(dx, dz) : null; }
   slash(H, lo, hi, len, s) {
     if (!this.open || s.boss) return false; const dx = this.X - H.x, dz = this.Z - H.z, d = hypot(dx, dz); if (d - this.r > len) return false; const pad = atan2(this.r, max(d, 0.5)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) return false;
-    s.boss = true; this.dmg(2 + H.w * 0.42); this.G.fx.hit(this.X - dx / d * this.r * 0.7, 1.1, this.Z - dz / d * this.r * 0.7, atan2(dx, dz), 0xffffff, 3); this.G.audio.play('slice', { n: 3 }); return true;
+    s.boss = true; this.dmg((2 + H.w * 0.42) * H.fe.dmg); this.G.fx.hit(this.X - dx / d * this.r * 0.7, 1.1, this.Z - dz / d * this.r * 0.7, atan2(dx, dz), 0xffffff, 3); this.G.audio.play('slice', { n: 3 }); return true;
   }
   stab(H, st, len) { if (!this.open || st.boss) return null; const s = sin(st.ang), c = cos(st.ang), dx = this.X - H.x, dz = this.Z - H.z, al = dx * s + dz * c; if (al < -0.5 || al > len + this.r * 0.7 || abs(dx * c - dz * s) > this.r + 0.4) return null; st.boss = true; st.stop = true; st.left = 0; this.dmg(7); this.G.fx.hit(this.X, 1.2, this.Z, st.ang, 0xffffff, 4); this.G.audio.play('clang'); this.G.hold(0.06); this.G.view.shake(0.25); return null; }
   stabs() { return this.open && this.ripe ? [{ x: this.X, z: this.Z, K: this.K }] : []; }

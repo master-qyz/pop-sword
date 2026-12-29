@@ -7,7 +7,7 @@ import { toonMesh, toonMat } from '../engine/toon.js';
 import { ArcTrail, SH } from '../engine/fx.js';
 import { clamp, damp, rand, wrapAng, ease, smooth } from '../engine/util.js';
 import { KIND, voice } from './foes.js';
-import { FORMS } from './lv/forms.js';
+import { FORMS, FEEL } from './lv/forms.js';
 const { sin, cos, hypot, atan2, PI, abs, max, min } = Math, C = 1.7, HY = 0.8, TAU = PI * 2;
 /** 剑一截多长（格）、起手多长。串够了才长一截，长了就不缩。STAB 一刺多少血，SLASH 一刀多少血，CD 刺的冷却 */
 export const STEP_ = 0.2, BASE = 1, TOP = 20, STAB = 5, SLASH = 2, CD = 2.2, metres = (L) => (L + 0.42) * C, cost = (k) => 5 + Math.floor(k * 0.55);
@@ -16,7 +16,7 @@ const ACT = new Set(['boar', 'frog', 'fist']);
 
 export class Hero {
   constructor(G) {
-    this.G = G; const S = G.view.scene; this.skin = toonMat(); this.g = new THREE.Group(); const part = (geo) => toonMesh(geo, { mat: this.skin }); this.body = part(heroBody()); this.head = part(heroHead()); this.fl = part(footGeo(-1)); this.fr = part(footGeo()); this.hl = part(handGeo(-1)); this.hr = part(handGeo()); this.head.position.y = NECK; this.g.add(this.body, this.head, this.fl, this.fr); S.add(this.g, this.hl, this.hr); this.blade = new Blade(S, C); this.trail = new ArcTrail(S, { life: 0.2, max: 90 }); this.B = { a: 0, L: BASE, y: HY, tilt: 0, roll: 0, push: 0 }; this.max = 5; this.reset();
+    this.G = G; const S = G.view.scene; this.skin = toonMat(); this.g = new THREE.Group(); const part = (geo) => toonMesh(geo, { mat: this.skin }); this.body = part(heroBody()); this.head = part(heroHead()); this.fl = part(footGeo(-1)); this.fr = part(footGeo()); this.hl = part(handGeo(-1)); this.hr = part(handGeo()); this.head.position.y = NECK; this.g.add(this.body, this.head, this.fl, this.fr); S.add(this.g, this.hl, this.hr); this.blade = new Blade(S, C); this.trail = new ArcTrail(S, { life: 0.2, max: 90 }); this.B = { a: 0, L: BASE, y: HY, tilt: 0, roll: 0, push: 0 }; this.max = 5; this.fe = { ...FEEL }; this.ex = 0; this.reset();
   }
   reset(grown = 0) { Object.assign(this, { x: 0, z: 0, y: 0, vx: 0, vz: 0, a: PI, hp: this.max, pax: [], grown, xp: 0, cd: 0, sw: null, st: null, co: null, busy: false, dead: false, inv: 0, combo: 0, comboT: 0, cool: 0, sq: 1, run: 0, lean: 0, vL: 0, extra: [], buf: 0, ubuf: 0, held: 0, grip: undefined, uc: 0, ox: undefined, lie: 0, stretch: 0, ow: 0, flash: 0 }); this.trail.life = 0.2; this.B.L = this.want; this.B.a = PI; this.B.tilt = this.B.roll = this.B.push = 0; this.B.y = HY; this.trail.clear(); }
   /** 现在该多长、能串几只 */
@@ -26,9 +26,13 @@ export class Hero {
   get len() { return metres(this.B.L); }
   get m() { return metres(this.base); }
   get fiery() { for (const p of this.pax) if (p.k === 'fire') return true; return false; }
+  /** 剑烤红了：砍着就冒烟，串上就熟 */
+  get sear() { return this.form === 'hot' && this.blade.heat?.k > 0.5; }
   get frosty() { for (const p of this.pax) if (p.k === 'ice') return true; return false; }
   /** 剑碰到东西，变个样 */
-  wear(k) { this.blade.wear(k ? FORMS[k] : null); this.form = k ?? null; if (k) { this.blade.flash = 1; this.blade.pulse = 0; } }
+  wear(k) { this.blade.wear(k ? FORMS[k] : null); this.form = k ?? null; this.fe = { ...FEEL, ...(k ? FORMS[k].feel : null) }; this.ex = 0; if (this.G.foes) this.G.foes.soft = 0; if (k) { this.blade.flash = 1; this.blade.pulse = 0; } }
+  /** 一刀够得着多远：剑、套在剑尖上的东西、这会儿甩出去的那截 */
+  get far() { return this.len + this.fe.reach + this.ex; }
   get full() { return this.pax.length >= this.cap; }
 
   // ———— 每帧 ————
@@ -42,38 +46,44 @@ export class Hero {
     this.cx = damp(this.cx ?? 0, this.vx, 6, dt); this.cz = damp(this.cz ?? 0, this.vz, 6, dt);
   }
   act(dt, inp) {
-    const { G, B } = this, W = G.world, dr = G.game.mode?.drive?.(dt, inp, this); let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = this.sw ? max(3.6, 5.4 - this.w * 0.35) : 6.8;
+    const { G, B } = this, W = G.world, dr = G.game.mode?.drive?.(dt, inp, this); let mx = inp.x, mz = inp.z; const ml = hypot(mx, mz), sp = (this.sw ? max(3.6, 5.4 - this.w * 0.35) : 6.8) * this.fe.mv;
     if (!this.st && !dr) { const gr = G.game.mode?.slick ?? 16; this.vx = damp(this.vx, mx * sp, gr, dt); this.vz = damp(this.vz, mz * sp, gr, dt); this.x += this.vx * dt; this.z += this.vz * dt; W.clamp(this, 0.42); if (ml > 0.15 && !this.sw) this.a += wrapAng(atan2(mx, mz) - this.a) * min(1, dt * 14); this.run += hypot(this.vx, this.vz) * dt; if (this.run > 2.1) { this.run = 0; if (!this.board) G.audio.play('grass', { v: 0.55 }); } }
     if (this.st) this.stabbing(dt); else if (this.ubuf > 0 && this.pax.length) { this.ubuf = 0; if (!G.game.mode?.ult?.()) this.release(); return; } else if (this.buf > 0 && this.cool <= 0 && this.cd <= 0) { this.buf = 0; this.stab(this.bufA, inp); }
     else if (this.sw) this.swinging(dt); else if (inp.slash && !dr && this.cool <= 0) this.swing(inp);
     if (inp.ult && !this.pax.length) { G.audio.play('deny'); G.fx.text(this.x, 2.4, this.z, '剑上还没有怪', { color: '#ffffff', size: 20, life: 0.8 }); this.ubuf = 0; }
-    if (!this.sw && !this.st) { const lag = this.grip !== undefined ? 20 : 15 - min(8, B.L * 0.6), idle = this.grip ?? this.a + 0.42; /* grip：滑雪时剑插在哪边 */ B.a += wrapAng(idle - B.a) * (1 - Math.exp(-lag * dt)); B.push = damp(B.push, 0, 14, dt); }
+    if (!this.sw && !this.st) { const lag = this.grip !== undefined ? 20 : 15 - min(8, B.L * 0.6), idle = this.grip ?? this.a + 0.42; /* grip：滑雪时剑插在哪边 */ B.a += wrapAng(idle - B.a) * (1 - Math.exp(-lag * dt)); B.push = damp(B.push, 0, 14, dt); if (this.fe.slam) B.tilt = damp(B.tilt, 0, 14, dt); }
   }
   // ———— 砍 ————
   /** 剑越长越沉：一刀总是那么宽，挥得慢，砍得更疼、推得更远。w 是比起手长了几米 */
-  get arc() { return 2.3; }
+  get arc() { return 2.3 * this.fe.arc; }
   get w() { return max(0, this.len - 2.4); }
   /** 朝哪儿砍：鼠标朝光标；触屏挑一刀下去砍得最多的方向（还没砍虚的优先），够不着就朝脸 */
   face(inp) {
-    if (inp.aim !== null) return inp.aim; const F = this.G.foes, R = this.len + 1.6, half = this.arc / 2, L = []; for (const f of F.L) { if (f.st === 'spawn') continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz) - f.K.r; if (d < R) L.push([atan2(dx, dz), d, F.ripe(f) ? 0.3 : f.K.small ? 1 : 1.5]); }
+    if (inp.aim !== null) return inp.aim; const F = this.G.foes, R = this.far + (this.fe.shoot ?? 0) + 1.6, half = this.arc / 2, L = []; for (const f of F.L) { if (f.st === 'spawn') continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz) - f.K.r; if (d < R) L.push([atan2(dx, dz), d, F.ripe(f) ? 0.3 : f.K.small ? 1 : 1.5]); }
     let best = null, bv = -1e9; for (const [a, d] of L) { let v = -d * 0.12 - abs(wrapAng(a - this.a)) * 0.25; for (const [q, e, w] of L) if (abs(wrapAng(q - a)) < half) v += w * (1.25 - e / R * 0.5); if (v > bv) { bv = v; best = a; } } if (best !== null) return best;
     const e = this.G.game.mode?.face?.(this, R); if (e !== null && e !== undefined) return e; const b = this.G.boss?.near(this, this.len + 2); if (b !== null && b !== undefined) return b; let bd = R + 0.8; for (const w of this.G.world.walls) if (!w.open) for (const q of w.L) { const d = hypot(q.X - this.x, q.Z - this.z); if (d < bd) { bd = d; best = atan2(q.X - this.x, q.Z - this.z); } } return best ?? (hypot(inp.x, inp.z) > 0.2 ? atan2(inp.x, inp.z) : this.a);
   }
   /** 连砍：左一刀、右一刀、第三刀抡大一点，拢得也更狠 */
   swing(inp) {
-    const c = this.combo % 3, d = this.face(inp), sg = c === 1 ? -1 : 1, big = c === 2, half = this.arc / 2 * (big ? 1.2 : 1), slow = this.w * 0.05; this.a = d; const a0 = d + sg * half, a1 = d - sg * half; this.sw = { t: 0, dur: (big ? 0.29 : 0.22) + slow, a0, a1, a: a0, d, sg, hit: new Set(), n: 0, big }; this.B.a = a0; this.blade.side = -sg; this.trail.clear(); this.combo++; this.comboT = 0.7 + slow; this.G.audio.play('swing', { len: this.len / C }); if (big) this.G.audio.play('hero_swing'); this.G.play.swing = this.sw;
+    const c = this.combo % 3, d = this.face(inp), sg = c === 1 ? -1 : 1, big = c === 2, slam = big && this.fe.slam, half = slam ? 0 : min(PI, this.arc / 2 * (big ? 1.2 : 1)), slow = this.w * 0.05; this.a = d; const a0 = d + sg * half, a1 = d - sg * half; this.sw = { t: 0, slam, dur: ((big ? 0.29 : 0.22) + slow) * this.fe.dur * (slam ? 1.25 : 1), a0, a1, a: a0, d, sg, hit: new Set(), n: 0, big }; this.B.a = a0; this.blade.side = -sg; this.trail.clear(); this.combo++; this.comboT = this.sw.dur + ((big ? 0.12 : 0.03) + this.w * 0.022) * this.fe.cool + 0.45; this.G.audio.play('swing', { len: this.len / C }); if (big) this.G.audio.play('hero_swing'); this.G.play.swing = this.sw;
   }
   swinging(dt) {
-    const s = this.sw, { G, B } = this, N = 3; s.t += dt; const from = s.a; for (let i = 1; i <= N; i++) { const k = clamp((s.t - dt * (1 - i / N)) / s.dur, 0, 1); s.a = s.a0 + (s.a1 - s.a0) * (this.w > 1 ? smooth(k) * 0.45 + ease.outCubic(k) * 0.55 : ease.outCubic(k)); this.mark(s.a); } B.a = s.a; B.push = 0.12; this.reap(from, s.a, s);
-    if (s.t >= s.dur) { this.sw = null; G.play.swing = null; this.cool = (s.big ? 0.12 : 0.03) + this.w * 0.022; if (this.w > 2) G.view.shake(0.05 + this.w * 0.012); }
+    const s = this.sw, { G, B } = this, N = 3, sh = this.fe.shoot; s.t += dt; if (s.slam) { this.slamming(s); return; } const from = s.a; if (sh) { const q = clamp(s.t / s.dur, 0, 1); this.ex = sh * smooth(min(1, q * 3.2, (1 - q) * 3.2)); } if (this.fe.whip) this.blade.bt = this.fe.whip * s.sg * sin(PI * min(1, s.t / s.dur)); for (let i = 1; i <= N; i++) { const k = clamp((s.t - dt * (1 - i / N)) / s.dur, 0, 1); s.a = s.a0 + (s.a1 - s.a0) * (this.w > 1 ? smooth(k) * 0.45 + ease.outCubic(k) * 0.55 : ease.outCubic(k)); this.mark(s.a); } B.a = s.a; B.push = 0.12; this.reap(from, s.a, s);
+    if (s.t >= s.dur) { this.sw = null; G.play.swing = null; this.ex = 0; this.blade.bt = 0; this.cool = ((s.big ? 0.12 : 0.03) + this.w * 0.022) * this.fe.cool; if (this.w > 2) G.view.shake(0.05 + this.w * 0.012); }
   }
-  mark(a, L = this.B.L, y = this.B.y + this.y) { const sx = sin(a), sz = cos(a), r0 = 0.6 * C, r1 = (L + 0.4) * C; this.trail.glow = this.fiery ? 0xff7a1f : this.blade.t[4]; this.trail.add(this.x + sx * r0, y, this.z + sz * r0, this.x + sx * r1, y, this.z + sz * r1); }
+  /** 大锤第三下：举过头顶，照直砸下去，落点一圈全掀翻 */
+  slamming(s) {
+    const { G, B } = this, k = clamp(s.t / s.dur, 0, 1); B.a = this.a = s.d; B.push = 0.12; B.tilt = k < 0.5 ? -1.3 * ease.outCubic(k / 0.5) : -1.3 * (1 - ease.inQuad(min(1, (k - 0.5) / 0.16))); this.sq = damp(this.sq, k < 0.5 ? 1.14 : 0.86, 20, 0.016);
+    if (k >= 0.66 && !s.done) { s.done = true; const R = 2.7 + this.w * 0.14, r = this.far * 0.82, x = this.x + sin(s.d) * r, z = this.z + cos(s.d) * r; this.reap(s.d - 0.3, s.d + 0.3, s); for (const f of [...G.foes.L]) { const dx = f.x - x, dz = f.z - z; if (s.hit.has(f) || hypot(dx, dz) > R + f.K.r || f.y > 2.6) continue; s.hit.add(f); s.n++; G.foes.hurt(f, (SLASH + this.w * 0.42) * this.fe.dmg, atan2(dx, dz), 2.8, { how: 'slash', fire: this.fiery, cold: this.frosty }); } G.fx.slam(x, z, R); G.fx.dust(x, 0.2, z, 8, 1.2, 0xf0e4d8); G.view.shake(0.55); G.view.zoomPunch(0.05); G.hold(0.06); G.audio.play('boss_fist', { i: 0 }); G.audio.play('thud', { vol: 1 }); G.game.aid?.slam?.(x, z, R); if (s.n) G.stat.cut = max(G.stat.cut, s.n); }
+    if (s.t >= s.dur) { B.tilt = 0; this.sw = null; G.play.swing = null; this.cool = 0.14 * this.fe.cool; }
+  }
+  mark(a, L = this.B.L, y = this.B.y + this.y) { const sx = sin(a), sz = cos(a), r0 = 0.6 * C, r1 = (L + 0.4) * C + this.fe.reach + this.ex; this.trail.glow = this.fiery ? 0xff7a1f : this.blade.t[4]; this.trail.add(this.x + sx * r0, y, this.z + sz * r0, this.x + sx * r1, y, this.z + sz * r1); }
   /** 剑从 a0 扫到 a1，扫到谁算谁的。砍中往剑前头正中拨：几刀下来怪就排成一溜，好一刺全穿 */
   reap(a0, a1, s) {
-    const { G } = this, F = G.foes, len = this.len, lo = min(a0, a1), hi = max(a0, a1), sd = sin(s.d), cd = cos(s.d); let n = 0;
+    const { G } = this, F = G.foes, fe = this.fe, len = this.far, lo = min(a0, a1), hi = max(a0, a1), sd = sin(s.d), cd = cos(s.d); let n = 0;
     for (const f of [...F.L]) {
       if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || f.y > 2.6) continue; const pad = atan2(f.K.r, max(d, 0.4)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f);
-      const al = dx * sd + dz * cd, lat = dx * cd - dz * sd, fw = clamp(len * 0.95 - al, 0.35, (s.big ? 2 : 1.3) + this.w * 0.12), side = -lat * (s.big ? 0.8 : 0.55), mx = sd * fw + cd * side, mz = cd * fw - sd * side, ang = atan2(mx, mz); if (!F.hurt(f, SLASH + this.w * 0.42 + (this.fiery && !f.K.small ? 1 : 0), ang, clamp(hypot(mx, mz), 0.5, 3.4), { how: 'slash', fire: this.fiery, cold: this.frosty })) continue;
+      const al = dx * sd + dz * cd, lat = dx * cd - dz * sd, fw = clamp(len * 0.95 - al, 0.35, (s.big ? 2 : 1.3) + this.w * 0.12), side = -lat * (s.big ? 0.8 : 0.55), to = fe.yank ? 2 + (s.n % 3) * 0.5 - al : fe.bat ?? fw, sw = fe.yank ? -lat * 0.8 : fe.bat ? -lat * 0.3 : side, hl = fe.yank && G.game.mode?.haul?.(f, s.n), mx = hl ? hl[0] - f.x : sd * to + cd * sw, mz = hl ? hl[1] - f.z : cd * to - sd * sw, ang = atan2(mx, mz), dist = clamp(hypot(mx, mz), 0.5, fe.yank ? 11 : 3.4 * fe.pow); if (!F.hurt(f, (SLASH + this.w * 0.42) * fe.dmg + (this.fiery && !f.K.small ? 1 : 0), ang, dist, { how: 'slash', fire: this.fiery || this.sear, cold: this.frosty })) continue; if ((fe.yank || fe.bat) && F.L.includes(f) && f.st !== 'puck') { F.drop(f); F.fling(f, ang, dist, F.ripe(f)); f.vy = 5.6; /* 大怪也飞足，不然拽一半就落地 */ f.bat = fe.bat ? 1 : 0; }
       n++; s.n++; if (n <= 5) G.fx.hit(f.x, 0.7, f.z, ang, this.fiery ? 0xffa040 : 0xffffff, s.n); G.audio.play('slice', { n: s.n });
     }
     const b = G.boss?.slash(this, lo, hi, len, s); if (b) n++; if (n) { if (this.cd > 0.02) this.cd = max(0.02, this.cd - min(0.75, n * 0.25)); G.hold(s.n > 5 ? 0.06 : 0.035); G.view.shake(0.1 + min(0.25, s.n * 0.03)); G.view.push(a1, 0.12); G.stat.cut = max(G.stat.cut, s.n); }
@@ -89,11 +99,13 @@ export class Hero {
       for (const [al, f, ripe, w] of row) { far = max(far, al); if (!ripe) { v += 0.12; break; } hit.add(f); v += w ?? (f.K.small ? 1 : 2.4); } v -= off * (spread > 1 ? 0.5 : 0.8) + c[3] * 0.03; if (!best || v > best.v) best = { v, ang, hit, far: far || c[3] };
     } return best;
   }
+  /** 鼠标指着哪儿就刺哪儿。舌头刚把怪拽到身边，指的方向上没有就转身刺身边的 */
+  aimNear(a) { const q = this.aimStab(a, 0.2); if (!this.fe.yank || q?.hit.size) return q; const w = this.aimStab(a, PI); return w?.hit.size ? w : q; }
   /** 屏幕上提示：现在刺会串上谁 */
-  preview(inp) { if (this.co || this.dead || this.st || (this.cd > 0 && inp.pull === null)) return null; const q = inp.pull !== null ? this.aimStab(inp.pull, 0.12) ?? { ang: inp.pull, hit: new Set() } : inp.aim !== null ? this.aimStab(inp.aim, 0.2) ?? { ang: inp.aim, hit: new Set() } : this.aimStab(this.lookA(inp), PI); return q; }
+  preview(inp) { if (this.co || this.dead || this.st || (this.cd > 0 && inp.pull === null)) return null; const q = inp.pull !== null ? this.aimStab(inp.pull, 0.12) ?? { ang: inp.pull, hit: new Set() } : inp.aim !== null ? this.aimNear(inp.aim) ?? { ang: inp.aim, hit: new Set() } : this.aimStab(this.lookA(inp), PI); return q; }
   lookA(inp) { return hypot(inp.x, inp.z) > 0.25 ? atan2(inp.x, inp.z) : this.a; }
   stab(a, inp) {
-    const { G } = this, free = a === null || a === undefined, base = free ? inp.aim ?? this.lookA(inp) : a, q = this.aimStab(base, free ? (inp.aim !== null ? 0.2 : PI) : 0.12), ang = q ? q.ang : base, len = this.len; this.sw = null; G.play.swing = null; this.a = this.B.a = ang; const dist = q ? clamp(q.far - len + 1, 1.8, 4.6) : 3.4;
+    if (this.sw?.slam) this.B.tilt = 0; const { G } = this, free = a === null || a === undefined, base = free ? inp.aim ?? this.lookA(inp) : a, q = free && inp.aim !== null ? this.aimNear(base) : this.aimStab(base, free ? PI : 0.12), ang = q ? q.ang : base, len = this.len; this.sw = null; G.play.swing = null; this.a = this.B.a = ang; const dist = q ? clamp(q.far - len + 1, 1.8, 4.6) : 3.4;
     this.st = { t: 0, ang, left: dist, sp: 30, hit: new Set(), n: 0, tail: 0.1, full: this.full }; this.cd = CD; this.inv = max(this.inv, 0.22); this.B.push = 0.5; G.audio.play('dash'); G.audio.play('hero_swing'); G.fx.dust(this.x, 0.1, this.z, 3, 0.3); this.sq = 0.86;
     G.fx.stamp(SH.slash, this.x + sin(ang) * (len * 0.6 + dist), 0.85, this.z + cos(ang) * (len * 0.6 + dist), { size: len + dist, w: 0.07, life: 0.16, dir: [sin(ang), 0, cos(ang)], color: this.fiery ? 0xff9a3a : 0xdff4ff });
   }
@@ -114,7 +126,7 @@ export class Hero {
   skewer(f, along, st) {
     const { G } = this, big = !f.K.small; let swap = false; st.n++; if (f.k !== 'fist') { G.foes.gone(f); } if (st.full && big && f.k !== 'fist' && G.game.mode?.swap) { const j = this.pax.findIndex((q) => q.k === 'jelly'); if (j >= 0) { const [q] = this.pax.splice(j, 1), x = this.x + sin(this.B.a) * q.u * C, z = this.z + cos(this.B.a) * q.u * C; G.fx.pop(x, 0.9, z, TINT.jelly, 0.8); G.audio.play('plop', { n: 3 }); swap = true; } } /* 烤串摊：满了还能刺大的，顶掉一只果冻 */
     if (st.full && !swap && f.k !== 'fist' && f.calm !== 2) { G.foes.die(f, st.ang, { how: 'stab' }); this.over = 0.6; G.game.tell('full'); G.fx.text(this.x, 2.5, this.z, '串满了', { color: '#ffd84a', size: 22, life: 0.8 }); return; }
-    const p = { k: f.k, u: along / C, ph: rand(6), wob: 1, born: G.t }; this.pax.push(p); G.stat.skewer++; G.fx.pierce(f.x, f.z, st.ang, TINT[f.k] ?? 0xffd84a); G.audio.play('skewer'); voice(G, f.k, 'poke'); G.audio.play('blip', { n: min(14, this.pax.length) }); G.view.zoomPunch(0.025); if (f.k !== 'fist') this.gain(big ? 3 : 1); G.stat.max = max(G.stat.max, this.m); G.hud.sword(true);
+    const p = { k: f.k, u: along / C, ph: rand(6), wob: 1, born: G.t, hot: this.sear }; this.pax.push(p); G.stat.skewer++; G.fx.pierce(f.x, f.z, st.ang, TINT[f.k] ?? 0xffd84a); G.audio.play('skewer'); voice(G, f.k, 'poke'); G.audio.play('blip', { n: min(14, this.pax.length) }); G.view.zoomPunch(0.025); if (f.k !== 'fist') this.gain(big ? 3 : 1); G.stat.max = max(G.stat.max, this.m); G.hud.sword(true);
     if (big) { G.slow(0.4, 0.22); G.view.zoomPunch(0.07); G.view.shake(0.25); G.fx.stars(f.x, 1.2, f.z, 10, TINT[f.k]); st.left = min(st.left, 0.8); if (f.k === 'fire') { G.audio.play('burn'); this.lit = 1; } } else G.hold(0.045); if (this.full) { G.audio.play('ready'); G.game.tell('full'); } else if (this.pax.length >= 3 && this.pax.some((q) => ACT.has(q.k))) G.game.tell('ult'); G.game.did('skewer');
   }
   // ———— 挨打 ————
@@ -166,7 +178,7 @@ export class Hero {
     G.game.bump(this.x, this.z, n, this.len); G.fx.ring(this.x, this.z, this.len, { color: burn ? 0xffa040 : 0xffffff, life: 0.4, width: 0.2 }); this.trail.life = 0.2; this.a = last; G.stat.cut = max(G.stat.cut, s.n);
   }
   sweepUlt(a0, a1, s, burn) {
-    const { G } = this, len = this.len, lo = min(a0, a1), hi = max(a0, a1); for (const f of [...G.foes.L]) { if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || (f.st === 'spawn' && f.y > 3)) continue; const pad = atan2(f.K.r, max(0.4, d)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f); s.n++; const inn = d < len * 0.62, ang = atan2(dx, dz) - 0.35; G.foes.hurt(f, inn ? 4 : max(0, f.hp - f.K.low), ang, clamp(len - d + 1, 1.5, 4), { kill: inn, how: 'ult', fire: burn, cold: this.uc }); if (s.n < 9) G.fx.hit(f.x, 0.8, f.z, ang, burn ? 0xffa040 : 0xffffff, 4); G.audio.play('slice', { n: s.n }); G.view.shake(0.12); if (s.n % 4 === 1) G.hold(0.025); } if (!s.boss && G.boss?.reach(this, len)) { s.boss = true; G.boss.dmg(5 + this.pow * 1.3, true); }
+    const { G } = this, len = this.len + this.fe.reach, lo = min(a0, a1), hi = max(a0, a1); for (const f of [...G.foes.L]) { if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || (f.st === 'spawn' && f.y > 3)) continue; const pad = atan2(f.K.r, max(0.4, d)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f); s.n++; const inn = d < len * 0.62, ang = atan2(dx, dz) - 0.35; G.foes.hurt(f, inn ? 4 : max(0, f.hp - f.K.low), ang, clamp(len - d + 1, 1.5, 4), { kill: inn, how: 'ult', fire: burn, cold: this.uc }); if (s.n < 9) G.fx.hit(f.x, 0.8, f.z, ang, burn ? 0xffa040 : 0xffffff, 4); G.audio.play('slice', { n: s.n }); G.view.shake(0.12); if (s.n % 4 === 1) G.hold(0.025); } if (!s.boss && G.boss?.reach(this, len)) { s.boss = true; G.boss.dmg(5 + this.pow * 1.3, true); }
     const w = !s.wall && G.world.slash(this.x, this.z, a0, a1, len); if (w && this.m >= w.w.need) { s.wall = true; G.world.open(w.w); G.game.opened(w.w); }
   }
   // ———— 画 ————
@@ -175,12 +187,14 @@ export class Hero {
     const { G, B } = this, t = G.t, A = G.arch; this.sq = damp(this.sq, 1, 12, dt); this.flash = max(0, (this.flash ?? 0) - dt * 4); this.ow = max(0, (this.ow ?? 0) - dt); const blink = this.ow > 0 && !this.co && !this.dead && sin(t * 45) > 0.3 ? 0.4 : 0; this.skin.userData.flash.value = max(this.flash, blink); const v = max(hypot(this.vx, this.vz), this.trek && !this.board ? 7 : 0), go = !this.co && !this.st && (v > 0.6 || this.trek) && !this.dead && !this.board, ph = (this.step = (this.step ?? 0) + (go ? v * dt * 2.4 : 0)), bob = go ? abs(sin(ph)) * 0.1 : sin(t * 3) * 0.02, k = 1.12, y = this.y + (this.lie ? 0.25 : 0);
     this.g.position.set(this.x, y + bob, this.z); this.g.rotation.set(this.lie ? -1.45 * this.lie : 0, this.a + (this.board ? this.twist ?? 0 : 0), 0); if (this.board) this.g.position.y += 0.22; this.g.scale.set(k * (2 - this.sq), k * this.sq, k * (2 - this.sq)); this.lean = damp(this.lean, (go ? 0.16 : 0) + (this.st ? 0.45 : 0) + (this.sw ? 0.12 : 0), 18, dt); this.body.rotation.x = this.lean; this.head.rotation.x = this.lean * 0.4; this.head.position.z = this.lean * 0.4; this.body.rotation.z = damp(this.body.rotation.z, this.sw ? this.sw.sg * 0.22 : 0, 18, dt); const f = go ? sin(ph) : 0; this.fl.position.set(-STEP, go ? max(0, cos(ph)) * 0.16 : 0, f * 0.26); this.fr.position.set(STEP, go ? max(0, -cos(ph)) * 0.16 : 0, -f * 0.26);
     const sx = sin(B.a), sz = cos(B.a), by = B.y + y + bob + (this.board ? 0.22 : 0); this.hr.position.set(this.x + sx * (0.4 + B.push), by, this.z + sz * (0.4 + B.push)); this.hl.position.set(this.x + sx * (0.2 + B.push) - sz * 0.06, by, this.z + sz * (0.2 + B.push) + sx * 0.06); this.hr.scale.setScalar(1.15); this.hl.scale.setScalar(1.15);
-    this.blade.off = 0; this.blade.shape(B.L); this.blade.update(dt); const g = this.blade.group; g.position.set(this.x + sx * B.push, by, this.z + sz * B.push); g.rotation.set(B.tilt, B.a, 0); this.blade.roll.rotation.z = B.roll; this.trail.update(dt);
+    this.blade.off = 0; this.blade.calm = this.ex > 0 || (this.blade.exw ?? 0) > 0; this.blade.exw = this.ex; if (!this.sw) { this.ex = 0; this.blade.bt = 0; } this.blade.shape(B.L + this.ex / C); this.blade.update(dt); const g = this.blade.group; g.position.set(this.x + sx * B.push, by, this.z + sz * B.push); g.rotation.set(B.tilt, B.a, 0); this.blade.roll.rotation.z = B.roll; this.trail.update(dt);
     // 剑上的怪，一只挨一只
-    const ct = cos(B.tilt), st = -sin(B.tilt), n = this.pax.length; const gap = max(0.12, (B.L - (this.stretch ?? 0) - 0.08) / max(this.cap, n)), fit = clamp(gap * C / 0.9, 0.38, 0.64); this.pax.forEach((p, i) => { const slot = 0.46 + (i + 0.4) * gap; p.u = damp(p.u, slot, 15, dt); p.wob = max(0, p.wob - dt * 1.6); const swing = this.sw ? 0.35 : 0, wig = sin(t * (5 + p.wob * 24) + p.ph) * (0.08 + p.wob * 0.34 + swing * 0.2), r = p.u * C, X = g.position.x + sx * r * ct, Z = g.position.z + sz * r * ct, Y = by + st * r; if (p.k === 'fist') { A.get('gfist').dyn.push(this.mx({ x: X, y: Y - 0.4, z: Z, s: 0.5, a: B.a, rx: 0 }), null, p.wob > 0.8 ? 0.4 : 0); return; } const s = p.k === 'jelly' ? fit : fit * 1.4, e = { x: X, y: Y - MID[p.k] * s * 0.95, z: Z, s, a: B.a + PI / 2 + sin(t * 1.3 + p.ph) * 0.15, rz: wig, sq: 1 + sin(t * 6 + p.ph) * 0.04 + p.wob * 0.14 }; A.get(p.k).dyn.push(this.mx(e), null, p.wob > 0.85 ? 0.5 : 0); if (p.k === 'fire') G.foes.flame(X, Y + 0.12, Z, e.a, p, dt, fit); p.wx = X; p.wz = Z; });
+    const ct = cos(B.tilt), st = -sin(B.tilt), n = this.pax.length; const gap = max(0.12, (B.L - (this.stretch ?? 0) - 0.08 - this.fe.room) / max(this.cap, n)), fit = clamp(gap * C / 0.9, 0.38, 0.64); this.pax.forEach((p, i) => { const slot = 0.46 + (i + 0.4) * gap; p.u = damp(p.u, slot, 15, dt); p.wob = max(0, p.wob - dt * 1.6); const swing = this.sw ? 0.35 : 0, wig = sin(t * (5 + p.wob * 24) + p.ph) * (0.08 + p.wob * 0.34 + swing * 0.2), r = p.u * C, b_ = this.blade.side_(r), X = g.position.x + sx * r * ct + sz * b_, Z = g.position.z + sz * r * ct - sx * b_, Y = by + st * r; if (p.k === 'fist') { A.get('gfist').dyn.push(this.mx({ x: X, y: Y - 0.4, z: Z, s: 0.5, a: B.a, rx: 0 }), null, p.wob > 0.8 ? 0.4 : 0); return; } const s = p.k === 'jelly' ? fit : fit * 1.4, e = { x: X, y: Y - MID[p.k] * s * 0.95, z: Z, s, a: B.a + PI / 2 + sin(t * 1.3 + p.ph) * 0.15, rz: wig, sq: 1 + sin(t * 6 + p.ph) * 0.04 + p.wob * 0.14 }; A.get(p.k).dyn.push(this.mx(e), null, p.wob > 0.85 ? 0.5 : 0, p.hot ? COOK[p.k] : undefined); if (p.hot && Math.random() < dt * 1.6) G.fx.burst(X, Y + 0.5, Z, { n: 1, colors: [0xffffff, 0xfff2dc], r: 0.15, speed: [0.1, 0.4], up: [1, 2], size: [0.3, 0.6], life: [0.5, 0.9], shape: SH.puff, g: -0.6, grow: true, a: 0.55 }); if (p.k === 'fire') G.foes.flame(X, Y + 0.12, Z, e.a, p, dt, fit); p.wx = X; p.wz = Z; });
     if (this.fiery && !this.dead) { this.ft = (this.ft ?? 0) + dt * (this.sw ? 60 : 26); while (this.ft > 1) { this.ft--; const r = rand(1.2, this.len); G.fx.burst(g.position.x + sx * r * ct, by + st * r, g.position.z + sz * r * ct, { n: 1, colors: [0xff7a1f, 0xffd23a, 0xff3a1a], r: 0.15, speed: [0.1, 0.6], up: [1.2, 3], size: [0.3, 0.62], life: [0.22, 0.4], shape: SH.fire, g: -2, grow: true }); } G.view.lights.push({ x: this.x + sx * this.len * 0.6, y: 1.2, z: this.z + sz * this.len * 0.6, color: 0xff8a38, r: 4.5, k: 0.45 }); }
     if (this.frosty && !this.dead && Math.random() < dt * 14) { const r = rand(1.2, this.len); G.fx.burst(g.position.x + sx * r * ct, by + st * r, g.position.z + sz * r * ct, { n: 1, colors: [0xffffff, 0xbdf4ff], r: 0.2, speed: [0.1, 0.5], up: [-0.4, 0.4], size: [0.3, 0.6], life: [0.4, 0.7], shape: SH.puff, g: 0.6, grow: true, a: 0.7 }); }
     for (const e of this.extra) A.get(e.k).dyn.push(this.mx(e), null, 0); if (n && this.full && !this.co) { this.blade.pulse = this.blade.pulse > 1.4 ? 0 : this.blade.pulse; }
   }
 }
+/** 烤熟的颜色 */
+export const COOK = { jelly: new THREE.Color(8, 0.8, 0.05), boar: new THREE.Color(1.3, 0.85, 0.16), frog: new THREE.Color(1.6, 0.5, 0.45), fire: new THREE.Color(0.95, 0.95, 0.9), ice: new THREE.Color(1.5, 0.7, 0.3) };
 const F_ = (G, x, z, r, inner, o) => G.foes.blast(x, z, r, inner, o);

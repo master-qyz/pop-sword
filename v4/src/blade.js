@@ -5,9 +5,9 @@ import { outlineMat, toonMesh } from './engine/toon.js';
 import { gfxUniforms, lamps } from './engine/light.js';
 import { cast, at } from './cast.js';
 import { ease } from './engine/util.js';
-const Z0 = 0.3, TIP = 0.62, MAXR = 24;
+const Z0 = 0.3, TIP = 0.62, MAXR = 24, HC = new THREE.Color();
 /** 模型里剑尖朝上、宝石朝前；游戏里剑躺着，剑尖朝 +z、宝石朝天 */
-const lay = (g) => { for (const k of ['position', 'normal', 'aSmooth']) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++) a.setXYZ(i, -a.getX(i), a.getZ(i), a.getY(i)); } g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
+export const lay = (g) => { for (const k of ['position', 'normal', 'aSmooth']) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++) a.setXYZ(i, -a.getX(i), a.getZ(i), a.getY(i)); } g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
 const hiltGeo = () => { const g = lay(cast('hilt2.Hilt', { map: { gem: { k: '', rough: 0.45, coat: 0.05, emi: 0.12, d: 1.1 } } })), k = 0.98 / (g.boundingBox.max.x - g.boundingBox.min.x); g.scale(k, k, k); return g; }; // 跟标题字上是同一把：带翅膀的护手
 let KIT = null; const kit = () => (KIT ??= (() => { const seg = lay(cast('sword.Segment', { ao: 0 })), tip = lay(cast('sword.Tip', { ao: 0 })), ring = lay(cast('sword.Ring', { ao: 0 })), P = seg.attributes.position, W = seg.boundingBox.max.x, H = Math.max(seg.boundingBox.max.y, 1e-4);
   // 量一量这把剑的血槽多宽、斜刃从哪儿起，纹样跟着落在该在的地方：[|x|/半宽, 高/半厚]
@@ -49,18 +49,24 @@ export class Blade {
   }
   /** 第 0.3 格起是刃，剑尖在 len+0.42。长短没变就不重算 */
   shape(len) {
-    const off = this.off ?? 0; if (len !== this.len) {
-      if (this.len && len > this.len + 0.001) { const q = this.mat.uniforms.uNew.value; if (this.time - (this.grew ?? -9) > 0.05) q.x = this.len + 0.36; q.y = 1; this.grew = this.time; } this.len = len; const K = kit(), L = len + 0.42, wk = (0.118 + len * 0.002) / K.W, tip = Math.min(TIP, (L - Z0) * 0.7), zt = L - tip, p = this.pos.array, n = this.nor.array, s = this.smo.array, u = this.uz.array; let o = 0, R = 0;
-      const put = (g, z, sz, band) => { const P = g.attributes.position.array, Q = g.attributes.normal.array, S = g.attributes.aSmooth.array; for (let i = 0; i < P.length; i += 3, o += 3) { p[o] = P[i] * wk; p[o + 1] = P[i + 1] * wk; p[o + 2] = z + P[i + 2] * sz; n[o] = Q[i]; n[o + 1] = Q[i + 1]; n[o + 2] = Q[i + 2]; s[o] = S[i]; s[o + 1] = S[i + 1]; s[o + 2] = S[i + 2]; u[o] = band ? P[i] / K.ring.boundingBox.max.x : K.u(P[i]); u[o + 1] = p[o + 2]; u[o + 2] = band; } };
+    const off = this.off ?? 0, bd = this.bend ?? 0; if (len !== this.len || Math.abs(bd - (this.bd ?? 0)) > 0.004) {
+      this.bd = bd; if (this.len && len > this.len + 0.001 && !this.calm) { const q = this.mat.uniforms.uNew.value; if (this.time - (this.grew ?? -9) > 0.05) q.x = this.len + 0.36; q.y = 1; this.grew = this.time; } this.len = len; const K = kit(), L = len + 0.42, wk = (0.118 + len * 0.002) / K.W, tip = Math.min(TIP, (L - Z0) * 0.7), zt = L - tip, p = this.pos.array, n = this.nor.array, s = this.smo.array, u = this.uz.array; let o = 0, R = 0;
+      const put = (g, z, sz, band) => { const P = g.attributes.position.array, Q = g.attributes.normal.array, S = g.attributes.aSmooth.array; for (let i = 0; i < P.length; i += 3, o += 3) { const zz = z + P[i + 2] * sz; p[o] = P[i] * wk + (bd ? bd * (zz / L) ** 2 : 0); p[o + 1] = P[i + 1] * wk; p[o + 2] = zz; n[o] = Q[i]; n[o + 1] = Q[i + 1]; n[o + 2] = Q[i + 2]; s[o] = S[i]; s[o + 1] = S[i + 1]; s[o + 2] = S[i + 2]; u[o] = band ? P[i] / K.ring.boundingBox.max.x : K.u(P[i]); u[o + 1] = p[o + 2]; u[o + 2] = band; } };
       put(K.seg, Z0, zt - Z0, 0); put(K.tip, zt, tip / K.tip.boundingBox.max.z, 0); for (let k = 1; k + 0.59 < zt && k <= MAXR; k++, R++) put(K.ring, k + 0.5, 1, 1);
       this.geo.setDrawRange(0, this.nb + R * this.nr); for (const a of [this.pos, this.nor, this.smo, this.uz]) { a.clearUpdateRanges(); a.addUpdateRange(0, o); a.needsUpdate = true; } this.mat.uniforms.uL.value = L; let t = 0; TIER.forEach((q, i) => { if (len >= q[0] - 0.01) t = i; }); if (t !== this.ti || this.dye) { this.dye = false; this.ti = t; this.t = this.form?.tint ? [0, ...this.form.tint] : TIER[t]; const m = this.mat.uniforms, q = this.t; m.uE.value.set(q[1]); m.uF.value.set(q[2]); m.uD.value.set(q[3]); m.uG.value.set(q[4]); m.uT.value = t; }
       this.hilt.scale.setScalar(1 + (len - 1) * 0.03); }
     this.hilt.position.z = this.C * 0.33 + off;
   }
+  /** 从剑柄数过去 r 米的地方，剑往旁边弯出去几米 */
+  side_(r) { const q = r / (this.C * (this.len + 0.42)); return (this.bd ?? 0) * this.C * q * q; }
   /** 换个样子（见 act/lv/forms.js）。不给就变回来 */
-  wear(f = null) { if (f === this.form) return; if (this.cap) { this.roll.remove(this.cap); this.cap.geometry.dispose(); this.cap = null; } this.form = f; this.dye = true; this.ck = 0; this.cf = 1; if (f?.tip) { this.cap = toonMesh(f.tip()); this.cap.scale.setScalar(0.01); this.roll.add(this.cap); } const l = this.len; this.len = undefined; this.shape(l); }
+  wear(f = null) { if (f === this.form) return; if (this.cap) { this.roll.remove(this.cap); this.cap.geometry.dispose(); this.cap = null; } this.form = f; this.dye = true; this.ck = 0; this.cf = this.side ?? 1; this.cs = 1; this.heat = null; this.bend = this.bv = 0; this.bt = undefined; if (f?.tip) { this.cap = toonMesh(f.tip()); this.cap.scale.setScalar(0.01); this.roll.add(this.cap); } const l = this.len; this.len = undefined; this.shape(l); }
   update(dt) {
-    this.time += dt; if (this.cap) { this.ck = Math.min(1, this.ck + dt * 3.4); const k = ease.outBack(this.ck) * (this.cs ?? 1); this.cf += ((this.side ?? 1) - this.cf) * Math.min(1, dt * 22); this.cap.scale.set(k * (this.form.flip ? this.cf : 1), k, k); this.cap.position.z = this.C * (this.len + 0.42); }
+    this.time += dt; if (this.cap) { this.ck = Math.min(1, this.ck + dt * 3.4); const k = ease.outBack(this.ck) * (this.cs ?? 1) * (this.form.big ?? 1); this.cf += ((this.side ?? 1) - this.cf) * Math.min(1, dt * 22); this.cap.scale.set(k * (this.form.flip ? -this.cf : 1), k, k); const L = this.C * (this.len + 0.42), z = L - (this.form.inset ?? 0) * Math.min(1, k); this.cap.position.set(this.side_(z), 0, z); this.cap.rotation.y = Math.atan(2 * (this.bd ?? 0) * this.C * z / (L * L)); }
+    // 弯：镰刀朝着挥的那边弯；舌头是软的，甩起来尖上慢半拍
+    const F = this.form; if (F?.bend || F?.feel?.whip || this.bend) { const want = F?.bend ? F.bend * (this.side ?? 1) * (this.cs ?? 1) : this.bt ?? 0; if (F?.bend) this.bend += (want - this.bend) * Math.min(1, dt * 16); else { this.bv = (this.bv ?? 0) + ((want - this.bend) * 240 - (this.bv ?? 0) * 11) * dt; this.bend += this.bv * dt; if (!F && Math.abs(this.bend) < 0.01) this.bend = 0; } }
+    // 烤红的剑：颜色往火红里掺，凉了再掺回来
+    const h = this.heat; if (h) { const u = this.mat.uniforms, t = this.t; ['uE', 'uF', 'uD', 'uG'].forEach((n, i) => u[n].value.set(t[i + 1]).lerp(HC.set(h.c[i]), h.k)); u.uW.value = 0; }
     this.flash = Math.max(0, this.flash - dt * 6); this.pulse += dt * 5.4; this.mat.uniforms.uW.value = this.flash * 0.5; const nw = this.mat.uniforms.uNew.value; nw.y = Math.max(0, nw.y - dt * 4); this.mat.uniforms.uP.value = this.pulse; const a = this.group.rotation.y, p = this.group.position; for (const h of this.hands) h.rotation.y = a;
     const k = Math.max(this.flash * 0.28, this.ti > 1 ? 0.05 * this.ti : 0); if (k > 0.02) { const r = this.len * this.C * 0.6; lamps.push({ x: p.x + Math.sin(a) * r, y: p.y + 0.5, z: p.z + Math.cos(a) * r, color: this.flash > 0.02 ? 0xffe6b0 : this.t[4], r: 3 + this.len * (this.flash > 0.02 ? 1 : 0.35), k }); }
   }

@@ -26,12 +26,23 @@ const MAP = { biome: 'meadow', mood: 'day', id: 3, rows: [
 export class Pond {
   constructor(G) { this.G = G; this.grown = 4; this.song = 'forest'; this.dead = '掉进塘里了。从开着的花接着打。'; this.t = 0; this.next = 1.4; this.opened = 0; this.stingy = 9; }
   load() {
-    const { G } = this, I = (this.I = G.world.stage(MAP)), z0 = 0.4; this.pads = G.world.pads = PADS.map(([x, z, r, bud], i) => ({ i, x, z: z + z0, r, bud: bud ? { hp: 4, sq: 1 } : null, fix: false, up: true, load: 0, t: 0, y: 0, a: rand(6), ph: rand(6), kick: 0 })); this.R = { x0: -13, x1: 13, z0: -11, z1: 7.5 };
+    const { G } = this, I = (this.I = G.world.stage(MAP)), z0 = 0.4; this.pads = G.world.pads = PADS.map(([x, z, r, bud], i) => ({ i, x, z: z + z0, r, bud: bud ? { hp: 7, sq: 1 } : null, fix: false, up: true, load: 0, t: 0, y: 0, a: rand(6), ph: rand(6), kick: 0 })); this.R = { x0: -13, x1: 13, z0: -11, z1: 7.5 };
     this.reeds = [[-14.6, 6.6], [14.4, 7], [-14.8, -5.2], [14.7, -4.6], [-6.9, -11.6], [7, -11.8], [0.3, -11.9], [-12.8, 9.6], [12.6, 9.8]].map(([x, z]) => ({ x, z, s: rand(1, 1.45), a: rand(-0.6, 0.6) }));
   }
-  start() { const { G } = this; Object.assign(G.stat, { sunk: 0, hops: 0, buds: 0 }); G.view.mood('day', 0.01); G.hud.say('劈开四朵大花苞。荷叶站久了会沉', 4.5); this.boss = G.boss = new Chief(G, { r: 1.9, hp: 150, X: 0, Z: -30, y: 20 }); this.boss.hurt = (n, big) => { G.audio.play('voice', { k: 'frog', do: big ? 'cut' : 'poke' }); if (this.boss.hp <= 0) this.finale(); else if (this.boss.hp < 75 && !this.boss.phase) { this.boss.phase = 1; G.audio.play('boss_growl', { i: 3 }); G.hud.say('它急了，会连着跳', 2.2); } }; }
+  start() { const { G } = this; Object.assign(G.stat, { sunk: 0, hops: 0, buds: 0 }); G.view.mood('day', 0.01); G.hud.say('劈开四朵大花苞。荷叶站久了会沉', 4.5); this.boss = G.boss = new Chief(G, { r: 1.9, hp: 230, X: 0, Z: -30, y: 20 }); this.boss.hurt = (n, big) => { G.audio.play('voice', { k: 'frog', do: big ? 'cut' : 'poke' }); if (this.boss.hp <= 0) this.finale(); else if (this.boss.hp < 115 && !this.boss.phase) { this.boss.phase = 1; G.audio.play('boss_growl', { i: 3 }); G.hud.say('它急了，会连着跳', 2.2); } }; }
+  // ———— 舌头剑 ————
+  /** 面前那片叶子上蹲着一只蛙，斩它一下（或者等它憋不住），它一口舔上来，剑就成了舌头：甩出去老长，粘着谁就把谁拽到跟前 */
+  lick(dt) {
+    const { G } = this, H = G.hero, F = G.foes; if (this.gave) { if (this.gave > 0 && (this.gave -= dt) <= 0) { this.gave = -1; H.wear('tongue'); this.grade(); G.audio.play('grow'); G.audio.play('plop', { n: 3 }); G.view.zoomPunch(0.05); G.fx.text(H.x, 3, H.z, '剑变成舌头了', { color: '#ffb0c4', size: 26, life: 1.4 }); G.hud.say('远远地<b>斩</b>，粘住了拽过来', 3.6); } return; }
+    if (!this.giver) { const p = this.pads[1]; this.giver = F.add('frog', p.x, p.z - 0.4, { st: 'go', y: 0, calm: 1 }); this.giver.a = 0; return; }
+    const f = this.giver; f.wait = max(f.wait, 1); if (F.L.includes(f) && f.hp >= f.top && this.t < 8 && !H.pax.length) return; const x = f.x, z = f.z, tx = H.x + sin(H.B.a) * H.len, tz = H.z + cos(H.B.a) * H.len, T = 0.3; G.audio.play('voice', { k: 'frog', do: 'use' }); G.slow(0.4, 0.35); for (let i = 0; i < 24; i++) G.fx.parts.add({ x, y: 1, z, vx: (tx - x) / T + rand(-1, 1), vz: (tz - z) / T + rand(-1, 1), vy: 3, g: 20, drag: 0, size: rand(0.3, 0.55), life: T, t: -i * 0.006, r: 1, gg: rand(0.45, 0.7), b: 0.68, a: 1, shape: SH.puff, rot: 0, spin: 0 }); this.gave = 0.32;
+  }
+  /** 每开一朵花，舌头长一截、甩得更远 */
+  grade() { const H = this.G.hero, n = min(4, this.opened); if (H.form !== 'tongue') return; H.fe.shoot = [2, 2.7, 3.4, 4.2, 4.6][n]; H.blade.cs = 1 + n * 0.12; }
+  /** 拽过来落在哪儿：你脚下这片叶子上，剑前头；前头是水就挨着往两边放，不往人身上砸 */
+  haul(f, i) { const { G } = this, H = G.hero, p = this.on(H.x, H.z), a = H.sw?.d ?? H.a, sg = i % 2 ? -1 : 1; let b = null, bv = -1e9; for (const q of [0, 0.35, -0.35, 0.75, -0.75, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, PI]) for (const r of [2.3, 1.75, 1.35]) { const x = H.x + sin(a + q) * r, z = H.z + cos(a + q) * r; if (p && hypot(x - p.x, z - p.z) > p.r - 0.45) continue; const v = r * 0.5 - abs(q) + (q * sg > 0 && i ? 0.5 : 0); if (v > bv) { bv = v; b = [x, z]; } } return b ?? (p ? [p.x, p.z] : [H.x + sin(a) * 1.9, H.z + cos(a) * 1.9]); }
   leave() { const { G } = this; G.world.pads = null; G.hero.fly = false; }
-  retry() { const { G } = this, b = this.boss, on = b.on; for (const p of this.pads) { p.up = true; p.load = 0; p.y = 0; } this.hop = null; G.hero.fly = false; this.next = 1; if (on) { b.hp = max(b.hp, b.phase ? 74 : 150); b.st = 'sit'; b.t = 0; b.y = 0; b.X = 0; b.Z = -4.2; } }
+  retry() { const { G } = this, b = this.boss, on = b.on; for (const p of this.pads) { p.up = true; p.load = 0; p.y = 0; } this.hop = null; G.hero.fly = false; this.next = 1; if (on) { b.hp = max(b.hp, b.phase ? 114 : 230); b.st = 'sit'; b.t = 0; b.y = 0; b.X = 0; b.Z = -4.2; } }
   put() { const H = this.G.hero, f = this.pads.find((p) => p.fix); H.x = f ? f.x : 0; H.z = f ? f.z : this.I.Z(13); H.ox = H.x; H.oz = H.z; H.a = H.B.a = PI; }
   on(x, z, m = 0) { return this.pads.find((p) => p.up && hypot(x - p.x, z - p.z) < p.r - m) ?? null; }
   // ———— 花苞 ————
@@ -39,7 +50,7 @@ export class Pond {
     const s = this.G.hero.sw ?? (this.uw ??= {}); for (const p of this.pads) { const b = p.bud; if (!b || !p.up || (s.bud ??= new Set()).has(p)) continue; const d = hypot(p.x - hx, p.z - hz); if (d - 0.7 > len) continue; const pad = atan2(0.8, max(d, 0.4)); let t = atan2(p.x - hx, p.z - hz); while (t < a0 - pad) t += PI * 2; if (t > a1 + pad) continue; s.bud.add(p); b.hp -= this.G.hero.co ? 2 : 1; b.sq = 0.7; const { G } = this; G.fx.hit(p.x, 1, p.z, t, 0xffc0dc, 2); G.audio.play('cutsoft'); G.hold(0.04); G.fx.leaves(p.x, 1.2, p.z, 4, [0xff8fb8, 0xffc8dc, 0xffffff]); if (b.hp <= 0) this.bloom(p); }
   }
   bloom(p) {
-    const { G } = this; p.bud = null; p.fix = true; p.up = true; p.load = 0; p.born = 0; this.opened++; G.stat.buds = this.opened; G.audio.play('pick'); G.audio.play('winbig', { v: 0.5 }); G.audio.play('hero_yay'); G.slow(0.4, 0.3); G.view.shake(0.4); G.fx.ring(p.x, p.z, 5, { color: 0xffb0d0, life: 0.6 }); G.fx.leaves(p.x, 1.4, p.z, 26, [0xff8fb8, 0xffc8dc, 0xffffff, 0xffe27a]); G.fx.stars(p.x, 2, p.z, 12, 0xffe27a); G.foes.blast(p.x, p.z, 4.5, 0, { flat: true }); for (let i = 0; i < 2; i++) G.foes.drops.push({ x: p.x + rand(-1, 1), z: p.z + rand(-1, 1), y: 1, vy: 7, t: 0 }); G.hero.gain(7);
+    const { G } = this; p.bud = null; p.fix = true; p.up = true; p.load = 0; p.born = 0; this.opened++; G.stat.buds = this.opened; G.audio.play('pick'); G.audio.play('winbig', { v: 0.5 }); G.audio.play('hero_yay'); G.slow(0.4, 0.3); G.view.shake(0.4); G.fx.ring(p.x, p.z, 5, { color: 0xffb0d0, life: 0.6 }); G.fx.leaves(p.x, 1.4, p.z, 26, [0xff8fb8, 0xffc8dc, 0xffffff, 0xffe27a]); G.fx.stars(p.x, 2, p.z, 12, 0xffe27a); G.foes.blast(p.x, p.z, 4.5, 0, { flat: true }); for (let i = 0; i < 2; i++) G.foes.drops.push({ x: p.x + rand(-1, 1), z: p.z + rand(-1, 1), y: 1, vy: 7, t: 0 }); G.hero.gain(7); this.grade();
     G.fx.text(p.x, 3.4, p.z, this.opened < 4 ? `开了 ${this.opened} 朵` : '全开了', { color: '#ffd0e4', size: 28, life: 1.3 }); if (this.opened === 4) this.arrive();
   }
   arrive() { const { G } = this, b = this.boss; for (const f of [...G.foes.L]) if (f.st !== 'spawn') G.foes.blast(f.x, f.z, 0.5, 1, { flat: true }); b.on = true; b.st = 'fall'; b.t = 0; b.X = 0; b.Z = -4.2; b.y = 26; b.k = 0; G.audio.music('boss'); G.audio.play('boss_growl', { i: 2 }); G.view.mood('gold', 6); G.fx.warn('circle', b.X, b.Z, { r: 3.3, life: 1.2 }); G.hud.say('蛙大王下来了，它砸哪片，哪片就沉', 3.4); }
@@ -50,8 +61,8 @@ export class Pond {
   fall() { const { G } = this, H = G.hero, x = H.x, z = H.z; this.splash(x, z, 1.3); H.ox = undefined; G.world.clamp(H, 0.5); H.inv = 0; H.hit(atan2(H.x - x, H.z - z), null); H.vx = H.vz = 0; G.stat.sunk++; H.y = 1.2; G.game.see?.(); }
   // ———— 每帧 ————
   update(dt) {
-    const { G } = this, H = G.hero, F = G.foes, b = this.boss, n = this.opened; F.max = b.on ? 1 : 1 + n; const want = b.on ? 4 + b.phase * 2 : 6 + n;
-    if (F.alive < want && (this.next -= dt) <= 0) { this.next = b.on ? 1.5 : 0.8; const c = {}; for (const f of F.L) c[f.k] = (c[f.k] ?? 0) + 1; const k = (c.frog ?? 0) < 1 + (n > 1 && !b.on ? 1 : 0) && Math.random() < 0.5 ? 'frog' : n > 2 && !c.fire && !b.on && Math.random() < 0.3 ? 'fire' : 'jelly'; for (let i = 0; i < (k === 'jelly' ? 2 : 1); i++) { const p = pick(this.pads.filter((p) => p.up && hypot(p.x - H.x, p.z - H.z) < 13 && !(p === this.on(H.x, H.z) && k !== 'jelly'))); if (p) { const a = rand(6), r = rand(p.bud ? 1.2 : 0, p.r - 0.8); F.add(k, p.x + sin(a) * r, p.z + cos(a) * r, { y: rand(8, 11), hard: 1 + n * 0.1 }); } } }
+    const { G } = this, H = G.hero, F = G.foes, b = this.boss, n = this.opened; this.lick(dt); F.max = b.on ? 1 : 1 + n; const want = b.on ? 5 + b.phase * 2 : 7 + n * 2;
+    if (F.alive < want && (this.next -= dt) <= 0) { this.next = b.on ? 1.5 : 0.8; const c = {}; for (const f of F.L) c[f.k] = (c[f.k] ?? 0) + 1; const k = (c.frog ?? 0) < 1 + (n > 1 && !b.on ? 1 : 0) && Math.random() < 0.5 ? 'frog' : n > 2 && !c.fire && !b.on && Math.random() < 0.3 ? 'fire' : 'jelly'; for (let i = 0; i < (k === 'jelly' ? 2 : 1); i++) { const p = pick(this.pads.filter((p) => p.up && hypot(p.x - H.x, p.z - H.z) < 13 && !(p === this.on(H.x, H.z) && k !== 'jelly'))); if (p) { const a = rand(6), r = rand(p.bud ? 1.2 : 0, p.r - 0.8); F.add(k, p.x + sin(a) * r, p.z + cos(a) * r, { y: rand(8, 11), hard: 1.1 + n * 0.14 }); } } }
     if (b.on) this.king(dt);
   }
   king(dt) {
@@ -83,7 +94,7 @@ export class Pond {
   cam(asp, tan) { const H = this.G.hero, D = asp < 1 ? max(40, 15 / (2 * tan * asp)) : 36 + H.len * 0.6, b = this.boss?.on ? 0.25 : 0; return { x: clamp(H.x, -8, 8) * (1 - b) + (b ? clamp(this.boss.X, -8, 8) * b : 0), z: clamp(H.z - 1.2, -8, 6) * (1 - b) + (b ? clamp(this.boss.Z, -8, 6) * b : 0), D: this.boss?.on ? D * 1.08 : D, k: 4 }; }
   meter() { const b = this.boss; return b?.on ? { k: b.hp / b.max, n: '蛙大王', img: 'frog', red: true, coin: `${this.opened}/4`, ci: 'lotus' } : { k: this.opened / 4, n: '劈开花苞', img: 'lotus', coin: `${this.opened}/4`, ci: 'lotus' }; }
   goal() { return ''; }
-  target() { const H = this.G.hero; let b = null, bd = 9; for (const p of this.pads) if (p.bud) { const d = hypot(p.x - H.x, p.z - H.z); if (d < bd) { bd = d; b = p; } } return b ? { x: b.x, y: 3.2, z: b.z, k: b.bud.hp / 4, gate: true, html: '花苞：<b>斩</b>开它' } : null; }
+  target() { const H = this.G.hero; let b = null, bd = 9; for (const p of this.pads) if (p.bud) { const d = hypot(p.x - H.x, p.z - H.z); if (d < bd) { bd = d; b = p; } } return b ? { x: b.x, y: 3.2, z: b.z, k: b.bud.hp / 7, gate: true, html: '花苞：<b>斩</b>开它' } : null; }
   face(H, R) { for (const p of this.pads) if (p.bud && hypot(p.x - H.x, p.z - H.z) < R + 0.8) return atan2(p.x - H.x, p.z - H.z); return null; }
   m(x, y, z, s, a = 0, sq = 1, rx = 0, rz = 0) { return M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, a, rz)), S.set(s * (1.5 - sq * 0.5), s * sq, s * (1.5 - sq * 0.5))); }
   draw() {

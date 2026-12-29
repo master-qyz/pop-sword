@@ -6,6 +6,7 @@ import { clamp, damp, rand, ease, smooth, pick } from '../../engine/util.js';
 import { SH } from '../../engine/fx.js';
 import { TINT, MID } from '../../models.js';
 import { KIND } from '../foes.js';
+import { COOK } from '../hero.js';
 const { sin, cos, hypot, atan2, PI, min, max, abs, floor } = Math, M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const MAP = { biome: 'meadow', mood: 'day', id: 0, rows: [
   '  .............  ',
@@ -28,16 +29,33 @@ const MENU = [
 ];
 const FEAST = [{ jelly: 4, boar: 1 }, { jelly: 3, boar: 1, frog: 1 }, { jelly: 3, boar: 1, frog: 1, fire: 1 }], SEAT = [2.6, -2.6, 7.8, -7.8], CN = '零一二三四', add = (a, b) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; return a; }, size = (n) => Object.values(n).reduce((a, b) => a + b, 0), fits = (n, h) => { for (const k in n) if ((h[k] ?? 0) < n[k]) return false; return true; };
 
+/** 炭火三档，剑烧成什么颜色：[刃, 剑身, 血槽, 光] */
+const HOT = [[0xffe0a0, 0xff9a5a, 0xff5a2a, 0xff8a3a], [0xfff2b0, 0xffb03a, 0xff7a1a, 0xffb040], [0xffffff, 0xfff0b0, 0xffc23a, 0xffe07a]];
+
 export class Grill {
-  constructor(G) { this.G = G; this.swap = true; this.stingy = 15; this.grown = 3; this.song = 'desert'; this.dead = '客人都气跑了，或者被怪掀了摊子。再开一回张。'; this.L = []; this.fly = []; this.coins = []; this.t = 0; this.n = 0; this.gap = 0.6; this.feast = -1; this.plates = []; this.shy = 0; }
-  load() { const I = (this.I = this.G.world.stage(MAP, 1)); this.zc = I.Z(1) - 0.1; this.zs = I.Z(0) - 0.1; this.R = { x0: I.X(1), x1: I.X(15), z0: I.Z(2), z1: I.Z(8) }; this.frame = { x0: I.X(1) - C * 0.3, x1: I.X(15) + C * 0.3, z0: this.zs - 0.6, z1: I.Z(9) + C * 0.35, tall: [[-6, 3.2, this.zs], [6, 3.2, this.zs]] }; }
+  constructor(G) { this.G = G; this.swap = true; this.stingy = 15; this.grown = 3; this.song = 'desert'; this.dead = '客人都气跑了，或者被怪掀了摊子。再开一回张。'; this.L = []; this.fly = []; this.coins = []; this.t = 0; this.n = 0; this.gap = 0.6; this.feast = -1; this.plates = []; this.shy = 0; this.heat = 0; this.lv = 1; }
+  load() { const I = (this.I = this.G.world.stage(MAP, 1)); this.zc = I.Z(1) - 0.1; this.zs = I.Z(0) - 0.1; this.R = { x0: I.X(1), x1: I.X(15), z0: I.Z(2), z1: I.Z(8) }; const zf = I.Z(5); this.pits = [-6.2, 6.2].map((x) => ({ x, z: zf, r: 1.5, k: 0 })); this.frame = { x0: I.X(1) - C * 0.3, x1: I.X(15) + C * 0.3, z0: this.zs - 0.6, z1: I.Z(9) + C * 0.35, tall: [[-6, 3.2, this.zs], [6, 3.2, this.zs]] }; }
   start() { const S0 = this.G.stat; Object.assign(S0, { coin: 0, fed: 0, multi: 0, lost: 0 }); this.G.view.mood('day', 0.01); this.G.hud.orders([]); this.G.hud.say('照客人头上的单子串怪，凑齐了<b>放</b>出去上菜', 5); }
   leave() { this.G.hud.orders([]); }
   put() { const H = this.G.hero; H.x = 0; H.z = this.I.Z(6); H.a = H.B.a = PI; }
+  // ———— 炭火、烧红的剑 ————
+  /** 剑往炭火里一伸就烧红：砍着冒烟，厚一点的怪也刺得穿，串在剑上的当场烤熟，熟的卖双份。上完菜剑就凉了，再去蹭 */
+  light(p) {
+    const { G } = this, H = G.hero, was = this.heat; this.heat = 1; p.k = 1; if (was > 0.8) return; if (H.form !== 'hot') H.wear('hot'); H.blade.flash = 1; G.audio.play('burn'); G.fx.blaze(p.x, 0.7, p.z, 1 + this.lv * 0.25); G.fx.burst(p.x, 0.6, p.z, { n: 14, colors: [0xffd23a, 0xff7a1f, 0xffffff], r: 0.8, speed: [1, 5], up: [4, 10], size: [0.08, 0.2], life: [0.4, 0.9], shape: SH.streak, g: 10 });
+    if (!this.told) { this.told = true; G.slow(0.35, 0.3); G.view.zoomPunch(0.05); G.fx.text(H.x, 3, H.z, '剑烧红了', { color: '#ffb040', size: 28, life: 1.4 }); G.hud.say('串上的怪当场烤熟，熟的卖双份', 4); } }
+  burning(dt) {
+    const { G } = this, H = G.hero, s = sin(H.B.a), c = cos(H.B.a), lv = this.lv, C1 = HOT[lv - 1], F = G.foes;
+    for (const p of this.pits) { p.k = max(0, p.k - dt * 2); if (!H.co && !H.dead) { const dx = p.x - H.x, dz = p.z - H.z, al = clamp(dx * s + dz * c, 0, H.len + 0.2), d = hypot(H.x + s * al - p.x, H.z + c * al - p.z); if (d < p.r * 0.85) this.light(p); } const out = (q, r) => { const dx = q.x - p.x, dz = q.z - p.z, d = hypot(dx, dz); if (d < r && d > 0.01) { q.x = p.x + dx / d * r; q.z = p.z + dz / d * r; } }; if (!H.st && !H.co) out(H, p.r + 0.3); for (const f of F.L) if (f.y < 0.6 && f.st !== 'air' && f.st !== 'spawn') out(f, p.r + f.K.r * 0.8); if (Math.random() < dt * (3 + lv * 4)) G.fx.burst(p.x, 0.45, p.z, { n: 1, colors: [0xff7a1f, 0xffd23a, 0xff5a1a], r: 0.7, speed: [0, 0.4], up: [1, 2.4 + lv], size: [0.4, 0.5 + lv * 0.25], life: [0.35, 0.65], shape: SH.fire, g: -2, drag: 1, grow: true }); }
+    if (H.form !== 'hot') return; if (!H.co) this.heat -= dt / (15 + lv * 3); H.blade.heat = { c: C1, k: clamp(this.heat * 2.2, 0, 1) }; F.soft = this.heat > 0.05 ? lv : 0;
+    if (H.sear && !H.co) { const p = H.pax.find((p) => !p.hot); if (p && (this.ck = (this.ck ?? 0) + dt) > 0.22) { this.ck = 0; p.hot = true; p.wob = 1; G.audio.play('burn', { v: 0.5 }); G.audio.play('blip', { n: 6 + H.pax.filter((q) => q.hot).length }); } }
+    if (this.heat > 0.3 && Math.random() < dt * 14) { const r = rand(0.5, 1) * H.len; G.fx.burst(H.x + s * r, H.B.y, H.z + c * r, { n: 1, colors: [0xffd23a, 0xff7a1f], r: 0.1, speed: [0.1, 0.8], up: [1, 3], size: [0.08, 0.16], life: [0.3, 0.6], shape: SH.streak, g: 4 }); }
+    if (this.heat <= 0 && !H.sw && !H.st) { this.heat = 0; H.wear(null); G.fx.burst(H.x + s * H.len * 0.6, 0.9, H.z + c * H.len * 0.6, { n: 6, color: 0xffffff, r: 0.6, speed: [0.2, 1], up: [1, 3], size: [0.4, 0.8], life: [0.5, 0.9], shape: SH.puff, g: -1, grow: true, a: 0.6 }); }
+  }
   /** 竖屏多留一截给单子；横着的手机把剑条挪到底下，上头全给客人 */
   pad(ph, h, t) { return ph ? { top: 226, low: t ? 246 : 90 } : h < 480 ? { top: 84, low: 64 } : { top: 178, low: 34 }; }
   meter() { const big = this.feast >= 0; return { k: big ? clamp(this.feast / 3, 0, 1) : this.G.stat.fed / MENU.length, n: big ? '大胃王' : `客人 ${min(MENU.length, this.G.stat.fed + (this.G.stat.lost ?? 0))}/${MENU.length}`, img: big ? 'bear' : 'cat', coin: this.G.stat.coin }; }
   goal(t) { if (this.G.stat.fed) return ''; return this.pick()?.length ? (t ? '凑齐了，点<b>放</b>上菜' : '凑齐了，按 E <b>放</b>出去上菜') : ''; }
+  target() { const p = this.told || this.t < 3 ? null : this.pits[1]; return p ? { x: p.x, y: 2.4, z: p.z, k: 1, html: '炭火：把剑伸进去' } : null; }
   /** 剑上现在有什么 */
   have() { const h = {}; for (const p of this.G.hero.pax) h[p.k] = (h[p.k] ?? 0) + 1; return h; }
   /** 这一串能同时喂饱哪几位：先求人多，再求快走的先吃 */
@@ -52,15 +70,15 @@ export class Grill {
     F.L.forEach((f) => F.drop(f)); for (const f of F.L) if (f.st === 'wind') { f.st = 'tired'; f.t = 0; f.rest = 0.8; }
     G.audio.play('hero_big'); G.audio.play('ready'); G.slow(0.4, 0.14); G.view.zoomPunch(0.08); H.a = 0; yield* H.wait(0.15, (k) => { B.tilt = -1.35 * ease.outBack(k); B.y = y0 + 0.6 * k; });
     // 每只归谁：先按单子分，多出来的算加菜，轮着给
-    let r = 0; const got = H.pax.map((p) => { let i = left.findIndex((q) => q[p.k] > 0); const ex = i < 0; if (ex) i = r++ % w.length; else left[i][p.k]--; w[i].due++; if (ex) w[i].ex++; return { p, c: w[i] }; });
-    const a = B.a = H.a = PI; G.audio.play('dash'); G.audio.play('hero_swing'); H.pax = []; G.hud.sword(); got.forEach(({ p, c }, i) => this.fly.push({ k: p.k, c, x0: p.wx ?? H.x, z0: p.wz ?? H.z, t: -i * 0.045, ph: rand(6) }));
+    let r = 0; const got = H.pax.map((p) => { let i = left.findIndex((q) => q[p.k] > 0); const ex = i < 0; if (ex) i = r++ % w.length; else left[i][p.k]--; w[i].due++; if (ex) w[i].ex++; if (p.hot) w[i].hot = (w[i].hot ?? 0) + 1; return { p, c: w[i] }; });
+    const a = B.a = H.a = PI; G.audio.play('dash'); G.audio.play('hero_swing'); H.pax = []; G.hud.sword(); got.forEach(({ p, c }, i) => this.fly.push({ k: p.k, hot: p.hot, c, x0: p.wx ?? H.x, z0: p.wz ?? H.z, t: -i * 0.045, ph: rand(6) }));
     yield* H.wait(0.1, (k) => { B.tilt = -1.35 + 1.5 * k; B.a = a; }); this.sizzle(w.length); const r1 = 5 + w.length * 1.5; G.fx.ring(H.x, H.z, r1, { color: 0xffb860, life: 0.45, width: 0.35 }); G.foes.blast(H.x, H.z, r1, -9, { fire: false }); G.view.shake(0.3 + w.length * 0.12);
-    if (w.length > 1) { G.fx.text(H.x, 3, H.z, `一串喂${w.length === 2 ? '两' : CN[w.length]}位`, { color: '#ffd84a', size: 26 + w.length * 5, life: 1.3 }); G.audio.play('hero_yay'); H.heal(1); } yield* H.wait(0.16, (k) => { B.tilt = 0.15 * (1 - k); B.y = y0; }); B.tilt = 0; B.y = y0; H.cd = 0; this.x = w.length; for (const c of w) c.x_ = w.length;
+    if (w.length > 1) { G.fx.text(H.x, 3, H.z, `一串喂${w.length === 2 ? '两' : CN[w.length]}位`, { color: '#ffd84a', size: 26 + w.length * 5, life: 1.3 }); G.audio.play('hero_yay'); H.heal(1); } yield* H.wait(0.16, (k) => { B.tilt = 0.15 * (1 - k); B.y = y0; }); B.tilt = 0; B.y = y0; H.cd = 0; this.heat = min(this.heat, 0.02); this.x = w.length; for (const c of w) c.x_ = w.length;
   }
   sizzle(n) { const { G } = this; G.audio.play('burn'); for (const x of [-5.2, 0, 5.2]) { G.fx.blaze(x, 1.25, this.zc, 0.7 + n * 0.12); } }
   feed(c) {
-    const { G } = this, S0 = G.stat, m = [0, 1, 1.5, 2, 3][c.x_ ?? 1] ?? 1, v = Math.round((size(c.need) * 5 + 4 + 8 * clamp(c.pat / c.top, 0, 1) + c.ex * 3) * m * (c.big ? 1.5 : 1)); S0.coin += v; c.st = 'eat'; c.t = 0; c.sq = 0.6; G.audio.play('bite'); G.audio.play('heal'); G.fx.text(c.x, 1.9 * c.s, this.zc, `+${v}`, { color: '#ffe01a', size: 24 + min(14, v / 5), life: 1.1 }); G.fx.stars(c.x, 2.4, this.zc, 8); for (let i = 0, k = min(12, Math.ceil(v / 5)); i < k; i++) this.coins.push({ x: c.x + rand(-0.8, 0.8), y: 1.8, z: this.zc + 0.6, vx: rand(-3, 3), vz: rand(1, 5), vy: rand(5, 9), t: -i * 0.03, a: rand(6) });
-    if (c.big) { this.feast++; if (this.feast < 3) { G.fx.text(c.x, 6, this.zc, ['', '再来一串', '还没饱，最后一串'][this.feast], { color: '#ffffff', size: 26, life: 1.4 }); } } else S0.fed++;
+    const { G } = this, S0 = G.stat, m = [0, 1, 1.5, 2, 3][c.x_ ?? 1] ?? 1, q = min(1, (c.hot ?? 0) / max(1, c.due)), v = Math.round((size(c.need) * 5 + 4 + 8 * clamp(c.pat / c.top, 0, 1) + c.ex * 3) * m * (c.big ? 1.5 : 1) * (1 + q)); if (q > 0.99) { S0.hot = (S0.hot ?? 0) + 1; c.yum = true; G.fx.burst(c.x, 1.6 * c.s, this.zc, { n: 8, colors: [0xff8fb0, 0xffc8d8], r: 0.6, speed: [1, 3], up: [3, 6], size: [0.3, 0.5], life: [0.6, 1], shape: SH.star, g: 4 }); } c.hot = 0; S0.coin += v; c.st = 'eat'; c.t = 0; c.sq = 0.6; G.audio.play('bite'); G.audio.play('heal'); G.fx.text(c.x, 1.9 * c.s, this.zc, `+${v}`, { color: '#ffe01a', size: 24 + min(14, v / 5), life: 1.1 }); G.fx.stars(c.x, 2.4, this.zc, 8); for (let i = 0, k = min(12, Math.ceil(v / 5)); i < k; i++) this.coins.push({ x: c.x + rand(-0.8, 0.8), y: 1.8, z: this.zc + 0.6, vx: rand(-3, 3), vz: rand(1, 5), vy: rand(5, 9), t: -i * 0.03, a: rand(6) });
+    if (c.big) { this.feast++; if (this.feast < 3) { G.fx.text(c.x, 6, this.zc, ['', '再来一串', '还没饱，最后一串'][this.feast], { color: '#ffffff', size: 26, life: 1.4 }); } } else S0.fed++; const lv = this.feast >= 0 ? 3 : S0.fed >= 9 ? 3 : S0.fed >= 4 ? 2 : 1; if (lv > this.lv) { this.lv = lv; for (const p of this.pits) { p.k = 1; G.fx.blaze(p.x, 0.7, p.z, 2); } G.audio.play('burn'); G.fx.text(0, 3, this.pits[0].z, lv === 3 ? '炭火烧到发白了' : '炭火更旺了', { color: '#ffb040', size: 26, life: 1.4 }); }
   }
   /** 等不及了：拍桌子走人，扣一颗心 */
   huff(c) { const { G } = this, H = G.hero; c.st = 'mad'; c.t = 0; G.stat.lost++; G.audio.play('deny'); G.audio.play('thud', { vol: 1 }); G.view.shake(0.4); G.fx.text(c.x, 3.6, this.zc, '不等了', { color: '#ffffff', size: 24, life: 1.2 }); if (c.big) { c.st = 'wait'; c.pat = c.top * 0.6; } H.hp--; G.hud.hurt(); G.audio.play('hurt'); if (H.hp <= 0 && !H.dead) { H.dead = true; H.co = null; G.game.fall(); } }
@@ -83,7 +101,7 @@ export class Grill {
   /** 大胃王催菜：拍桌子，盘子飞过来 */
   pound(c, dt) { const { G } = this, H = G.hero; c.pd = (c.pd ?? 3.5) - dt; if (c.pd > 0) return; c.pd = 4.6 - this.feast * 0.7; c.sq = 0.7; G.audio.play('boss_fist', { i: 0 }); G.view.shake(0.35); const n = 2 + this.feast; for (let i = 0; i < n; i++) { const a = rand(6), r = i ? rand(2, 5) : 0, x = clamp(H.x + H.vx * 0.3 + sin(a) * r, this.R.x0, this.R.x1), z = clamp(H.z + H.vz * 0.3 + cos(a) * r, this.R.z0 + 0.6, this.R.z1), T = 1.05 + i * 0.12; this.plates.push({ x0: c.x, z0: this.zc, x, z, t: 0, T, w: G.fx.warn('circle', x, z, { r: 1.7, life: T }) }); } }
   tick(dt) {
-    const { G } = this, H = G.hero; this.t += dt;
+    const { G } = this, H = G.hero; this.t += dt; this.burning(dt);
     for (const p of [...this.plates]) { p.t += dt; if (p.t < p.T) continue; this.plates.splice(this.plates.indexOf(p), 1); G.fx.burst(p.x, 0.3, p.z, { n: 12, colors: [0xffffff, 0xd8e6ff, 0xffb0a0], shape: SH.shard, speed: [3, 8], up: [3, 8], size: [0.1, 0.24], life: [0.4, 0.8], g: 20 }); G.fx.ring(p.x, p.z, 1.9, { color: 0xffffff, life: 0.3 }); G.audio.play('snap'); if (hypot(H.x - p.x, H.z - p.z) < 1.75) H.hit(atan2(H.x - p.x, H.z - p.z), null); G.foes.blast(p.x, p.z, 1.6, -9); }
     for (const f of [...this.fly]) { f.t += dt; if (f.t < 0.52) continue; this.fly.splice(this.fly.indexOf(f), 1); const c = f.c; c.got++; c.sq = 0.75; G.audio.play('plop', { n: c.got }); G.fx.burst(c.x, 1.15 * c.s, this.zc, { n: 5, color: TINT[f.k], speed: [2, 5], up: [2, 5], size: [0.08, 0.18] }); if (c.got >= c.due) this.feed(c); }
     for (const c of [...this.L]) {
@@ -111,8 +129,9 @@ export class Grill {
   draw() {
     const A = this.G.arch, put = (k, ...q) => A.get(k).dyn.push(this.m(...q), null, 0), t = this.t; for (let i = -5; i <= 5; i++) { if (i === -3 || i === 0 || i === 3) put('grill', i * 2.02, 0, this.zc, 1.45); else put('counter', i * 2.02, 0, this.zc, 1.02); }
     for (const [x, z] of [[-12.1, this.zc], [12.1, this.zc], [-11.9, this.I.Z(7)], [11.9, this.I.Z(7)]]) put('lantern', x, 0, z, 1.7, 0, 1 + sin(t * 1.4 + x) * 0.02);
+    for (const p of this.pits) { A.get('coals').dyn.push(this.m(p.x, 0, p.z, 1.3, 0.3), null, 0.06 * this.lv + p.k * 0.4 + 0.05 * sin(t * 5 + p.x)); this.G.view.lights.push({ x: p.x, y: 1.2, z: p.z, color: 0xff8a38, r: 5 + this.lv, k: 0.35 + this.lv * 0.12 }); }
     for (const c of this.L) A.get(c.k).dyn.push(this.m(c.x, c.y, c.z, c.s, c.a, c.sq + sin(t * 3 + c.id) * 0.02), null, c.st === 'wait' && c.pat / c.top < 0.25 ? 0.12 + 0.12 * sin(t * 14) : 0);
-    for (const f of this.fly) { if (f.t < 0) { A.get(f.k).dyn.push(this.m(f.x0, 1.4 - 0.4 * MID[f.k], f.z0, KIND[f.k].s * 0.6, f.ph), null, 0); continue; } const k = f.t / 0.52, y1 = 0.8 * f.c.s; A.get(f.k).dyn.push(this.m(f.x0 + (f.c.x - f.x0) * k, 1.4 + (y1 - 1.4) * k + sin(k * PI) * 3.4, f.z0 + (f.c.z + 0.5 - f.z0) * k, KIND[f.k].s * (0.62 - 0.25 * k * k), f.ph + k * 9, 1, k * 12), null, k > 0.45 ? 0.25 : 0); }
+    for (const f of this.fly) { if (f.t < 0) { A.get(f.k).dyn.push(this.m(f.x0, 1.4 - 0.4 * MID[f.k], f.z0, KIND[f.k].s * 0.6, f.ph), null, 0, f.hot ? COOK[f.k] : undefined); continue; } const k = f.t / 0.52, y1 = 0.8 * f.c.s; A.get(f.k).dyn.push(this.m(f.x0 + (f.c.x - f.x0) * k, 1.4 + (y1 - 1.4) * k + sin(k * PI) * 3.4, f.z0 + (f.c.z + 0.5 - f.z0) * k, KIND[f.k].s * (0.62 - 0.25 * k * k), f.ph + k * 9, 1, k * 12), null, k > 0.45 ? 0.25 : 0, f.hot ? COOK[f.k] : undefined); }
     for (const q of this.coins) if (q.t >= 0) put('coin', q.x, q.y - 0.3, q.z, 0.72, q.a + t * 7);
     for (const p of this.plates) { const k = p.t / p.T; put('coin', p.x0 + (p.x - p.x0) * k, 1.5 * (1 - k) + sin(k * PI) * 6, p.z0 + (p.z - p.z0) * k, 1.5, t * 9, 1, 1.4); }
   }

@@ -43,7 +43,7 @@ export class Run {
   wall() {}
   /** 一刀扫过去，够得着的树和雪人全倒 */
   slash(hx, hz, a0, a1, len) {
-    let n = 0; const s = this.G.hero.sw; for (const o of [...this.ob]) { if (o.k === 'stone' || o.k === 'pass' || o.k === 'ramp') continue; const d = hypot(o.x - hx, o.z - hz); if (d - o.r > len + 0.35) continue; let q = atan2(o.x - hx, o.z - hz); const pad = atan2(o.r, max(d, 0.4)); while (q < a0 - pad) q += PI * 2; if (q > a1 + pad) continue; this.break_(o, q); n++; }
+    let n = 0; const s = this.G.hero.sw; for (const o of [...this.ob]) { if ((o.k === 'stone' && !this.crush) || o.k === 'pass' || o.k === 'ramp') continue; const d = hypot(o.x - hx, o.z - hz); if (d - o.r > len + 0.35) continue; let q = atan2(o.x - hx, o.z - hz); const pad = atan2(o.r, max(d, 0.4)); while (q < a0 - pad) q += PI * 2; if (q > a1 + pad) continue; this.break_(o, q, !!this.crush); n++; }
     if (n) { const { G } = this; G.view.shake(0.08 + min(0.25, n * 0.05)); G.hold(0.02); if (s) { s.wood = (s.wood ?? 0) + n; if (s.wood >= 4 && !s.said) { s.said = true; G.fx.text(hx, 3, hz, '砍出一条路', { color: '#ffd84a', size: 26, life: 0.9 }); G.audio.play('hero_yay'); } } }
   }
   break_(o, dir, hard = false, bump = false) {

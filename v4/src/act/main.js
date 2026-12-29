@@ -13,6 +13,7 @@ import { World, C } from './world.js';
 import { ZONES, GROWN } from './level.js';
 import { LEVELS, FULL } from './lv/index.js';
 import { props } from './lv/props.js';
+import { Hammer } from './lv/hammer.js';
 import { Foes, KIND } from './foes.js';
 import { Hero, metres, CD } from './hero.js';
 import { Guard as Boss } from './boss.js';
@@ -41,8 +42,8 @@ const game = G.game = {
   state: 'title', lv: FULL, mode: null, quiet: true, zone: 0, wave: -1, next: 0, card: true, told: new Set(), seq: null, bossIn: false,
   // ———— 一局 ————
   begin(from = 0, lv = FULL) {
-    this.lv = lv; this.mode?.leave?.(); this.mode = null; this.look = 0; H.board = false; H.wear(null); this.q = []; G.hs = G.st = 0; hud.mash(false); hud.tipT = 0.01;
-    F.clear(); G.debris.clear?.(); G.fx.clear(); if (lv.mode) { this.mode = new lv.mode(G); this.mode.load(); } else W.load(from); document.documentElement.dataset.lv = lv.id; this.told = new Set(); G.stat = { time: 0, max: 0, stab: 0, cut: 0, ult: 0, ults: 0, skewer: 0, hurt: 0 }; H.reset(this.mode ? this.mode.grown ?? 0 : GROWN[from] ?? 0); this.zone = from; this.wave = -1; this.next = 0; this.bossIn = false; this.quiet = false; this.seq = null; this.done = new Set(); G.play.swing = null; this.put(); this.see(); this.state = 'play'; this.card = false; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? 'meadow'); save.data.runs++; save.put(); this.cam(0, true); if (this.mode) this.mode.start?.(); else { if (from >= ZONES.length) this.meet(); view.mood('day', 0.01); }
+    this.lv = lv; this.mode?.leave?.(); this.mode = null; this.aid = null; this.fell = false; this.look = 0; H.board = false; H.wear(null); this.q = []; G.hs = G.st = 0; hud.mash(false); hud.tipT = 0.01;
+    F.clear(); G.debris.clear?.(); G.fx.clear(); if (lv.mode) { this.mode = new lv.mode(G); this.mode.load(); } else W.load(from); document.documentElement.dataset.lv = lv.id; this.told = new Set(); G.stat = { time: 0, max: 0, stab: 0, cut: 0, ult: 0, ults: 0, skewer: 0, hurt: 0 }; H.reset(this.mode ? this.mode.grown ?? 0 : GROWN[from] ?? 0); this.zone = from; this.wave = -1; this.next = 0; this.bossIn = false; this.quiet = false; this.seq = null; this.done = new Set(); G.play.swing = null; this.put(); this.see(); this.state = 'play'; this.card = false; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? 'meadow'); save.data.runs++; save.put(); this.cam(0, true); if (this.mode) this.mode.start?.(); else { if (from >= ZONES.length) this.meet(); if (lv.to === undefined) this.aid = new Hammer(G, from); view.mood('day', 0.01); }
   },
   play(id) { const l = LEVELS.find((q) => q.id === id && !q.soon); if (l) { G.full.again(); this.begin(l.from ?? 0, l); } },
   /** 选关。从标题进来后头照样动，打到一半进来就停着 */
@@ -60,21 +61,21 @@ const game = G.game = {
     if (a === 'map') { this.map(); return; } if (a === 'home') { if (this.state === 'title') hud.title(save.data.lv, LEVELS); else hud.map(LEVELS, save.data.lv); return; } if (a.startsWith('lv:')) { this.play(a.slice(3)); return; } if (a === 'next') { const l = this.next_(this.lv.id); if (l) this.play(l.id); else this.map(); return; }
     if (a === 'resume') { this.state = 'play'; this.card = false; hud.shut(); G.audio.duck(false); G.full.again(); } else if (a === 'again') { G.full.again(); this.begin(this.lv.from ?? 0, this.lv); } else if (a === 'retry') this.retry(); else if (a === 'music' || a === 'sfx') { s[a] = s[a] ? 0 : a === 'music' ? 0.7 : 0.9; save.put(); G.audio.setVolumes(); hud.pause('', s); }
   },
-  retry() { if (this.mode && !this.mode.retry) { this.begin(0, this.lv); return; } const g = H.grown; this.look = 0; G.hs = G.st = 0; F.clear(); G.fx.clear(); if (G.boss && this.bossIn) G.boss.again(); H.reset(g); this.wave = -1; this.next = 0; this.mode?.retry(); this.put(); this.state = 'play'; this.card = false; this.quiet = false; this.seq = null; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? (this.bossIn ? 'boss' : 'meadow')); this.cam(0, true); },
-  fall() { G.slow(0.25, 0.9); G.audio.play('death'); G.audio.play('snap'); H.sw = H.st = null; this.seq = (function* () { let t = 0; while (t < 1.1) { t += yield; H.lie = min(1, t * 2.4); } G.audio.duck(true); game.state = 'dead'; game.card = true; G.inp.reset(); hud.dead(game.mode?.dead); })(); },
+  retry() { if (this.mode && !this.mode.retry) { this.begin(0, this.lv); return; } const g = H.grown; this.fell = false; this.look = 0; G.hs = G.st = 0; F.clear(); G.fx.clear(); if (G.boss && this.bossIn) G.boss.again(); H.reset(g); this.wave = -1; this.next = 0; this.mode?.retry(); this.put(); this.state = 'play'; this.card = false; this.quiet = false; this.seq = null; hud.shut(); hud.hearts(); hud.sword(); G.audio.duck(false); G.audio.music(this.mode?.song ?? (this.bossIn ? 'boss' : 'meadow')); this.cam(0, true); },
+  fall() { if (this.fell) return; this.fell = true; H.B.tilt = 0; G.slow(0.25, 0.9); G.audio.play('death'); G.audio.play('snap'); H.sw = H.st = null; this.seq = (function* () { let t = 0; while (t < 1.1) { t += yield; H.lie = min(1, t * 2.4); } G.audio.duck(true); game.state = 'dead'; game.card = true; G.inp.reset(); hud.dead(game.mode?.dead); })(); },
   // ———— 提示：头一回碰上才说一句 ————
   tell(k) { if ((k === 'full' && this.zone < 3) || (k === 'dizzy' && !this.done?.has('skewer'))) return; if (this.told.has(k) || !TIPS[k] || this.mode?.mute?.has(k)) return; this.told.add(k); this.q ??= []; this.q.push(TIPS[k]); },
   did(k) { this.done?.add(k); },
   /** 底下那行"现在该干嘛"，只在头一段和关口出现 */
   goal() {
-    if (this.quiet || this.state !== 'play' || H.co) return ''; const t = G.inp.mode === 'touch'; if (this.mode) return this.mode.goal?.(t) ?? ''; const w = this.wallNow(); if (this.zone === 0 && !this.done.has('skewer')) return F.L.some((f) => F.ripe(f)) ? (t ? '血条金了，点<b>刺</b>，一剑刺穿' : '血条金了，按空格<b>刺</b>穿它') : t ? '按住<b>斩</b>，先砍两下' : '按住左键<b>斩</b>，先砍两下'; if (this.bossIn && G.boss?.awake) return ''; if (w && !F.alive && H.m >= w.need) return '剑够长了，<b>斩</b>开它'; if (w && H.full && H.m < w.need) return '剑串满了，<b>放</b>出去，再接着串'; if (this.zone === 3 && F.L.some((f) => f.calm === 2)) return '排成一队了，对着<b>刺</b>过去'; if (this.zone === 4 && !W.gate.open && this.wave >= 1) return H.pax.length ? '到石门跟前<b>放大招</b>，轰开它' : '串上怪，拿去轰石门'; return '';
+    if (this.quiet || this.state !== 'play' || H.co) return ''; const t = G.inp.mode === 'touch'; if (this.mode) return this.mode.goal?.(t) ?? ''; const w = this.wallNow(); if (this.zone === 0 && !this.done.has('skewer')) return F.L.some((f) => F.ripe(f)) ? (t ? '血条金了，点<b>刺</b>，一剑刺穿' : '血条金了，按空格<b>刺</b>穿它') : t ? '按住<b>斩</b>，先砍两下' : '按住左键<b>斩</b>，先砍两下'; if (this.bossIn && G.boss?.awake) return ''; if (w && !F.alive && H.m >= w.need) return '剑够长了，<b>斩</b>开它'; if (w && H.full && H.m < w.need) return '剑串满了，<b>放</b>出去，再接着串'; if (this.zone === 3 && F.L.some((f) => f.calm === 2)) return '排成一队了，对着<b>刺</b>过去'; if (this.zone === 4 && !W.gate.open && this.wave >= 1) return H.form === 'hammer' ? (H.pax.length ? '到石门跟前<b>斩</b>三下，或者<b>放</b>大招' : '到石门跟前<b>斩</b>三下，第三锤最重') : H.pax.length ? '到石门跟前<b>放大招</b>，轰开它' : '串上怪，拿去轰石门'; return '';
   },
   wallNow() { return W.walls.find((w) => !w.open && w.zone === this.zone); },
   /** 这会儿要对付的障碍，画块牌子 */
   target() {
     if (this.mode) return this.mode.target?.() ?? null;
     const w = this.wallNow(); if (w) { const m = H.m; return { x: 0, y: 2.6, z: w.z, k: m / w.need, html: m >= w.need ? '够长了，斩开' : `剑长 <b>${m.toFixed(1)}</b> / ${w.need} 米` }; }
-    const g = W.gate; if (this.zone === 4 && !g.open && H.z < W.path.Z(ZONES[4].rows[1]) + 2) return { x: g.x, y: 3.6, z: g.z, k: g.hp / g.max, gate: true, html: '石门：用大招轰' }; return null;
+    const g = W.gate; if (this.zone === 4 && !g.open && H.z < W.path.Z(ZONES[4].rows[1]) + 2) return { x: g.x, y: 3.6, z: g.z, k: g.hp / g.max, gate: true, html: H.form === 'hammer' ? '石门：拿大锤砸' : '石门：用大招轰' }; return null;
   },
   opened(w) { if (w.zone === this.zone) { this.zone++; this.wave = -1; this.next = 0.2; if (this.zone === this.lv.to) this.cheer(); } },
   /** 过关了：怪一起化掉，剑举起来亮个相，再出结算 */
@@ -83,7 +84,7 @@ const game = G.game = {
   spawn(w, R) { let n = 0; for (const k of ['boar', 'frog', 'fire', 'jelly']) for (let i = 0; i < (w[k] ?? 0); i++) { const p = W.spot(R, k === 'jelly' ? 3.6 : 6); F.add(k, p.x, p.z, { y: rand(8, 11) + n * 0.7, hard: R.hard, calm: w.calm && k === 'jelly' }); n++; } if (n > 4) G.audio.play('raise', { v: 0.5 }); },
   // ———— 每帧 ————
   update(dt) {
-    if (this.seq) { const r = this.seq.next(dt); if (r.done) this.seq = null; } if (this.state !== 'play') return; if (!this.quiet) G.stat.time += dt; if (this.q?.length && hud.tipT <= 0 && !H.co) hud.say(this.q.shift(), 2.8); if (this.quiet) return; if (this.mode) { this.mode.update(dt); return; }
+    if (this.seq) { const r = this.seq.next(dt); if (r.done) this.seq = null; } if (this.state !== 'play') return; if (!this.quiet) G.stat.time += dt; if (this.q?.length && hud.tipT <= 0 && !H.co) hud.say(this.q.shift(), 2.8); if (this.quiet) return; if (this.mode) { this.mode.update(dt); return; } this.aid?.update(dt);
     if (!this.bossIn && this.zone < ZONES.length) { const Z = ZONES[this.zone], R = W.zoneRect(this.zone); R.hard = Z.hard; F.max = Z.atk;
       if (this.wave < 0) { if (H.z < R.z1 + (this.zone ? 1.2 : 9)) { this.wave = 0; if (Z.line) { const n = Z.line, I = W.path; for (let i = 0; i < n; i++) F.add('jelly', 0, I.Z(Z.rows[1]) - 2.6 - i * 1.02, { y: 7 + i * 0.8, calm: 2, more: { hp: 4 } }); } else { this.next = 0; this.spawn(Z.waves[0], R); } } }
       else if (Z.line) { if (H.z < W.path.Z(Z.rows[0]) + 0.6) { this.zone++; this.wave = -1; } }
@@ -131,7 +132,7 @@ G.tick = (dt) => {
   A.begin(); if (k > 0) { game.update(d); if (game.state !== 'title') H.update(d, inp); F.update(d); G.boss?.update(d); W.update(d); game.mode?.tick(d); }
   // 现在刺下去会串上谁：点亮；地上那条道跟着
   const q = game.state === 'play' && !game.quiet ? H.preview(inp) : null, on = q && (q.hit.size > 0 || inp.pull !== null); G.aimHit = !!q?.hit.size; lane.visible = !!on; if (on) { const len = min(H.len + 4.4, max(3, (q.far ?? H.len) + 1.6)); lane.setMatrixAt(0, LM.compose(LP.set(H.x + sin(q.ang) * 0.5, 0.05, H.z + cos(q.ang) * 0.5), LQ.setFromAxisAngle(LY, q.ang), LS.set(1.7, 1, len))); lane.instanceMatrix.needsUpdate = true; lane.setColorAt(0, LC.set(q.hit.size > 2 ? 0xffe27a : 0xffffff)); lane.instanceColor.needsUpdate = true; }
-  if (game.state !== 'title') H.draw(d); else { H.g.visible = H.hl.visible = H.hr.visible = true; H.draw(d); } F.draw(d, q?.hit); game.mode?.draw(d); A.mark(); G.debris.update(d); A.end(); G.fx.update(d); game.cam(real); view.update(k ? real : 0); hud.goal(game.goal()); hud.frame(real); view.render(); G.fx.texts.draw(d);
+  if (game.state !== 'title') H.draw(d); else { H.g.visible = H.hl.visible = H.hr.visible = true; H.draw(d); } F.draw(d, q?.hit); game.mode?.draw(d); game.aid?.draw(d); A.mark(); G.debris.update(d); A.end(); G.fx.update(d); game.cam(real); view.update(k ? real : 0); hud.goal(game.goal()); hud.frame(real); view.render(); G.fx.texts.draw(d);
 };
 addEventListener('resize', () => game.cam(0));
 let last = performance.now(); const frame = (now) => { requestAnimationFrame(frame); const dt = min(0.05, (now - last) / 1000); last = now; if (!G.manual) G.tick(dt); }; requestAnimationFrame(frame); G.ready = true; G.KIND = KIND;
