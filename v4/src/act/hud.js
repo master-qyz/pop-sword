@@ -71,7 +71,7 @@ export class Hud {
   shut() { this.over.classList.remove('on'); }
   title(sv, L) {
     const how = [['斩', 'slash', '砍到血条变金'], ['刺', 'stab', '一剑刺穿，串上'], ['放', 'burst', '串着的一次全放']], n = Object.values(sv).reduce((a, q) => a + q.star, 0), all = L.filter((l) => !l.soon).length;
-    this.card('title', `<img class="logo" src="./assets/ui/logo.webp" alt="越斩越长" draggable="false"><div class="tbot"><div class="how3">${how.map(([t, i, s], n) => `<div class="hw sl">${mini(i, `k${n + 1}`)}<p><b>${t}</b>${s}</p></div>`).join('')}</div><div class="row2">${btn('开打', { kind: 'go', icon: 'play', cls: 'xl', a: 'start' })}${btn('选关', { icon: 'map', a: 'map', cls: 'md' })}</div><p class="best sl">${n ? `拿了 ${n} 颗星，一共 ${all * 3} 颗` : `现在有 ${all} 关，每关玩法都不一样`}</p></div>`);
+    this.card('title', `<img class="logo" src="./assets/ui/logo.webp" alt="串串勇者剑长长" draggable="false"><div class="tbot"><div class="how3">${how.map(([t, i, s], n) => `<div class="hw sl">${mini(i, `k${n + 1}`)}<p><b>${t}</b>${s}</p></div>`).join('')}</div><div class="row2">${btn('开打', { kind: 'go', icon: 'play', cls: 'xl', a: 'start' })}${btn('选关', { icon: 'map', a: 'map', cls: 'md' })}</div><p class="best sl">${n ? `拿了 ${n} 颗星，一共 ${all * 3} 颗` : `现在有 ${all} 关，每关玩法都不一样`}</p></div>`);
   }
   /** 选关：一关一张票。做好的都能点，还在做的先占着位置 */
   map(L, sv, next) {
