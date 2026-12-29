@@ -46,7 +46,7 @@ export class Hero {
     const { G, B } = this; this.inv = max(0, this.inv - dt); this.cool = max(0, this.cool - dt); this.comboT = max(0, this.comboT - dt); if (this.comboT <= 0) this.combo = 0; this.buf = max(0, this.buf - dt); this.ubuf = max(0, this.ubuf - dt); if (this.cd > 0 && (this.cd -= dt) <= 0) { this.cd = 0; G.audio.play('blip', { n: 9, v: 0.5 }); G.hud.ready(); }
     if (inp.stab) { this.buf = 0.35; this.bufA = inp.stabA; if (this.cd > 0.35) { G.hud.wait(); G.game.tell('cd'); } } if (inp.ult) this.ubuf = 0.3;
     { const d = this.want - B.L; this.vL += (d * 260 - this.vL * 19) * dt; B.L = max(0.6, B.L + this.vL * dt); } // 长短带一点弹
-    if (this.co) { const c = this.co, r = c.next(dt); if (r.done && this.co === c) { this.co = null; this.busy = false; this.inv = max(this.inv, 0.7); } }
+    if (this.co) this.advance(dt);
     else if (!this.dead) this.act(dt, inp);
     if (this.crew) for (const k in this.hds) this.hds[k].tick(dt);
     if (this.y > 0 && !this.co && !this.fly) this.y = max(0, this.y - dt * 12);
@@ -146,48 +146,94 @@ export class Hero {
   }
   heal(n) { const { G } = this; this.hp = min(this.max, this.hp + n); G.audio.play('blip', { n: 7 }); G.fx.burst(this.x, 1.2, this.z, { n: 8, color: 0xff7a9a, speed: [1, 3], up: [2, 5], size: [0.12, 0.24], shape: SH.star, life: [0.4, 0.8] }); G.hud.hearts(true); }
 
-  // ———— 大招：一次全放 ————
+  // 全游戏：技能键只用剑尖那一只，准、快、能反复用，一次对付一只拳头。
+  // 放把整串押上，每种怪出一次大招，同种越多那一下越大，打完空剑。关卡可以接管出招顺序和落点。
+  advance(dt) {
+    const c = this.co, r = c.next(dt);
+    if (r.done && this.co === c) { this.co = null; this.busy = false; this.inv = max(this.inv, this.G.game.mode?.afterUlt ?? 0.7); }
+  }
+  cancelUlt() {
+    this.co = null; this.busy = this.fly = false; this.extra.length = 0;
+    this.y = this.stretch = this.vL = this.uc = this.B.tilt = this.B.roll = this.B.push = 0;
+    this.B.L = this.want; this.B.y = HY; this.trail.life = 0.2; this.trail.clear();
+  }
   release() {
-    const { G } = this, L = this.pax, n = L.length, full = n >= this.cap, fire = L.filter((p) => p.k === 'fire').length, cold = (this.uc = L.filter((p) => p.k === 'ice').length), seq = []; for (const p of L) if (ACT.has(p.k)) { const q = seq.find((s) => s.k === p.k); if (q) q.n++; else seq.push({ k: p.k, n: 1 }); }
-    this.hd.quit(); this.sw = this.st = null; G.play.swing = null; this.busy = true; this.vx = this.vz = 0; G.stat.ult = max(G.stat.ult, n); G.stat.ults++; G.hud.banner(seq, n - seq.reduce((a, q) => a + q.n, 0) - fire - cold, fire, cold); this.co = this.ult(seq, n, full, fire); G.game.did('ult'); G.game.mode?.burst?.(seq, n, fire);
+    const { G } = this, L = this.pax, n = L.length, full = n >= this.cap, fire = L.filter((p) => p.k === 'fire').length, seq = []; this.uc = L.filter((p) => p.k === 'ice').length; for (const p of L) if (ACT.has(p.k)) { const q = seq.find((s) => s.k === p.k); if (q) q.n++; else seq.push({ k: p.k, n: 1 }); }
+    this.hd.quit(); this.sw = this.st = null; G.play.swing = null; this.busy = true; this.vx = this.vz = 0; G.stat.ult = max(G.stat.ult, n); G.stat.ults++;
+    const plan = G.game.mode?.prepareUlt?.(seq, n, fire);
+    this.co = this.ult(seq, n, full, fire, plan); G.game.did('ult'); G.game.mode?.burst?.(seq, n, fire);
+    if (plan) this.advance(0); // 第一帧就交出剑上的拳，不能让老大先把它判作掉了。
   }
   *wait(sec, f) { let t = 0; while (t < sec) { t += yield; f?.(min(1, t / sec)); } }
-  *ult(seq, n, full, fire) {
-    const { G, B } = this, F = G.foes, burn = fire > 0; G.audio.play('hero_big'); G.audio.play('ready'); G.slow(0.42, 0.12); G.view.zoomPunch(0.1); G.hud.flash(); const y0 = B.y; F.L.forEach((f) => F.drop(f)); for (const f of F.L) if (f.st === 'wind') { f.st = 'tired'; f.t = 0; f.rest = 0.8; }
-    yield* this.wait(0.16, (k) => { B.tilt = -1.35 * ease.outBack(k); B.y = y0 + 0.7 * k; this.sq = 1 + 0.12 * k; for (const p of this.pax) p.wob = 1; if (Math.random() < 0.6) G.fx.burst(this.x, 0.4, this.z, { n: 2, colors: burn ? [0xff7a1f, 0xffd23a] : [0xffe27a, 0xffffff], r: 1.2, speed: [0.2, 1], up: [4, 9], size: [0.1, 0.22], life: [0.3, 0.5], shape: SH.streak, g: 0 }); });
-    const pow = this.pow = n, len0 = this.len; for (const s of seq) { this.pax = this.pax.filter((p) => p.k !== s.k); G.hud.sword(); B.tilt = 0; B.y = y0; if (s.k === 'boar') yield* this.ride(s.n, burn, pow); else if (s.k === 'frog') yield* this.leap(s.n, burn, pow); else if (s.k === 'fist') yield* this.toss(s.n); }
-    yield* this.whirl(n, burn, len0, y0);
+  *ult(seq, n, full, fire, plan) {
+    const { G, B } = this, F = G.foes, burn = fire > 0, y0 = B.y;
+    G.audio.play('hero_big'); G.view.zoomPunch(0.1);
+    if (!plan) {
+      G.audio.play('ready'); G.slow(0.42, 0.12); G.hud.flash();
+      F.L.forEach((f) => F.drop(f)); for (const f of F.L) if (f.st === 'wind') { f.st = 'tired'; f.t = 0; f.rest = 0.8; }
+      yield* this.wait(0.16, (k) => { B.tilt = -1.35 * ease.outBack(k); B.y = y0 + 0.7 * k; this.sq = 1 + 0.12 * k; for (const p of this.pax) p.wob = 1; if (Math.random() < 0.6) G.fx.burst(this.x, 0.4, this.z, { n: 2, colors: burn ? [0xff7a1f, 0xffd23a] : [0xffe27a, 0xffffff], r: 1.2, speed: [0.2, 1], up: [4, 9], size: [0.1, 0.22], life: [0.3, 0.5], shape: SH.streak, g: 0 }); });
+    } else { this.pax = []; G.hud.sword(); }
+    const pow = this.pow = n, len0 = this.len;
+    for (const s of seq) {
+      if (!plan) { this.pax = this.pax.filter(p => p.k !== s.k); G.hud.sword(); }
+      B.tilt = 0; B.y = y0;
+      if (s.k === 'boar') yield* this.ride(s.n, burn, pow, plan?.ride);
+      else if (s.k === 'frog') yield* this.leap(s.n, burn, pow, plan?.leap);
+      else if (s.k === 'fist') yield* this.toss(s.n, plan);
+    }
+    if (!plan || !seq.length && !burn) yield* this.whirl(n, burn, len0, y0);
     this.stretch = 0; this.uc = 0; G.hud.sword(); this.cd = 0;
+    if (plan) G.game.mode.finishUlt(plan);
   }
   steer(dt, a, rate) { const i = this.G.inp; if (hypot(i.x, i.z) > 0.25) a += clamp(wrapAng(atan2(i.x, i.z) - a), -rate * dt, rate * dt); else if (i.aim !== null) a += clamp(wrapAng(i.aim - a), -rate * dt, rate * dt); return a; }
   /** 最值得去的方向：怪最扎堆的那边 */
   crowd(r = 9) { let b = null; const L = [...this.G.foes.L, ...(this.G.boss?.marks() ?? [])]; for (const f of L) { const d = hypot(f.x - this.x, f.z - this.z); if (d > r + 4) continue; let v = -d * 0.12; for (const q of L) if (hypot(q.x - f.x, q.z - f.z) < 3.2) v += q.w ?? (q.K?.small ? 1 : 1.6); if (!b || v > b.v) b = { v, x: f.x, z: f.z, d }; } return b; }
   /** 野猪：骑上去，一路撞穿。摇杆能拐 */
-  *ride(n, burn, pow) {
-    const { G } = this, big = 1.5 + 0.5 * n + pow * 0.03, seen = new Set(), i = G.inp, c = this.crowd(12); let a = hypot(i.x, i.z) > 0.25 ? atan2(i.x, i.z) : i.aim ?? (c ? atan2(c.x - this.x, c.z - this.z) : this.a), t = 0, th = 0; const T = 0.75 + 0.14 * n, me = { k: 'boar', s: 0.4, a, x: this.x, y: 0, z: this.z, sq: 1 }; this.extra = [me]; voice(G, 'boar', 'use'); G.audio.play('charge'); G.view.zoomPunch(0.05);
-    yield* this.wait(0.14, (k) => { me.s = big * ease.outBack(k); this.y = me.s * 0.95; me.a = a; this.a = this.B.a = a; });
-    while (t < T) { const dt = yield; t += dt; a = this.steer(dt, a, 4.2); const sp = 19 * dt; this.x += sin(a) * sp; this.z += cos(a) * sp; if (G.world.clamp(this, 0.7 + n * 0.1)) { G.view.shake(0.3); if ((th += 1) > 2) { a += PI * 0.62; th = 0; seen.clear(); G.audio.play('thud', { vol: 1 }); G.game.bump(this.x, this.z, 1 + n * 2); } } me.x = this.x; me.z = this.z; me.a = this.a = this.B.a = a; me.y = abs(sin(t * 20)) * 0.25; me.rx = sin(t * 20) * 0.1; this.y = big * 0.95 + me.y; const k = F_(G, this.x + sin(a) * big * 0.4, this.z + cos(a) * big * 0.4, big * 1.25 + 0.5, big * 0.95, { seen, fire: burn, flat: true }); if (k) { G.hold(0.03); G.view.shake(0.22); G.audio.play('slice', { n: k }); }
-      G.boss?.blast(this.x, this.z, big * 1.2 + 0.6, 5 + 3 * n, seen); G.fx.dust(this.x - sin(a) * big, 0.2, this.z - cos(a) * big, 2, big * 0.5); if (burn) G.fx.burst(this.x - sin(a), 0.3, this.z - cos(a), { n: 3, colors: [0xff7a1f, 0xffd23a, 0xff3a1a], r: big * 0.7, speed: [0.2, 1], up: [2, 5], size: [0.6, 1.2], life: [0.4, 0.8], shape: SH.fire, g: -3, drag: 2, grow: true }); G.view.trauma = max(G.view.trauma, 0.2); }
-    G.debris.cut(G.arch.get('boar'), this.mx({ ...me }), { x: me.x, y: 1, z: me.z }, { x: 0.3, y: 1, z: 0 }, { dir: a, power: 1.4 }); G.fx.pop(me.x, 1, me.z, TINT.boar, 2.4); this.extra = []; const y = this.y; yield* this.wait(0.14, (k) => { this.y = y * (1 - k * k); }); this.y = 0;
+  *ride(n, burn, pow, path) {
+    const { G } = this, big = path?.big ?? (1.5 + 0.5 * n + pow * 0.03), seen = new Set(), i = G.inp, c = !path && this.crowd(12); let a = path ? path.aim() : hypot(i.x, i.z) > 0.25 ? atan2(i.x, i.z) : i.aim ?? (c ? atan2(c.x - this.x, c.z - this.z) : this.a), t = 0, th = 0; const T = path?.time ?? (0.75 + 0.14 * n), me = { k: 'boar', s: 0.4, a, x: this.x, y: 0, z: this.z, sq: 1 }; this.extra = [me]; voice(G, 'boar', 'use'); G.audio.play('charge'); G.view.zoomPunch(0.05);
+    yield* this.wait(path?.up ?? 0.14, (k) => { me.s = big * ease.outBack(k); this.y = me.s * 0.95; me.a = a; this.a = this.B.a = a; });
+    while (t < T) { const dt = yield; t += dt;
+      if (path) a = path.step(dt, a, min(1, t / T));
+      else {
+        a = this.steer(dt, a, 4.2); const sp = 19 * dt; this.x += sin(a) * sp; this.z += cos(a) * sp; if (G.world.clamp(this, 0.7 + n * 0.1)) { G.view.shake(0.3); if ((th += 1) > 2) { a += PI * 0.62; th = 0; seen.clear(); G.audio.play('thud', { vol: 1 }); G.game.bump(this.x, this.z, 1 + n * 2); } }
+      }
+      me.x = this.x; me.z = this.z; me.a = this.a = this.B.a = a; me.y = abs(sin(t * 20)) * 0.25; me.rx = sin(t * 20) * 0.1; this.y = big * 0.95 + me.y; const k = F_(G, this.x + sin(a) * big * 0.4, this.z + cos(a) * big * 0.4, big * 1.25 + 0.5, big * 0.95, { seen, fire: burn, flat: true }); if (k) { G.hold(0.03); G.view.shake(0.22); G.audio.play('slice', { n: k }); }
+      G.boss?.blast(this.x, this.z, big * 1.2 + 0.6, 5 + 3 * n, seen); G.fx.dust(this.x - sin(a) * big, 0.2, this.z - cos(a) * big, 2, big * 0.5); if (burn && (!path || G.view.gfx.tier !== 'low' || Math.random() < 0.5)) G.fx.burst(this.x - sin(a), 0.3, this.z - cos(a), { n: path ? 1 : 3, colors: [0xff7a1f, 0xffd23a, 0xff3a1a], r: big * 0.7, speed: [0.2, 1], up: [2, 5], size: path ? [0.45, 0.9] : [0.6, 1.2], life: path ? [0.25, 0.46] : [0.4, 0.8], shape: SH.fire, g: -3, drag: 2, grow: true }); G.view.trauma = max(G.view.trauma, 0.2);
+    }
+    path?.end?.();
+    G.debris.cut(G.arch.get('boar'), this.mx({ ...me }), { x: me.x, y: 1, z: me.z }, { x: 0.3, y: 1, z: 0 }, { dir: a, power: 1.4 }); G.fx.pop(me.x, 1, me.z, TINT.boar, 2.4); this.extra = []; const y = this.y; yield* this.wait(path?.down ?? 0.14, (k) => { this.y = y * (1 - k * k); }); this.y = 0;
   }
   /** 弹簧蛙：骑着跳起来，砸下来 */
-  *leap(n, burn, pow) {
-    const { G } = this, i = G.inp, big = 1.6 + 0.5 * n + pow * 0.03, R = 4.2 + 1.1 * n + pow * 0.12, reach = 7 + n, c = this.crowd(reach), st = hypot(i.x, i.z) > 0.25; let tx, tz; const x0 = this.x, z0 = this.z; if (st) { const a = atan2(i.x, i.z); tx = x0 + sin(a) * reach; tz = z0 + cos(a) * reach; } else if (c) { const d = min(1, reach / max(c.d, 0.1)); tx = x0 + (c.x - x0) * d; tz = z0 + (c.z - z0) * d; } else { tx = x0 + sin(this.a) * 5; tz = z0 + cos(this.a) * 5; }
-    for (let k = 0; k < 20 && !G.world.walk(tx, tz); k++) { tx += (x0 - tx) * 0.12; tz += (z0 - tz) * 0.12; } if (this.crew) [tx, tz] = G.game.mode.land(tx, tz); const me = { k: 'frog', s: big, a: this.a, x: x0, y: 0, z: z0, sq: 0.5 }; this.extra = [me]; voice(G, 'frog', 'use'); this.a = this.B.a = me.a = atan2(tx - x0, tz - z0); yield* this.wait(0.12, (k) => { me.sq = 1 - 0.5 * sin(k * PI); this.y = big * 0.8 * me.sq; }); G.audio.play('leap', { dur: 0.6 }); G.fx.ring(x0, z0, 3, { color: 0xd8ffb0 }); G.view.zoomPunch(-0.06);
-    yield* this.wait(0.52, (k) => { this.x = x0 + (tx - x0) * k; this.z = z0 + (tz - z0) * k; const h = 4 * k * (1 - k) * 7.5; me.x = this.x; me.z = this.z; me.y = h; me.sq = k < 0.5 ? 1.25 : 1.05; this.y = h + big * 0.85; G.fx.spot(tx, tz, R * 0.5, { color: 0xd8ff8a, life: 0.08, alpha: 0.3 }); }); if (this.crew) { this.ox = this.x; this.oz = this.z; } else { this.ox = undefined; G.world.clamp(this, 0.45); }
-    G.fx.slam(this.x, this.z, R * 1.1); G.view.shake(0.9); G.view.zoomPunch(0.09); G.audio.play('dock', { i: 1 }); G.audio.play('boss_fist', { i: 1 }); G.hold(0.08); if (burn) for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; G.fx.blaze(this.x + sin(a) * R * 0.6, 0.2, this.z + cos(a) * R * 0.6, 0.8); } G.foes.blast(this.x, this.z, R + 1, R * 0.72, { fire: burn, flat: true }); G.boss?.blast(this.x, this.z, R, 6 + 3 * n); G.game.bump(this.x, this.z, 2 + n * 2, R); me.sq = 0.4;
-    yield* this.wait(0.2, (k) => { me.sq = 0.4 + 0.7 * ease.outElastic(k); this.y = big * 0.8 * me.sq; }); G.fx.pop(me.x, 1, me.z, TINT.frog, 2.4); this.extra = []; const y = this.y; yield* this.wait(0.1, (k) => { this.y = y * (1 - k); }); this.y = 0;
+  *leap(n, burn, pow, arc) {
+    const { G } = this, i = G.inp, big = arc?.big ?? (1.6 + 0.5 * n + pow * 0.03), R = arc?.radius ?? (4.2 + 1.1 * n + pow * 0.12), reach = 7 + n, c = !arc && this.crowd(reach), st = hypot(i.x, i.z) > 0.25; let tx, tz; const x0 = this.x, z0 = this.z; if (arc) { arc.aim(x0, z0); tx = arc.x; tz = arc.z; } else if (st) { const a = atan2(i.x, i.z); tx = x0 + sin(a) * reach; tz = z0 + cos(a) * reach; } else if (c) { const d = min(1, reach / max(c.d, 0.1)); tx = x0 + (c.x - x0) * d; tz = z0 + (c.z - z0) * d; } else { tx = x0 + sin(this.a) * 5; tz = z0 + cos(this.a) * 5; }
+    for (let k = 0; k < 20 && !G.world.walk(tx, tz); k++) { tx += (x0 - tx) * 0.12; tz += (z0 - tz) * 0.12; } if (this.crew) [tx, tz] = G.game.mode.land(tx, tz); const me = { k: 'frog', s: big, a: this.a, x: x0, y: 0, z: z0, sq: 0.5 }; this.extra = [me]; voice(G, 'frog', 'use'); this.a = this.B.a = me.a = atan2(tx - x0, tz - z0); yield* this.wait(arc ? 0.08 : 0.12, (k) => { me.sq = 1 - 0.5 * sin(k * PI); this.y = big * 0.8 * me.sq; }); G.audio.play('leap', { dur: 0.6 }); G.fx.ring(x0, z0, 3, { color: 0xd8ffb0 }); G.view.zoomPunch(-0.06);
+    yield* this.wait(arc ? 0.47 : 0.52, (k) => {
+      if (arc) {
+        arc.steer(x0, z0, k); tx = arc.x; tz = arc.z;
+        this.a = this.B.a = me.a = atan2(tx - x0, tz - z0);
+      }
+      this.x = x0 + (tx - x0) * k; this.z = z0 + (tz - z0) * k;
+      const h = 4 * k * (1 - k) * (arc?.height ?? 7.5);
+      if (arc && k <= 0.5) arc.rise(this.x, this.z, h); me.x = this.x; me.z = this.z; me.y = h; me.sq = k < 0.5 ? 1.25 : 1.05; this.y = h + big * 0.85; G.fx.spot(tx, tz, R * (arc ? 1 : 0.5), { color: 0xd8ff8a, life: 0.08, alpha: 0.3 }); }); if (this.crew) { this.ox = this.x; this.oz = this.z; } else { this.ox = undefined; G.world.clamp(this, 0.45); }
+    G.fx.slam(this.x, this.z, R * 1.1); G.view.shake(0.9); G.view.zoomPunch(0.09); G.audio.play('dock', { i: 1 }); G.audio.play('boss_fist', { i: 1 }); G.hold(0.08); if (burn) for (let k = 0, count = arc ? G.game.mode.bits(12) : 10; k < count; k++) {
+      const a = k / count * TAU;
+      if (arc) G.fx.burst(this.x, 0.3, this.z, { n: 4, shape: SH.fire, colors: [0xff9524, 0xffca32, 0xfff095], ang: a, spread: 0.18, speed: [R * 2, R * 3], up: [1, 3], size: [0.45, 0.9], life: [0.32, 0.54], g: 5 });
+      else G.fx.blaze(this.x + sin(a) * R * 0.6, 0.2, this.z + cos(a) * R * 0.6, 0.8);
+    } G.foes.blast(this.x, this.z, R + 1, R * 0.72, { fire: burn, flat: true }); G.boss?.blast(this.x, this.z, R, 6 + 3 * n); if (!arc) G.game.bump(this.x, this.z, 2 + n * 2, R); me.sq = 0.4;
+    yield* this.wait(arc ? 0.09 : 0.2, (k) => { me.sq = 0.4 + 0.7 * ease.outElastic(k); this.y = big * 0.8 * me.sq; }); G.fx.pop(me.x, 1, me.z, TINT.frog, arc ? 1.14 : 2.4); this.extra = []; const y = this.y; yield* this.wait(arc ? 0.06 : 0.1, (k) => { this.y = y * (1 - k); }); this.y = 0;
   }
   /** 门神的拳头：抡起来砸回它脸上 */
-  *toss() { const { G, B } = this, b = G.boss; if (!b) return; const p = b.face(), x0 = this.x, z0 = this.z; this.a = B.a = atan2(p.x - x0, p.z - z0); const me = { k: 'gfist', s: 0.9, x: x0, y: 2.6, z: z0, a: 0, sq: 1 }; this.extra = [me]; G.audio.play('hero_big'); yield* this.wait(0.12, (k) => { B.tilt = -1.5 * k; }); G.audio.play('dash'); yield* this.wait(0.22, (k) => { B.tilt = -1.5 + 1.7 * k; me.x = x0 + (p.x - x0) * k; me.z = z0 + (p.z - z0) * k; me.y = 2.6 + (p.y - 2.6) * k + sin(k * PI) * 1.6; me.rx = k * 7; }); this.extra = []; B.tilt = 0; b.smack(30); }
+  *toss(n, plan) {
+    if (plan) { this.G.game.mode.throwFists(plan); return; }
+    const { G, B } = this, b = G.boss; if (!b) return; const p = b.face(), x0 = this.x, z0 = this.z; this.a = B.a = atan2(p.x - x0, p.z - z0); const me = { k: 'gfist', s: 0.9, x: x0, y: 2.6, z: z0, a: 0, sq: 1 }; this.extra = [me]; G.audio.play('hero_big'); yield* this.wait(0.12, (k) => { B.tilt = -1.5 * k; }); G.audio.play('dash'); yield* this.wait(0.22, (k) => { B.tilt = -1.5 + 1.7 * k; me.x = x0 + (p.x - x0) * k; me.z = z0 + (p.z - z0) * k; me.y = 2.6 + (p.y - 2.6) * k + sin(k * PI) * 1.6; me.rx = k * 7; }); this.extra = []; B.tilt = 0; b.smack(30); }
   /** 收尾：剑猛地伸长，横扫一大圈 */
   *whirl(n, burn, len0, y0) {
     const { G, B } = this, s = { hit: new Set(), n: 0 }; this.pax = []; G.hud.sword(); this.y = 0; B.y = y0; B.tilt = 0; this.stretch = min(10, len0 * 1.2 + 1.2 + n * 0.12) / C - 0.42 - this.base; this.trail.life = 0.3; const a0 = this.a + 1.6; B.a = a0; G.audio.play('swing', { len: 16 }); G.audio.play('hero_swing'); G.view.zoomPunch(-0.08); let last = a0; yield* this.wait(0.1, () => { B.L = damp(B.L, this.want, 24, 0.016); });
     const T = 0.5, turn = TAU * 1.3; let t = 0; while (t < T) { const dt = yield; t += dt; for (let i = 1; i <= 3; i++) { const k = clamp((t - dt * (1 - i / 3)) / T, 0, 1); B.a = a0 - turn * (0.3 * smooth(k) + 0.7 * ease.outQuad(k)); this.mark(B.a); } B.L = max(B.L, this.want * 0.97); this.a = B.a; this.sweepUlt(last, B.a, s, burn); last = B.a; if (burn) for (let i = 0; i < 3; i++) { const r = rand(1.5, this.len); G.fx.burst(this.x + sin(B.a) * r, 0.7, this.z + cos(B.a) * r, { n: 1, colors: [0xff7a1f, 0xffd23a, 0xff3a1a], speed: [0.2, 1], up: [1, 3], size: [0.5, 1], life: [0.3, 0.5], shape: SH.fire, g: -2, grow: true }); } }
-    G.game.bump(this.x, this.z, n, this.len); G.fx.ring(this.x, this.z, this.len, { color: burn ? 0xffa040 : 0xffffff, life: 0.4, width: 0.2 }); this.trail.life = 0.2; this.a = last; G.stat.cut = max(G.stat.cut, s.n);
+    if (!G.game.mode?.prepareUlt) G.game.bump(this.x, this.z, n, this.len); G.fx.ring(this.x, this.z, this.len, { color: burn ? 0xffa040 : 0xffffff, life: 0.4, width: 0.2 }); this.trail.life = 0.2; this.a = last; G.stat.cut = max(G.stat.cut, s.n);
   }
   sweepUlt(a0, a1, s, burn) {
-    const { G } = this, len = this.len + this.fe.reach, lo = min(a0, a1), hi = max(a0, a1); for (const f of [...G.foes.L]) { if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || (f.st === 'spawn' && f.y > 3)) continue; const pad = atan2(f.K.r, max(0.4, d)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f); s.n++; const inn = d < len * 0.62, ang = atan2(dx, dz) - 0.35; G.foes.hurt(f, inn ? 4 : max(0, f.hp - f.K.low), ang, clamp(len - d + 1, 1.5, 4), { kill: inn, how: 'ult', fire: burn, cold: this.uc }); if (s.n < 9) G.fx.hit(f.x, 0.8, f.z, ang, burn ? 0xffa040 : 0xffffff, 4); G.audio.play('slice', { n: s.n }); G.view.shake(0.12); if (s.n % 4 === 1) G.hold(0.025); } if (!s.boss && G.boss?.reach(this, len)) { s.boss = true; G.boss.dmg(5 + this.pow * 1.3, true); }
+    const { G } = this, len = this.len + this.fe.reach, lo = min(a0, a1), hi = max(a0, a1); for (const f of [...G.foes.L]) { if (s.hit.has(f)) continue; const dx = f.x - this.x, dz = f.z - this.z, d = hypot(dx, dz); if (d - f.K.r > len || (f.st === 'spawn' && f.y > 3)) continue; const pad = atan2(f.K.r, max(0.4, d)); let q = atan2(dx, dz); while (q < lo - pad) q += TAU; if (q > hi + pad) continue; s.hit.add(f); s.n++; const inn = d < len * 0.62, ang = atan2(dx, dz) - 0.35; G.foes.hurt(f, inn ? 4 : max(0, f.hp - f.K.low), ang, clamp(len - d + 1, 1.5, 4), { kill: inn, how: 'ult', fire: burn, cold: this.uc }); if (s.n < 9) G.fx.hit(f.x, 0.8, f.z, ang, burn ? 0xffa040 : 0xffffff, 4); G.audio.play('slice', { n: s.n }); G.view.shake(0.12); if (s.n % 4 === 1) G.hold(0.025); } if (G.boss?.sweepUlt) G.boss.sweepUlt(this, lo, hi, len, s); else if (!s.boss && G.boss?.reach(this, len)) { s.boss = true; G.boss.dmg(5 + this.pow * 1.3, true); }
     const w = !s.wall && G.world.slash(this.x, this.z, a0, a1, len); if (w && this.m >= w.w.need) { s.wall = true; G.world.open(w.w); G.game.opened(w.w); }
   }
   // ———— 画 ————

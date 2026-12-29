@@ -126,3 +126,11 @@ kbd{position:relative;display:inline-grid;place-items:center;height:29px;min-wid
 /* 滑雪竖着拿：人靠下，提示挪到上头，别挡着人 */
 @media (orientation:portrait){:is([data-lv=ski],[data-lv=pond]) .tips{bottom:auto!important;top:calc(var(--t) + 246px)}}
 :is([data-lv=pond],[data-lv=egg],[data-lv=race],[data-lv=gate]) .tl .xp{display:none}
+
+/* 放：中间一张抬高，给两旁的脸和数量留位置 */
+.uk[data-count="2"] b,.uk[data-count="3"] b{margin:0 -3px}
+.uk[data-count="3"]{top:-30px}.uk[data-count="3"] .mon{--d:46px}.uk[data-count="3"] b{margin:0 -5px}
+.uk[data-count="3"] b:nth-child(2){transform:translateY(-10px)}
+.uk[data-count="3"] u,.keys .uk u{min-width:17px;height:17px;line-height:13px;font-size:12px;border-width:2px}
+.keys .uk[data-count="3"]{top:-22px}.keys .uk[data-count="3"] .mon{--d:34px}
+@media(max-width:620px){.uk[data-count="3"] .mon{--d:42px}}

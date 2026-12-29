@@ -9,8 +9,8 @@ import { guardHead, EYES, pupilGeo, guardGeo, fistGeo } from '../../models.js';
 import { KIND } from '../foes.js';
 const { sin, cos, hypot, atan2, PI, abs, min, max } = Math;
 const HP = 565, SIDE = 14.5, GOLD = 0xffda43, SKY = 0x63ecff, MINT = 0xbafa63;
-const COLOR = { boar: SKY, frog: MINT, fire: 0xffa332, throw: GOLD, cut: 0xcab4ff };
-const DMG = { boar: 31, frog: 28, fire: 24, throw: 41, cut: 23 };
+const COLOR = { boar: SKY, frog: MINT, fire: 0xffa332, throw: GOLD, cut: 0xcab4ff, ride: SKY, leap: MINT, wall: 0xffa332, whirl: 0xcab4ff };
+const DMG = { boar: 31, frog: 28, fire: 24, throw: 41, cut: 23, ride: 39, leap: 38, wall: 32, whirl: 21 };
 const SLOTS = [[-2.36, 1.07, 1.54, 1.2], [2.36, 1.07, 1.54, 1.2], [0, 0.55, 2.56, 1.24]];
 const ready = (f) => f.st === 'idle' && !f.smoke;
 const raised = (f) => f.st === 'raise' || f.st === 'lock';
@@ -109,12 +109,64 @@ export class Keeper {
     this.m.chips(0, 2, Z + 2.7, 28, 1.8); G.fx.ring(0, Z + 2, 4.6, { color: SKY });
     G.audio.play('clang'); G.audio.play('crumble', { i: 1 }); G.view.shake(0.46); G.hold(0.08);
   }
+  low(f) {
+    return f.t >= 0 && (rest(f) || f.st === 'sweep' || f.st === 'close' || f.st === 'drop' ||
+      (f.st === 'side' || f.st === 'clap') && f.lock || raised(f) && f.y < 2.6);
+  }
+  // 跟着獠牙走到脸前。手离开獠牙和蛙砸落地都用同一条回程，两只同时命中只顿一次。
+  unload(path) {
+    if (!path.carry) return;
+    for (const f of this.fists) if (f.st === 'horn') this.send(f, 'ride', path.power, path.carry === 2);
+    path.carry = 0; path.sent = true;
+  }
+  blast(x, z, r, power, seen) {
+    const { G, Z, fists } = this, plan = this.m.cast;
+    if (!this.on || this.need || !plan) return;
+    if (!seen) {
+      const arc = plan.leap, L = fists.filter(f => this.low(f) && hypot(x - f.x, z - f.z) < r + 1);
+      for (const f of L) this.send(f, 'leap', arc.power, L.length === 2);
+      G.fx.ring(x, z, r, { color: plan.wall ? 0xffdf70 : MINT, width: 0.52, life: 0.47 });
+      if (hypot(x, z - Z) < r + this.r) this.strike(power * 2.5 + arc.power * 2);
+      return;
+    }
+    const h = G.hero, path = plan.ride, u = sin(h.a), v = cos(h.a);
+    for (const f of fists) if (this.low(f) && !seen.has(f) && hypot(f.x - x - u, f.z - z - v) <= r + 0.48) {
+      seen.add(f); f.set('horn'); path.carry = (path.carry ?? 0) + 1; f.fl = 1;
+      G.hold(0.055); G.audio.play('snap'); G.view.shake(0.36); G.fx.hit(f.x, 1.2, f.z, h.a, SKY, 7);
+    }
+    for (const f of fists) if (f.st === 'horn') {
+      const d = path.big * 1.04, w = path.carry > 1 ? f.side * 1.08 : 0;
+      f.x = x + u * d + v * w; f.z = z + v * d - u * w; f.y = 0.79; f.rz = f.side * 0.46; f.scale = 0.87;
+    }
+    // 贴脸起步也能转身迎击远处的拳，不能刚起步就算撞到脸。
+    if ((path.carry || !path.chasing && x * u + (z - Z) * v < -1) && hypot(x, z - Z) <= r + this.r) {
+      if (path.carry) this.unload(path);
+      else if (!path.hit) this.strike(power * 2.6 + path.power * 2);
+      path.hit = true;
+    }
+  }
+  sweepUlt(h, lo, hi, len, s) {
+    if (!this.on || this.need) return;
+    for (const f of this.fists) if (rest(f) && hypot(f.x - h.x, f.z - h.z) < len + 1.4 &&
+        cross(angle(h, f.x, f.z), lo, hi, 0.47)) this.send(f, 'whirl', h.pow);
+    if (!s.boss && this.near(h, len) !== null && cross(angle(h, 0, this.Z), lo, hi, 0.5)) {
+      s.boss = true; this.strike(12 + h.pow * 2.5);
+    }
+  }
+  // 一堵墙每只手只烫一次。砸进圈和横穿圈都先拦手，再判勇者是否挨打。
+  burn(f) {
+    const fire = this.G.hero.hds.fire;
+    for (const w of fire.fields) if (!w.seen.has(f) && fire.contact(w, f, 1.3, true)) {
+      w.seen.add(f); this.send(f, 'wall', w.power); return true;
+    }
+    return false;
+  }
   // 飞行和打中分开算，接住到糊脸之间能看清来路。两只一起扔只结算一次。
   send(f, how, n = 0, double = false, precise = false) {
     const { G, Z } = this; f.set('back'); f.how = how; f.n = n; f.double = double; f.precise = precise;
-    f.T = 0.32 + min(0.17, hypot(f.x, f.z - Z) * 0.012); f.fl = 0.6;
-    if (how === 'fire') {
-      f.smoke = 5; this.hot = 1; G.audio.play('burn'); G.fx.blaze(f.x, 0.6, f.z, 1.6);
+    f.T = double ? 0.42 : 0.32 + min(0.17, hypot(f.x, f.z - Z) * 0.012); f.fl = 0.6;
+    if (how === 'fire' || how === 'wall') {
+      f.smoke = how === 'wall' ? 2.65 : 5; this.hot = 1; G.audio.play('burn'); G.fx.blaze(f.x, 0.6, f.z, 1.6);
     }
     G.audio.play('dash'); G.fx.ring(f.x, f.z, 2.7 + n * 0.32, { color: COLOR[how], width: 0.28 });
     G.fx.stars(f.x, f.y + 1.6, f.z, this.m.bits(7 + n * 2), COLOR[how]);
@@ -122,7 +174,7 @@ export class Keeper {
   smack(f) {
     const { G, m, Z } = this, how = f.how, c = COLOR[how], n = f.n, both = f.double, blocked = !!this.shield;
     if (!this.on || this.need) return;
-    const before = this.arm, pieces = how === 'throw' ? 3 : how === 'cut' || how === 'fire' ? 1 : 2;
+    const before = this.arm, pieces = how === 'throw' ? 3 : how === 'cut' || how === 'fire' || how === 'whirl' ? 1 : 2;
     if (blocked) this.shatter();
     else {
       this.repeat = this.last === how ? this.repeat + 1 : 1; this.last = how;
@@ -233,6 +285,7 @@ export class Keeper {
   impact(f) {
     const { G, m } = this, H = G.hero, r = f.radius;
     G.view.shake(0.49); G.audio.play('boss_fist', { i: 1 }); G.fx.slam(f.x, f.z, r + 0.55); m.chips(f.x, 0.35, f.z, 10, 1.1);
+    if (this.burn(f)) return;
     // 只碰还在烧的线。锅里的填色没有碰撞，烧到手时也别把留在圈里的人当安全的。
     if (hypot(H.x - f.x, H.z - f.z) < r && H.y < 2) H.hit(angle(f, H.x, H.z), f);
     const fire = H.hds.fire;
@@ -249,6 +302,7 @@ export class Keeper {
   move(f, dt) {
     const { G, m, Z } = this, H = G.hero, s = f.side, t = f.t += dt;
     f.fl = max(0, f.fl - dt * 5); f.smoke = max(0, f.smoke - dt);
+    if (f.st === 'horn') return;
     f.rx = damp(f.rx, 0, 11, dt); f.rz = damp(f.rz, 0, 11, dt);
     f.scale = damp(f.scale, 1, 8, dt);
     if (f.st === 'held') {
@@ -297,6 +351,7 @@ export class Keeper {
       const clap = f.st === 'close', k = min(1, t / (clap ? 0.46 : 1));
       f.x = s * SIDE * (1 - k) + (clap ? f.tx + s * 1.24 : -s * SIDE) * k;
       f.rz = -s * (clap ? 0.24 : 0.43);
+      if (this.burn(f)) return;
       if (abs(H.x - f.x) < 1.8 && abs(H.z - f.z) < (clap ? 1.95 : 1.64) && H.y < 1.8) H.hit(-s * PI / 2, f);
       if (Math.random() < dt * m.bits(40)) G.fx.dust(f.x, 0.28, f.z, 1, 0.8);
       if (k >= 1) {
@@ -313,7 +368,7 @@ export class Keeper {
       const k = min(1, t / f.T), q = smooth(k);
       f.x = f.x0 * (1 - q) + s * (f.double ? 1.18 : 0.54) * q;
       f.z = f.z0 * (1 - q) + (Z + 1.7) * q;
-      f.y = f.y0 * (1 - q) + 1.65 * q + sin(k * PI) * (f.how === 'fire' ? 3.7 : 1.5);
+      f.y = f.y0 * (1 - q) + 1.65 * q + sin(k * PI) * (f.how === 'fire' || f.how === 'wall' ? 3.7 : 1.5);
       f.scale = 1 + sin(k * PI) * (0.28 + 0.085 * f.n);
       f.rx = -k * PI * 1.5; f.rz = sin(k * PI) * s * (f.how === 'cut' ? 1.55 : 0.52);
       if (Math.random() < dt * m.bits(50)) G.fx.burst(f.x, f.y + 1, f.z, { n: 2, colors: [COLOR[f.how], 0xffffff], r: 1, shape: SH.streak, speed: [0, 2], up: [0, 1], life: [0.18, 0.31], size: [0.14, 0.34], g: 0 });

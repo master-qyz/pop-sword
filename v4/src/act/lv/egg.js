@@ -23,7 +23,7 @@ const MAP = { biome: 'meadow', mood: 'day', id: 5, rows: [
 const HP = 24, LAST = 34, FIRST = 5, NIGHT = 12, GOLD = new THREE.Color(6.3, 1.35, 0.07);
 export class Egg {
   constructor(G) {
-    this.G = G; this.heads = ['fire']; this.grown = 2; this.song = 'forest'; this.dead = '从这一段接着守，蛋补满了。';
+    this.G = G; this.heads = ['fire']; this.ultOrder = ['fire', 'boar', 'frog']; this.grown = 2; this.song = 'forest'; this.dead = '从这一段接着守，蛋补满了。';
     this.mute = new Set(['dizzy', 'snap', 'ult', 'full', 'cd', 'hard']); this.stingy = 10;
     this.t = this.mum = this.sec = 0; this.wave = -1; this.left = LAST; this.next = 1.85; this.sup = 0;
     this.egg = { x: 0, z: 0, hp: HP, fl: 0, sq: 1, hop: 0 }; this.fire = G.hero.hds.fire;
@@ -43,7 +43,7 @@ export class Egg {
     Object.assign(this.egg, { hp: HP, gone: false, sq: 1, fl: 0, sh: 0, hop: 0 }); G.stat.egg = HP;
     this.put(); this.first();
   }
-  leave() { this.fire.dispose(); const H = this.G.hero; if (H.hd === this.fire) H.hd = H.hds.frog; }
+  leave() { this.fire.dispose(); const H = this.G.hero; if (H.co) H.cancelUlt(); if (H.hd === this.fire) H.hd = H.hds.frog; }
   /** 扑短了，摔在勇者身前。空剑时补来的也一样，不让玩家追着它满地跑。 */
   first() {
     const { G } = this, H = G.hero; let a = this.wave < 0 ? PI : H.a;
@@ -122,18 +122,29 @@ export class Egg {
   nip(f) {
     if (f.nip || this.G.game.quiet || this.G.hero.dead) return; f.nip = true; const { G } = this, e = this.egg, n = f.k === 'boar' ? 2 : 1; if (e.fl > 0.12 && n === 1) return; e.hp = max(0, e.hp - n); G.stat.egg = e.hp; e.fl = 1; e.sq = 0.75; G.audio.play('hit'); G.audio.play('deny'); G.view.shake(0.25 + n * 0.1); G.fx.burst(0, 1.4, 0, { n: G.view.gfx.tier === 'low' ? 4 : 8, colors: [0xfff2d8, 0x9be8a8, 0xffdf77], r: 0.7, speed: [2, 6], up: [3, 7], size: [0.14, 0.3], life: [0.4, 0.8], shape: SH.shard, g: 18 }); if (f.k === 'boar') { f.vx = f.vz = 0; f.hp = min(f.hp, f.K.low); f.dz = 3; G.foes.fling(f, f.dir + PI, 1.6, true); }
     if (e.hp <= 0) {
-      const H = G.hero; this.fire.clear(); H.dead = true; H.co = null; H.extra.length = 0; H.y = H.stretch = H.vL = 0; H.B.L = H.want; H.B.y = 0.8; H.trail.clear();
+      const H = G.hero; this.fire.clear(); H.dead = true; H.cancelUlt();
       G.audio.play('shatter'); e.gone = true; this.crack(); G.game.fall();
     }
   }
   crack() { const { G } = this; G.debris.cut(G.arch.get('egg'), this.m(0, 0.25, 0, 1, 0).clone(), { x: 0, y: 1.4, z: 0 }, { x: 0.15, y: 1, z: 0.1 }, { dir: rand(6), power: 1.5, life: 1.6 }); G.fx.pop(0, 1.4, 0, 0xfff2d8, 2.4); }
-  /** 不骑着野猪离开巢。整串化成一面向外推的火墙，松手就能回去救另一边。 */
+  // 沿切线绕蛋一周。摇杆向外带就兜大圈，向内带能救到蛋边上的怪。
+  orbit(H, pigs) {
+    const a0 = atan2(H.x, H.z), i = this.G.inp; let r = hypot(H.x, H.z);
+    return { big: 1.85 + pigs * 0.38, time: 1, up: 0.1, down: 0.1, aim: () => a0 + PI / 2,
+      step(dt, dir, k) {
+        const a = a0 + k * TAU, s = sin(a), c = cos(a);
+        r = damp(r, 4.65 + 1.8 * clamp(i.x * s + i.z * c, -1, 1), 12, dt);
+        H.x = r * s; H.z = r * c; H.G.world.clamp(H, 0.55); return a + PI / 2;
+      },
+    };
+  }
   ult() {
-    const { G } = this, H = G.hero, n = H.pax.length; if (!H.front) return false;
+    const { G } = this, H = G.hero, n = H.pax.length, pigs = H.pax.filter(p => p.k === 'boar').length; if (!H.front && !pigs) return false;
     this.fire.quit(); this.fire.fence(n); G.stat.walls++;
     H.pax.length = 0; H.sw = G.play.swing = null; H.inv = max(H.inv, 0.58); H.cd = H.buf = 0; H.cool = 0.12;
     G.stat.ult = max(G.stat.ult, n); G.stat.ults++; G.game.did('ult'); G.hud.sword(); this.egg.hop = 1;
     G.foes.blast(0, 0, 5.6, 1.1 + n * 0.43, { fire: true });
+    if (pigs) { H.busy = true; H.vx = H.vz = 0; H.co = H.ride(pigs, true, n, this.orbit(H, pigs)); }
     G.hold(0.07); G.view.shake(0.5); G.audio.play('hero_big'); G.audio.play('explode'); G.fx.ring(0, 0, 5.8, { life: 0.35, color: 0xffdf70 }); return true;
   }
   land(x, z) { return [x, z]; }

@@ -18,6 +18,7 @@ const none = [];
 export class Door {
   constructor(G) {
     this.G = G; this.heads = ['boar', 'frog', 'fire']; this.pickSide = this.noText = this.keepFire = true;
+    this.ultOrder = ['fist', 'boar', 'frog', 'fire']; this.afterUlt = 0.3; this.swap = true;
     this.mute = new Set(['snap', 'full', 'ult', 'grow', 'dizzy', 'cd', 'hard', 'fist', 'stuck']);
     this.dead = '从这段接着打，石门已经开了。'; this.song = 'meadow'; this.t = this.think = 0;
     this.ways = new Set(); this.seen = new Set(); this.air = []; this.ob = []; this.riding = false; this.stingy = 20;
@@ -59,6 +60,7 @@ export class Door {
   clear() {
     this.boss?.clearBreath();
     const { G } = this, H = G.hero;
+    if (this.cast) { H.cancelUlt(); this.cast = null; }
     this.air.length = 0; this.catch = this.top = null; H.hd.quit(); H.hds.fire.clear(); H.fly = false; H.y = 0; H.stretch = 0;
     H.B.tilt = H.B.roll = H.B.push = 0; H.B.y = 0.8; H.grip = undefined; H.trail.clear(); H.wear(null); G.play.swing = null;
   }
@@ -105,7 +107,12 @@ export class Door {
       const D = max(44, 19.4 / (2 * tan * asp)), k = this.broken ? clamp((this.gate + 3 - H.z) / 3, 0, 1) : 0;
       return { x: 0, z: clamp(H.z - 2.8, 6.3, 10.2) - k * 8 + (asp < 1 ? 4.4 : 0), D, k: 6 };
     }
-    const cam = G.game.arenaCam();
+    const cam = G.game.arenaCam(), leap = this.cast?.leap;
+    // 高处透视会把坐骑推到画外。靠边才稍退，不动场地中心，也不改缓存的镜头。
+    if (leap?.x != null) {
+      const edge = clamp((max(abs(H.x), abs(leap.x)) - 7.8) / 3.8, 0, 1);
+      if (edge) return { x: cam.x, z: cam.z, D: cam.D * (1 + edge * 0.155), k: 9 };
+    }
     if (!this.end) return cam;
     const d = max(32, 14 / (2 * tan * asp)), q = clamp((15 - dist(H, 0, Z)) / 9, 0, 1);
     return { x: H.x * 0.19 * q, z: cam.z + (Z + (asp < 1 ? 3.6 : -0.34) - cam.z) * q, D: cam.D + (d - cam.D) * q };
@@ -156,6 +163,8 @@ export class Door {
   next(p) {
     if (p === 3) { this.finish(); return; }
     const { G, boss: b } = this, H = G.hero;
+    if (this.cast) { H.cancelUlt(); H.cd = 0; this.cast = null; }
+    H.hds.fire.clear();
     // 换段时串在剑上的手不能跟着复位。
     const held = b.fists.map(f => H.pax.includes(f.p) ? f.p : null);
     b.reset(p); b.fists.forEach((f, i) => { if (held[i]) { f.p = held[i]; f.set('held'); } });
@@ -226,7 +235,7 @@ export class Door {
   drown(f) { this.clamp(f, 0.65); }
   // ———— 剑尖三招 ————
   seat(p) {
-    const { G } = this; this.empty = 0; G.hero.hds.fire.clear();
+    const { G } = this; this.empty = 0; G.hero.hds.fire.clearLines();
     if (!this.seen.has(p.k) && this.boss.on) {
       this.seen.add(p.k); this.mum = this.t + 2.7; G.hud.say(this.hint(p.k, G.inp.mode === 'touch'), 2.7);
     }
@@ -296,7 +305,7 @@ export class Door {
       this.air.splice(j, 1);
       const r = 2.14 + p.n * 0.37 + min(2, p.L.length * 0.45), { x, z } = p;
       G.fx.slam(x, z, r); G.foes.blast(x, z, r, r * 0.42); G.audio.play('thud', { vol: 1 }); G.view.shake(0.21);
-      if (!p.withFist && (hypot(x, z - b.Z) < r + 1.6 || p.locked)) b.strike((3 + p.L.length * 2.8 + p.n * 0.85) * (p.precise ? 1.35 : 1));
+      if (hypot(x, z - b.Z) < r + 1.6 || p.locked) b.strike((3 + p.L.length * 2.8 + p.n * 0.85) * (p.precise ? 1.35 : 1));
     }
   }
   bounce(f) { return aim(this.G.hero, f.x, f.z); }
@@ -309,30 +318,121 @@ export class Door {
       f.hp = min(G.foes.low(f), max(1, f.hp - damage));
     });
   }
-  // 放是换剑头的入口。把离剑的整串交给场子，勇者立刻就能再刺，不必跟着怪骑一圈。
+  // 门环只认最后那对拳，直接挂上。其余时候让勇者按整串出招。
   ult() {
-    const { G, boss: b } = this, H = G.hero, n = H.pax.length, L = H.pax, hands = b.fists.filter(f => f.st === 'held' && L.includes(f.p));
-    if (this.end && !hands.length) return true;
-    H.hd.quit(); H.hds.fire.clear(); this.air.length = 0; this.catch = null;
-    H.fly = false; H.sw = H.st = G.play.swing = null; H.trail.clear(); H.B.tilt = H.B.roll = H.stretch = 0; H.B.y = 0.8;
-    H.a = H.B.a = aim(H, 0, b.Z); H.inv = max(H.inv, 0.3); H.cool = H.cd = 0; H.sq = 0.81;
-    G.stat.ults++; G.stat.ult = max(G.stat.ult, n); G.game.did('ult'); G.audio.play('hero_big'); G.audio.play('dash');
-    G.view.zoomPunch(0.05); G.fx.ring(H.x, H.z, 2.45 + n * 0.33, { color: GOLD, life: 0.38 });
-    const pack = [];
-    L.forEach((p, i) => {
-      if (p.k !== 'fist') pack.push({ k: p.k, x: H.x, y: 0.78 + H.y, z: H.z - i * 0.3 });
-    });
-    if (pack.length) {
-      const shot = this.volley(pack, n, PI, 0, b.Z + 1, true, true);
-      shot.withFist = hands.length > 0; // 串上的分量已经算进拳头里，别在拳头落下后再算一遍。
-    }
-    H.pax = []; G.hud.sword(); H.y = 0;
+    if (!this.end) return false;
+    const { G, boss: b } = this, H = G.hero, n = H.pax.length, hands = b.fists.filter(f => f.st === 'held' && H.pax.includes(f.p));
+    if (!hands.length) return true;
+    H.a = H.B.a = aim(H, 0, b.Z); H.sw = H.st = G.play.swing = null; H.cool = H.cd = 0; H.sq = 0.81;
+    G.stat.ults++; G.stat.ult = max(G.stat.ult, n); G.game.did('ult'); G.audio.play('hero_big');
+    G.view.zoomPunch(0.05); H.pax = []; G.hud.sword(); this.throwFists({ hands, n }); return true;
+  }
+  throwFists({ hands, n }) {
+    const { G, boss: b } = this, H = G.hero;
+    G.audio.play('dash'); G.fx.ring(H.x, H.z, 2.45 + n * 0.33, { color: GOLD, life: 0.38 });
     for (const f of hands) {
       f.p = null; f.x = H.x + f.side * 0.68; f.z = H.z; f.y = 0.9;
       if (this.end) f.set('hang'); else b.send(f, 'throw', n, hands.length === 2);
     }
-    if (this.boss.on && L.some(p => p.head)) this.offer();
-    return true;
+  }
+  prepareUlt(seq, n, fire) {
+    const { G, boss: b, ultOrder } = this, H = G.hero;
+    this.air.length = 0; this.catch = this.top = null; H.fly = false; H.trail.clear();
+    H.y = H.cool = H.buf = H.B.tilt = H.B.roll = H.B.push = H.stretch = 0; H.B.y = 0.8;
+    seq.sort((a, b) => ultOrder.indexOf(a.k) - ultOrder.indexOf(b.k));
+    const plan = this.cast = { n, hands: b.fists.filter(f => f.st === 'held' && H.pax.includes(f.p)) };
+    if (seq.length + !!fire > 1) this.mixed = true;
+    if (fire) plan.wall = H.hds.fire.field(fire, n + (fire - 1) * 2);
+    for (const s of seq) {
+      if (s.k === 'boar') plan.ride = this.charge(s.n, plan);
+      if (s.k === 'frog') plan.leap = this.jump(s.n, n);
+    }
+    return plan;
+  }
+  finishUlt(plan) {
+    const { G, boss: b } = this, H = G.hero, w = plan.wall;
+    if (w) {
+      const { x, z } = H, r = 3.25 + w.n * 0.76 + plan.n * 0.11;
+      H.hds.fire.ignite(w, x, z, r);
+      G.audio.play('voice', { k: 'fire', do: 'use' }); G.audio.play('explode');
+      G.fx.ring(x, z, r + 0.5, { color: 0xffdf70, width: 0.45, life: 0.35 });
+      G.fx.light(x, 1, z, 0xffa332, r + 1, 1.3); G.view.shake(0.43); G.hold(0.048);
+      for (let j = 0, k = this.bits(12); j < k; j++) {
+        const a = j * 2 * PI / k, X = x + r * sin(a), Z = z + r * cos(a);
+        if (this.walk(X, Z)) G.fx.burst(X, 0.2, Z, { n: 5, shape: SH.fire, colors: [0xff9524, 0xffca32, 0xfff095], r: 0.43, speed: [0.3, 1], up: [3.1, 6.6], life: [0.26, 0.55], size: [0.4, 0.88], g: 4 });
+      }
+      G.foes.blast(x, z, r, r * 0.68, { fire: true });
+      if (dist(H, 0, b.Z) <= r + b.r) b.strike(17 + w.power * 2);
+    }
+    this.poke = max(this.poke, 2.5);
+    this.cast = null; H.cool = H.ubuf = 0;
+    if (b.on && !b.need) this.offer();
+  }
+  // 有方向就照着冲。松手先找最近的拳，顶起来再折回脸前，不让冲过头后在原地转圈。
+  charge(n, plan) {
+    const { G, boss: b } = this, H = G.hero, i = G.inp;
+    const manual = () => hypot(i.x, i.z) > 0.25 ? atan2(i.x, i.z) : i.aim;
+    const path = { power: plan.n + 2 * (n - 1), big: 1.86 + 0.44 * n + plan.n * 0.04, time: 0.66, up: 0.08, down: 0.06 };
+    const target = () => {
+      let best, d = Infinity;
+      if (!path.carry && !path.sent) for (const f of b.fists) if (b.low(f) && near(H, f) < d) { best = f; d = near(H, f); }
+      return best;
+    };
+    path.aim = () => {
+      const f = target(); if (plan.wall) H.hds.fire.trail(plan.wall, H.x, H.z);
+      G.fx.ring(H.x, H.z, path.big * 1.45, { color: SKY }); return manual() ?? aim(H, f?.x ?? 0, f?.z ?? b.Z);
+    };
+    path.step = (dt, a) => {
+      const dir = manual(), f = dir == null && target(), rate = dt * (dir == null ? 15 : 8);
+      path.chasing = !!f;
+      const to = dir ?? aim(H, f?.x ?? 0, f?.z ?? b.Z);
+      a += clamp(wrapAng(to - a), -rate, rate);
+      const d = 33 * dt * (dir == null && !f && dist(H, 0, b.Z) < 4.7 ? 0 : 1);
+      H.x += sin(a) * d; H.z += cos(a) * d; this.clamp(H, 0.65);
+      if (plan.wall) H.hds.fire.trail(plan.wall, H.x, H.z);
+      return a;
+    };
+    path.end = () => b.unload(path);
+    return path;
+  }
+  jump(n, size) {
+    const { G, boss: b } = this, H = G.hero, i = G.inp, reach = 9.8 + n;
+    const arc = { power: size + (n - 1) * 2, radius: 4.75 + 1.08 * n + size * 0.11, big: 1.85 + 0.45 * n + size * 0.04, height: 6 };
+    const point = (x, z, X, Z, k = 1) => {
+      const d = min(1, reach / max(0.01, hypot(X - x, Z - z)));
+      arc.x += (x + (X - x) * d - arc.x) * k; arc.z += (z + (Z - z) * d - arc.z) * k;
+      this.clamp(arc, 0.68);
+    };
+    const steer = (x, z, k) => {
+      if (hypot(i.x, i.z) > 0.25) point(x, z, x + i.x * reach, z + i.z * reach, k);
+      else if (i.aim != null && i.at) point(x, z, i.at.x, i.at.z, k);
+      else return false;
+      return true;
+    };
+    arc.aim = (x, z) => {
+      arc.x = x; arc.z = z;
+      if (steer(x, z, 1)) return;
+      const fists = b.fists.filter(f => b.low(f) || f.on).sort((a, q) => near(H, a) - near(H, q));
+      const [a, q] = fists;
+      if (q) {
+        point(x, z, (a.x + q.x) / 2, (a.z + q.z) / 2);
+        if (max(near(arc, a), near(arc, q)) <= arc.radius + 1) return;
+      }
+      if (a) { point(x, z, a.x, a.z); return; }
+      let best = -1, X = 0, Z = b.Z;
+      for (const f of G.foes.L) {
+        point(x, z, f.x, f.z);
+        let score = -0.01 * near(H, f);
+        for (const o of G.foes.L) if (near(arc, o) < arc.radius) score++;
+        if (score > best) { best = score; X = arc.x; Z = arc.z; }
+      }
+      point(x, z, X, Z);
+    };
+    arc.steer = (x, z, k) => steer(x, z, min(0.21, 1 - k));
+    arc.rise = (x, z, h) => {
+      for (const f of b.fists) if (f.on && h + arc.big >= f.y && near(H, f) < arc.big + 1) b.send(f, 'leap', arc.power);
+    };
+    return arc;
   }
   update(dt) {
     const { G, boss: b, rock: r } = this, H = G.hero, F = G.foes; this.t += dt;
@@ -358,13 +458,22 @@ export class Door {
     F.max = this.poke <= 0 && !b.stun ? 1 : 0; if (F.acting) this.poke = 4.4 - b.phase * 0.6;
     let small = 0; for (const f of F.L) if (f.K.small) small++;
     if (this.refill <= 0 && small < 2) this.sneeze();
-    if (!H.front) {
+    if (!H.front && !H.co) {
       this.empty += dt;
       // 默认只来这一段的两种。一直没选，下一口喷嚏就换一个，不让想玩另一种的人断路。
-      if (this.empty >= 3.95) {
+      if (this.empty >= 2.78) {
         const side = this.rotate % 2 ? 1 : -1;
         for (const f of [...F.L]) if (!f.K.small && f.side === side) { G.fx.puff(f.x, 0.6, f.z, this.bits(5), 0xffefda, 1.3); F.gone(f); }
         this.gift(PAIR[b.phase][(this.rotate + 2) % 3], side); b.sneeze = 1; this.rotate++; this.empty = 0;
+      }
+    }
+    // 串齐本段两种后，缺的第三种从空出来的那侧落下。
+    if (H.front && H.pax.length >= 2 && !H.full && this.t >= (this.more ?? 0)) {
+      const kinds = PAIR[b.phase];
+      if (H.pax.some(p => p.k === kinds[0]) && H.pax.some(p => p.k === kinds[1]) &&
+          !H.pax.some(p => p.k === kinds[2]) && !F.L.some(f => f.k === kinds[2])) {
+        const side = [-1, 1].find(s => !F.L.some(f => !f.K.small && f.side === s));
+        if (side) { this.gift(kinds[2], side); this.more = this.t + 3.5; }
       }
     }
     const c = this.catch;
@@ -509,6 +618,7 @@ export class Door {
     if (!this.ways.has('throw') && b.fists.some(f => f.st === 'held')) return out + '，砸回它脸上';
     if (b.stun) return !this.pursued ? '脸垂下来了，快' + cut : '';
     if (!this.pierced) return '拳头砸下来，躲开再' + stab + '它';
+    if (!this.mixed && this.heads.filter(k => H.pax.some(p => p.k === k)).length > 1) return out + '，串了几种就连出几招';
     const k = H.front?.k;
     if (k && !this.ways.has(k)) return this.hint(k, t);
     return '';
@@ -519,7 +629,14 @@ export class Door {
   bot(act, skill) {
     const { G, boss: b, route = 'mix' } = this, H = G.hero, F = G.foes, i = G.inp;
     const hard = skill >= 2, weak = skill < 1, mix = route === 'mix', bare = route === 'bare', direct = route === 'throw';
+    const want = { ride: 'boar', leap: 'frog', wall: 'fire' }[route], combo = route === 'combo', only = !!want || combo;
+    if (!mix) i.stabA = null;
     act.stab = act.ult = i.stab = i.ult = false;
+    if (H.co) {
+      // 顶拳后紧接的蛙砸留在下巴前，吃足倒地时间。
+      const follow = combo && H.extra[0]?.k === 'frog' && b.stun;
+      Object.assign(act, { x: 0, z: follow ? -1 : 0, aim: null, slash: false, skill: false }); return;
+    }
     if (this.t < this.think && this.move && !H.dead && !H.st) { Object.assign(act, this.move); return; }
     this.think = this.t + (hard ? rand(0.077, 0.125) : weak ? rand(0.29, 0.42) : rand(0.15, 0.235));
     const v = this.move = { x: 0, z: 0, aim: PI, slash: false, skill: false };
@@ -530,23 +647,29 @@ export class Door {
       if (!this.end && !mix && b.on) {
         // 触屏没有光标，停下时点刺会自动找目标。限定打法时也要推实摇杆。
         const touch = i.mode === 'touch';
-        const q = touch ? H.aimStab(v.aim, H.front ? PI : PI * 2 / 9) : H.aimNear(v.aim), a = q?.ang ?? v.aim;
+        const q = touch ? H.aimStab(v.aim, bare ? PI * 2 / 9 : 0.12) : H.aimNear(v.aim), a = q?.ang ?? v.aim;
         const lane = (f, w) => {
           const dx = f.x - H.x, dz = f.z - H.z;
-          return dx * sin(a) + dz * cos(a) > -1 && near(H, f) < H.len + 5.7 && abs(dx * cos(a) - dz * sin(a)) < w;
+          return dx * sin(a) + dz * cos(a) > -1 && near(H, f) < H.len + 6.75 && abs(dx * cos(a) - dz * sin(a)) < w;
         };
-        if (!bare && !direct && H.front && b.stabs().length) return;
-        // 空剑试玩还要给跑动的怪和下一次落怪留余地，刺出后就转不了向了。
-        if (H.cd || H.cool || !H.front && this.empty > 3.5) return;
-        if ((bare || direct) && F.L.some(o => !o.K.small && lane(o, bare ? 2.65 : 1.55)) ||
-          !bare && !direct && b.fists.some(o => ['drop', 'stuck', 'lock'].includes(o.st) && lane(o, 2.3))) {
+        if (!bare && !direct && !combo && H.front && b.stabs().length) return;
+        if (want && b.fists.some(o => o.st === 'close' || o.st === 'stuck' && near(H, o) < 2.12)) {
           v.x = cos(v.aim); v.z = -sin(v.aim); return;
         }
-        if (touch) { v.x = sin(v.aim); v.z = cos(v.aim); }
+        if (!combo && !bare && !direct && F.L.some(o => !o.K.small && o.k !== (want ?? route) && lane(o, 1.76))) {
+          v.x = cos(v.aim); v.z = -sin(v.aim); return;
+        }
+        // 空剑试玩还要给跑动的怪和下一次落怪留余地，刺出后就转不了向了。
+        if (H.cd || H.cool || !only && !H.front && this.empty > 2.42) return;
+        if ((bare || direct) && F.L.some(o => !o.K.small && (near(H, o) < 2.5 || lane(o, 2.7))) ||
+          !bare && !direct && b.fists.some(o => ['drop', 'stuck', 'lock'].includes(o.st) && lane(o, combo ? 2.1 : 2.6))) {
+          v.x = cos(v.aim); v.z = -sin(v.aim); return;
+        }
+        if (touch) { v.x = sin(v.aim); v.z = cos(v.aim); if (!bare) i.stabA = v.aim; }
       }
       act.stab = i.stab = true;
     };
-    const out = () => { act.ult = i.ult = true; };
+    const out = () => { v.x = v.z = 0; v.slash = v.skill = false; v.aim = null; act.ult = i.ult = true; };
     const play = () => {
       if (H.dead || H.st || H.co || H.hd.busy) return;
       if (!this.broken) {
@@ -572,15 +695,36 @@ export class Door {
       if (route === 'face') { hit(); return; }
       const ground = b.stabs().sort((a, b) => near(H, a) - near(H, b)), f = ground[0], up = hands.find(o => o.on);
       const lock = hands.find(o => o.st === 'lock' || o.st === 'drop'), side = hands.find(o => ['sweep', 'clap', 'close', 'side'].includes(o.st) && o.lock);
-      if (hands.some(o => o.st === 'held')) { if (direct || bare || mix) out(); return; }
-      if (!mix && !direct && !bare && top && top !== route) { out(); return; }
+      if (hands.some(o => o.st === 'held') && (direct || bare || mix)) { out(); return; }
+      const has = k => H.pax.some(p => p.k === k);
+      // 开头那只手卡得最久，来得及再补第三种。密招里凑齐两种就还手。
+      const third = combo && !b.phase && b.fists.some(o => o.first && o.st === 'stuck' && o.life - o.t > 1.25);
+      const ready = combo ? this.heads.filter(has).length >= (third ? 3 : 2) : only && top;
+      const returning = hands.some(o => o.st === 'back');
+      if (ready && !returning && !b.stun) {
+        // 火墙在锁圈后铺，蛙迎着举拳起跳，野猪等到拳头快贴地再冲。
+        if (side && (has('fire') || has('boar') || side.st === 'clap' && side.t > 1 || side.st === 'sweep') ||
+            has('fire') && lock || has('frog') && up ||
+            has('boar') && lock && (lock.st === 'drop' || lock.stop - lock.t < 0.19) ||
+            f && (has('frog') || has('boar'))) { out(); return; }
+      }
+      if (mix && !weak && top && !returning && !b.stun) {
+        if (side && (top === 'fire' || top === 'boar' && (b.last === 'boar' || side.st === 'clap')) ||
+            f && top === 'frog' && H.cd > 0.2 || lock && top === 'boar' && lock.stop - lock.t < 0.22) { out(); return; }
+      }
+      if (only && (!ready || combo && b.stun) && !returning && b.stun <= (combo ? 3.4 : 2.75)) {
+        const o = F.L.find(q => !q.K.small && !has(q.k) && (combo || q.k === want) && F.ripe(q) && near(H, q) < H.len + 3.64);
+        if (o && !H.cd && (!H.cool || want) && (!(lock || side || b.breath) || b.stun)) {
+          point(o.x, o.z); stab(); return;
+        }
+      }
       if (b.stun > 0.05) {
         hit();
-        if (hard && mix && top && b.stun < 0.78 && b.stun > 0.47) { out(); return; }
-        if (top === 'frog' && d > far + 2 && b.stun > 1.2 && !weak && d < H.hd.reach) { v.skill = true; return; }
-        // 给整串飞回脸上留半秒，砸完正好换下一只。
-        if (d <= far + 0.56 && b.stun < (hard ? 0.56 : weak ? 0.38 : 0.62) && mix && top && (b.phase === 2 || b.last === top || !PAIR[b.phase].slice(0, 2).includes(top))) out();
-        else if (d > far + 0.55 && d < H.len + 5.2 && !f || hard && d <= far && b.stun > 1 && !f) stab();
+        if (hard && mix && top && b.stun < 1.06 && b.stun > 0.66) { out(); return; }
+        if (!only && top === 'frog' && d > far + 2 && b.stun > 1.2 && !weak && d < H.hd.reach) { v.skill = true; return; }
+        // 给坐骑留出落地的时间，砸完正好换下一只。
+        if (d <= far + 0.56 && b.stun < (hard ? 0.82 : weak ? 0.38 : top === 'frog' ? 0.97 : 0.64) && mix && top && (b.phase === 2 || b.last === top || !PAIR[b.phase].slice(0, 2).includes(top))) out();
+        else if (!only && d > far + 0.55 && d < H.len + 5.2 && !f || hard && d <= far && b.stun > 1 && !f) stab();
         return;
       }
       // 空剑时单手靠六刀，最后一段两手都钉在地上就抢着串双拳，不用等下一次合掌。
@@ -600,24 +744,24 @@ export class Door {
       }
       if (side) {
         const sweep = side.st === 'sweep' || side.st === 'side', dz = H.z - side.tz;
-        if (sweep && top === 'boar' && abs(dz) < 2.1) {
+        if (sweep && !only && top === 'boar' && abs(dz) < 2.1) {
           if (this.bat(H.x, H.z) === side && !this.catch) { point(side.x, side.tz); v.skill = true; }
           return;
         }
         if (abs(dz) < (sweep ? 2.5 : 3.1)) { v.z = side.tz < -6 ? 1 : -1; if (carve) cut(); return; }
       }
-      if (up && top === 'frog' && (!weak || up.st === 'lock' && up.t > 0.16)) {
+      if (up && !only && top === 'frog' && (!weak || up.st === 'lock' && up.t > 0.16)) {
         point(up.x, up.z); v.skill = true; return;
       }
       if (lock && near(H, lock) < lock.radius + 0.78) {
         if (weak && lock.st === 'lock' && lock.t < (G.stat.retries ? 0.18 : 0.39)) { hit(); return; }
         point(lock.x, lock.z); v.z = lock.z < -6 ? 1 : -1;
         if (abs(H.z - lock.z) > 0.5) v.aim = aim(H, lock.x, lock.z); else v.aim = v.z > 0 ? PI : 0;
-        v.skill = top === 'fire';
+        v.skill = !only && top === 'fire';
         if (carve && !v.skill) { v.x = H.x < 0 ? 1 : -1; v.z = 0; if (abs(H.x - lock.x) > 0.3) v.x = Math.sign(H.x - lock.x); cut(); }
         return;
       }
-      if (f && (direct || bare || top === 'boar' || mix) && !hands.some(o => o.st === 'back')) {
+      if (f && (direct || bare || !only && top === 'boar' || mix) && !hands.some(o => o.st === 'back')) {
         const r = near(H, f);
         go(f.x, f.z, bare ? 2.45 : 3);
         if (top === 'boar' && !(mix && (f.pair || b.last === 'boar'))) {
@@ -632,7 +776,17 @@ export class Door {
       }
       // 想抢双拳时先把刺留着。吃过亏再来，就先串怪护身，见到喷嚏早点走。
       const save = mix && b.phase === 2 && !hard && !G.stat.retries && (lock || side || up || wind);
-      if (!top && !bare && !direct && !save) {
+      if (only && !ready && !returning) {
+        const o = F.L.filter(q => !q.K.small && !has(q.k) && (combo || q.k === want) && q.st !== 'spawn')
+          .sort((a, q) => near(H, a) - near(H, q))[0];
+        if (o) {
+          go(o.x, o.z, 3.1);
+          if (!F.ripe(o)) v.slash = near(H, o) <= H.far + 1.1;
+          else if (near(H, o) < H.len + 3.7) stab();
+          return;
+        }
+      }
+      if (!only && !top && !bare && !direct && !save) {
         const choices = F.L.filter(o => !o.K.small && (mix || o.k === route) && F.ripe(o));
         const prefer = hard && b.last !== 'frog' ? 'frog' : b.last === 'frog' ? 'boar' : b.last === 'boar' ? 'frog' : b.phase === 1 ? 'fire' : 'frog';
         const o = choices.find(o => o.k === prefer) ?? choices.find(o => o.k !== b.last) ?? choices[0];

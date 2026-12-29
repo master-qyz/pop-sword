@@ -34,7 +34,12 @@ export class Hud {
   /** 剑条：手柄在左，怪一只挨一只往右排，空位是还能串几只 */
   sword(pop, lost) {
     const H = this.G.hero, L = H.pax, n = L.length, cap = Math.max(H.cap, n), at = L.reduce((a, p, i) => (p.born >= (L[a]?.born ?? -1) ? i : a), 0), hd = H.front?.k ?? ''; if (hd !== this.hd) { this.hd = hd; for (const b of this.sk) { b.classList.toggle('on', !!hd); b.classList.remove('held'); if (!hd) continue; const o = b.querySelector('.o'); o.dataset.t = o.textContent = HEADS[hd].tag; b.querySelector('.sf').innerHTML = mon(hd); } if (!hd) { this.G.inp.skb = false; this.G.inp.skA = null; } } this.cells.innerHTML = Array.from({ length: cap }, (_, i) => (i < n ? `<span class="c ${pop && i === at ? 'pop' : ''}${L[i].head ? ' hd' : ''}">${mon(L[i].k)}</span>` : '<span class="c e"></span>')).join(''); this.sw.classList.toggle('full', n >= H.cap); this.sw.classList.toggle('tight', cap > 9); this.sw.classList.toggle('dense', cap > 14); if (lost) { this.sw.classList.remove('lost'); void this.sw.offsetWidth; this.sw.classList.add('lost'); }
-    this.swR = this.sw.getBoundingClientRect().right; const kinds = [...new Set(L.map((p) => p.k))].filter((k) => k !== 'jelly'), show = kinds.length ? kinds.slice(0, 3) : n ? ['jelly'] : []; const h = show.map((k) => { const c = L.filter((p) => p.k === k).length; return `<b>${mon(k)}${c > 1 ? `<u>${c}</u>` : ''}</b>`; }).join(''); for (const u of this.uk) u.innerHTML = h; const full = n >= H.cap; for (const b of [this.ult, this.ku]) { b.classList.toggle('dim', !n); b.classList.toggle('glow', full); }
+    this.swR = this.sw.getBoundingClientRect().right;
+    const order = this.G.game.mode?.ultOrder, kinds = [...new Set(L.map((p) => p.k))].filter((k) => k !== 'jelly');
+    if (order) kinds.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    // 四种同时在剑上时，自动扔的拳头留在剑条，三个位置给能操控的招。
+    if (kinds.length > 3 && kinds[0] === 'fist') kinds.shift();
+    const show = kinds.length ? kinds.slice(0, 3) : n ? ['jelly'] : []; const h = show.map((k) => { const c = L.filter((p) => p.k === k).length; return `<b>${mon(k)}${c > 1 ? `<u>${c}</u>` : ''}</b>`; }).join(''); for (const u of this.uk) { u.dataset.count = show.length; u.innerHTML = h; } const full = n >= H.cap; for (const b of [this.ult, this.ku]) { b.classList.toggle('dim', !n); b.classList.toggle('glow', full); }
   }
   /** 障碍上头的牌子：剑长几米 / 要几米 */
   wall(w, nudge) { if (nudge) this.nud = 1; }

@@ -22,15 +22,16 @@ function inside(L, i, x, z, r) {
 export class Fire extends Head {
   static tag = '烧'; static say = '按住拖火，绕怪一圈，再一刺全串上';
   reset() {
-    super.reset(); this.lines ??= []; this.fills ??= []; this.wasN = this.H.pax ? this.n : 0; this.oil = 2.6 + this.wasN * 0.15; this.rest = this.wind = this.sound = this.check = 0; this.dry = this.on = false; this.line = null;
+    super.reset(); this.lines ??= []; this.fills ??= []; this.fields ??= []; this.wasN = this.H.pax ? this.n : 0; this.oil = 2.6 + this.wasN * 0.15; this.rest = this.wind = this.sound = this.check = 0; this.dry = this.on = false; this.line = null;
   }
   get tank() { return 2.6 + this.n * 0.15; }
   get cd() { return clamp(1 - this.oil / this.tank, 0, 1); }
   get dim() { return this.dry || !this.on && this.oil < 0.18; }
   stop() { if (!this.on) return; this.H.B.tilt = 0; this.on = false; this.line = null; this.wind = 0; }
-  quit(why) { this.stop(); this.rest = 0.21; if (why === 'hit' && this.G.game.mode?.keepFire) return; this.lines.length = this.fills.length = 0; }
+  quit(why) { this.stop(); this.rest = 0.21; if (why === 'hit' && this.G.game.mode?.keepFire) return; this.clearLines(); }
   lost() { this.stop(); }
-  clear() { this.stop(); this.lines.length = this.fills.length = 0; this.wall = null; if (this.paint) this.paint.mesh.visible = false; }
+  clearLines() { this.stop(); this.lines.length = this.fills.length = 0; }
+  clear() { this.clearLines(); this.fields.length = 0; this.wall = null; if (this.paint) this.paint.mesh.visible = false; }
   dispose() { this.clear(); this.paint?.dispose(); this.paint = null; }
   /** 斩中一下就能看见油往回跳。大群里一刀能再续半圈。 */
   feed() { this.oil = min(this.tank, this.oil + 0.29); }
@@ -74,12 +75,13 @@ export class Fire extends Head {
       }
       if (this.oil <= 0) { this.stop(); this.dry = true; }
     }
-    if (!this.lines.length && !this.fills.length && !this.wall) return;
+    if (!this.lines.length && !this.fills.length && !this.wall && !this.fields.length) return;
     for (let j = this.lines.length - 1; j >= 0; j--) {
       const L = this.lines[j]; while (L.length && L[0].end <= G.t) L.shift();
       if (!L.length) { this.lines.splice(j, 1); if (L === this.line) this.line = null; }
     }
     while (this.fills.length && this.fills[0].end <= G.t) this.fills.shift();
+    for (let j = this.fields.length - 1; j >= 0; j--) if (this.fields[j].end <= G.t) this.fields.splice(j, 1);
     if (this.wall && this.wall.end <= G.t) this.wall = null;
     if ((this.check -= dt) <= 0) { this.check = 0.045; this.scorch(); }
   }
@@ -145,12 +147,42 @@ export class Fire extends Head {
     for (let i = 0; i <= 112; i++) { const a = i / 112 * TAU; L.push({ x: sin(a) * WALL, z: cos(a) * WALL, s: a * WALL, end }); }
     this.wall = { L, end, start: this.G.t };
   }
+  // 一次放的尾焰和火墙共用寿命和命中记录。换剑尖只收普通火线，过段才收火墙。
+  field(n, power) {
+    const w = { n, power, trail: [], arcs: [], seen: new Set(), end: this.G.t + 7 };
+    this.fields.push(w); return w;
+  }
+  trail(w, x, z) {
+    const p = w.trail.at(-1), d = p ? hypot(x - p.x, z - p.z) : 0;
+    if (!p || d > 0.32) w.trail.push({ x, z, s: (p?.s ?? 0) + d, end: w.end });
+  }
+  ignite(w, x, z, r) {
+    const { G } = this, end = G.t + 5;
+    Object.assign(w, { x, z, r, end, start: G.t });
+    for (const q of w.trail) q.end = end;
+    let arc;
+    for (let j = 0; j <= 96; j++) {
+      const a = j * TAU / 96, X = x + r * sin(a), Z = z + r * cos(a);
+      if (!G.world.walk(X, Z)) { arc = null; continue; }
+      if (!arc) w.arcs.push(arc = []);
+      arc.push({ x: X, z: Z, s: a * r, end });
+    }
+  }
+  contact(w, f, r, inside = false) {
+    if (w.r) {
+      const d = hypot(f.x - w.x, f.z - w.z) - w.r;
+      if (d < r && (inside || d > -r)) return true;
+    }
+    for (const q of w.trail) if ((q.x - f.x) ** 2 + (q.z - f.z) ** 2 < r * r) return true;
+    return false;
+  }
   scorch() {
     const { G } = this, t = G.t, F = G.foes;
     for (const f of F.L) {
       if (f.k === 'fire' || f.st === 'spawn' || f.y > 1.1 || f.pack || f.hot > t || f.k === 'frog' && f.st === 'act') continue;
       const d = hypot(f.x, f.z), wall = this.wall && abs(d - WALL) < f.K.r + 0.53;
       let a = atan2(f.x, f.z), hit = wall;
+      if (f.K.small) for (const w of this.fields) if (this.contact(w, f, f.K.r + 0.6)) { hit = true; break; }
       if (!hit) for (let j = this.lines.length - 1; j >= 0; j--) {
         const L = this.lines[j], r = f.K.r + 0.44;
         for (let i = L.length - 1; i >= 0; i--) {
@@ -183,7 +215,7 @@ export class Fire extends Head {
   }
   ground(dt) {
     const { G, line: L } = this;
-    if (!this.paint && (this.lines.length || this.wall)) this.paint = new Flames(G.view.scene);
+    if (!this.paint && (this.lines.length || this.wall || this.fields.length)) this.paint = new Flames(G.view.scene);
     this.paint?.draw(this, dt);
     if (!L?.length) return;
     const b = L[0], p = L.at(-1), near = p.s > 6 && hypot(b.x - p.x, b.z - p.z) < 3.8;
@@ -268,6 +300,10 @@ class Flames {
       const a = this.v; if (a + f.poly.length > 8192) break;
       for (const p of f.poly) this.vert(p.x, 0.04, p.z, 2, min(1, ((f.end - t) * 1.92) ** 2), f.power);
       for (const q of f.tri) this.tri(a + q[0], a + q[1], a + q[2]);
+    }
+    for (const w of hd.fields) {
+      this.strip(w.trail, w.trail.length, t, 1, G, dt);
+      for (const arc of w.arcs) this.strip(arc, arc.length, t, 1.15 + w.n * 0.1, G, dt);
     }
     if (wall) this.strip(wall.L, min(wall.L.length, 1 + ceil((t - wall.start) * 490)), t, 1.36, G, dt);
     for (let j = hd.lines.length - 1; j >= 0; j--) this.strip(hd.lines[j], hd.lines[j].length, t, 1, G, dt);
